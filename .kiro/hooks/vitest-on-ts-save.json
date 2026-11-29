@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run Vitest tests after TypeScript file saved",
+      "trigger": "PostFileSave",
+      "description": "Runs the Vitest test suite (single pass, no watch) whenever a .ts or .tsx file is saved, so regressions surface immediately.",
+      "matcher": "\\.tsx?$",
+      "action": {
+        "type": "command",
+        "command": "pnpm vitest run --changed",
+        "timeout": 120
+      }
+    }
+  ]
+}

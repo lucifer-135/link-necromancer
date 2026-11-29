@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Block commit when .kiro appears in .gitignore",
+      "trigger": "PreToolUse",
+      "description": "Prevents any write to a .gitignore file that would add .kiro to the ignore list, enforcing the rule that .kiro/ is always committed.",
+      "matcher": "^(fs_write|str_replace|fs_append)$",
+      "action": {
+        "type": "command",
+        "command": "node -e \"try { const input = require('fs').readFileSync(0, 'utf8'); const data = JSON.parse(input); const p = (data.tool_input && data.tool_input.path) || ''; if (!p.includes('.gitignore')) process.exit(0); const content = (data.tool_input && (data.tool_input.text || data.tool_input.new_str || data.tool_input.newStr || data.tool_input.content)) || ''; if (/(^|\\n)[^\\S\\n]*(\\.kiro[\\/\\\\]|\\.kiro$|\\*\\*[\\/\\\\]\\.kiro)/.test(content)) { process.stderr.write('Blocked: .gitignore must never exclude .kiro/ -- this is a Kiro project requirement (see security.md).'); process.exit(2); } } catch(e) { process.exit(0); }\"",
+        "timeout": 10
+      }
+    }
+  ]
+}

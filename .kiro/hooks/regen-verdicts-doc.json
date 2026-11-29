@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Regenerate docs/verdicts.md when verdict types change",
+      "trigger": "PostFileSave",
+      "description": "When a TypeScript file in packages/core changes, checks whether verdict types changed and if so regenerates docs/verdicts.md with the updated verdict table.",
+      "matcher": "packages/core/src/verdicts\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "A TypeScript file under packages/core was just saved. Check whether the saved file modifies any verdict type, reason code, or verdict-related constant (look for changes to `Verdict`, `ReasonCode`, or any union type or enum that maps to verdict names like `vampire`, `ghost`, `zombie`, `wanderer`, `alive`, `unknown`). If such a change is detected, regenerate docs/verdicts.md to reflect the current verdict table: list each verdict with its SARIF severity, all reason codes, and a one-line description matching verdict-rules.md. If no verdict types changed, do nothing."
+      }
+    }
+  ]
+}
