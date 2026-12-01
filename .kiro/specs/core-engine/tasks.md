@@ -14,7 +14,7 @@
   - Add a smoke test in `packages/core` that imports the (empty) package index and asserts it is an object; CI must pass green
   - Requirements: 14.1 (injectable interfaces), 12.1 (concurrency targets imply a working build)
 
-- [ ] 2. Verdict and reason-code types (`src/verdicts.ts`)
+- [x] 2. Verdict and reason-code types (`src/verdicts.ts`)
   - Define the `Verdict` union type with exactly six values: `vampire`, `ghost`, `zombie`, `wanderer`, `alive`, `unknown`
   - Define the `ReasonCode` union type with all 20 valid codes grouped by verdict (see R1.3–R1.8)
   - Export `VERDICT_SARIF_LEVEL: Record<Verdict, SarifLevel>` mapping each verdict to its SARIF severity
@@ -23,14 +23,14 @@
   - Write unit tests asserting every verdict maps to the correct SARIF level, that all 20 reason codes are present and assigned to the correct verdict, and that precedence order is `vampire > ghost > zombie > wanderer > alive > unknown`
   - Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9
 
-- [ ] 3. Data model types and configuration shape (`src/types.ts`, `src/config.ts`)
+- [x] 3. Data model types and configuration shape (`src/types.ts`, `src/config.ts`)
   - Define all shared data model interfaces: `PatchRange`, `OccurrenceKind`, `Occurrence`, `Evidence`, `SeanceEvidence`, `VerdictCandidate`, `Finding`, `FixSource`, `FixCandidate`, `ScanResult`, `SeanceResult`, `PatchSummary`
   - Define `NecroConfig`, `SeanceConfig`, `FixConfig`, `ReportFormat`; include all defaults documented in the design (`failOnMinConfidence: 0.8`, `seance.driftThreshold: 0.6`, `seance.maxLinks: 100`, `fix.minConfidence: 0.9`, `fix.style: 'replace'`, `concurrency.global: 16`, `concurrency.perHost: 2`, `timeoutMs: 10000`, `failOn: 'vampire'`)
   - Define `NecroError` class with `code` field typed as `'INVALID_CONFIG' | 'UNSUPPORTED_FORMAT' | 'PATCH_CONFLICT'`
   - Write unit tests that verify default field values and that `NecroError` extends `Error` with the correct name
   - Requirements: 1.9, 1.10, 11.3, 11.4, 12.11, 13.7
 
-- [ ] 4. Port interfaces and in-memory mock implementations (`src/ports/`)
+- [x] 4. Port interfaces and in-memory mock implementations (`src/ports/`)
   - Define all six port interfaces: `HttpClient` (with `HttpRequestOptions` including `approvedIps: string[]`, `HttpResponse`), `DnsResolver` (with `DnsResult` tagged union), `RdapClient` (with `RdapResult` tagged union), `WaybackClient` (with `CdxQueryOptions`, `CdxCapture`, `CaptureResponse`, `RateLimitedError`), `GitHubClient` (`BlameRange`, `TreeEntry`), `BlameProvider`
   - Export the `Ports` bundle interface from `src/ports/index.ts`
   - Implement mock factories for each port that return configurable canned responses, stored under `src/ports/mocks/`; mocks must assert `approvedIps` is provided and non-empty on HTTP calls
