@@ -399,15 +399,21 @@ export type OccurrenceKind =
 
 ```typescript
 export interface Occurrence {
-  url:          string;              // raw URL as found in the source file
-  rawUrl:       string;              // URL exactly as written (may differ for escaped/entity-encoded forms)
+  url:          string;              // parsed, percent-decoded URL (may differ from rawUrl for escaped/entity-encoded forms)
+  rawUrl:       string;              // URL exactly as written in the source file
   canonicalUrl: string;              // normalized, fragment-stripped form
   fragment:     string | undefined;  // fragment identifier, if present
   file:         string;              // POSIX-relative path from scan root (forward slashes, no leading ./)
   line:         number;
   col:          number;
   byteRange:    PatchRange;          // byte range of the URL itself
-  nodeRange:    PatchRange;          // byte range of the full enclosing syntax node (e.g. whole [text](url) or <a href="...">)
+  nodeRange:    PatchRange;          // byte range of the full enclosing syntax node: whole [text](url) for Markdown; full <a ...>...</a> for HTML <a> elements
+  /**
+   * For HTML <a> elements only: byte offset of the closing > of the opening tag.
+   * Used by robust-links.ts to inject attributes inside the opening tag.
+   * Undefined for all other node kinds.
+   */
+  openTagEnd?:  number;
   kind:         OccurrenceKind;
   linkText:     string;
   linkedAt:     Date | undefined;    // from BlameProvider; undefined when unavailable
@@ -443,16 +449,32 @@ export interface Evidence {
 ### Finding
 
 ```typescript
+export interface VerdictCandidate {
+  verdict:    Verdict;
+  reasonCode: ReasonCode;
+  confidence: number;
+}
+
 export interface Finding {
-  canonicalUrl: string;
-  fragment:     string | undefined;  // key field: each distinct fragment gets its own Finding
-  occurrences:  Occurrence[];
-  verdict:      Verdict;
-  reasonCode:   ReasonCode;
-  confidence:   number;      // [0, 1]
-  unverified:   boolean;     // true for domain-reregistered with confidence 0.6
-  evidence:     Evidence;
-  fixes:        FixCandidate[];
+  canonicalUrl:          string;
+  fragment:              string | undefined;  // key field: each distinct fragment gets its own Finding
+  occurrences:           Occurrence[];
+  verdict:               Verdict;
+  reasonCode:            ReasonCode;
+  confidence:            number;      // [0, 1]
+  unverified:            boolean;     // true for domain-reregistered with confidence 0.6
+  evidence:              Evidence;
+  fixes:                 FixCandidate[];
+  /**
+   * All verdict candidates collected before precedence resolution (Step 10).
+   * applySeance re-runs Step 10 over these when séance evidence updates the picture.
+   */
+  candidates:            VerdictCandidate[];
+  /**
+   * True when the re-registration check fired (RDAP registrationDate > linkedAt).
+   * Carried forward so applySeance can re-resolve domain-reregistered after drift is known.
+   */
+  reRegistrationSignal:  boolean;
 }
 ```
 
@@ -542,9 +564,11 @@ export interface NecroConfig {
    * Minimum verdict severity that triggers a CI failure signal.
    * Findings with confidence >= failOnMinConfidence and verdict at
    * or above failOn severity cause shouldFail() to return true.
+   * Severity order (highest to lowest): vampire > ghost > zombie > wanderer.
+   * 'none' disables CI failure entirely.
    * Default: 'vampire'
    */
-  failOn?:               Verdict;
+  failOn?:               Verdict | 'none';
 }
 ```
 
@@ -584,6 +608,11 @@ export function scan(
   config:   NecroConfig,
   ports:    Ports,
   runtime?: Runtime,
+  /**
+   * When provided, only occurrences at these "file:line" locations are checked.
+   * Used by Action PR mode and --changed-since CLI flag.
+   */
+  lineFilter?: Set<string>,
 ): Promise<ScanResult>;
 
 /**
@@ -604,13 +633,7 @@ export interface CheckTarget {
 }
 
 export interface CheckOptions {
-  linkedAt?:   Date;
-  seance?:     SeanceConfig;
-  /**
-   * When provided, only occurrences at these "file:line" locations are checked.
-   * Used by Action PR mode and --changed-since CLI flag.
-   */
-  lineFilter?: Set<string>;
+  seance?: SeanceConfig;
 }
 
 /** Check one URL and return its finding. */
@@ -638,10 +661,12 @@ export function runSeance(
   linkedAt: Date,
   ports:    Ports,
   config:   SeanceConfig,
+  runtime?: Runtime,
 ): Promise<SeanceResult>;
 
 /**
- * Re-applies séance evidence to a finding and re-resolves the verdict.
+ * Re-applies séance evidence to a finding and re-resolves the verdict by
+ * re-running Step 10 over Finding.candidates with the updated drift signal.
  * The web app calls this to update a tombstone after a séance completes.
  */
 export function applySeance(
@@ -666,8 +691,9 @@ export function applyFixes(
 
 /**
  * Format findings into a report string.
- * fileContents is required by the patch formatter for context lines;
- * when absent, context lines are omitted (hunk context = 0).
+ * fileContents is required by the patch formatter (3 context lines each side);
+ * when format is 'patch' and fileContents is absent, throws NecroError with
+ * code 'UNSUPPORTED_FORMAT'. Other formatters ignore fileContents.
  */
 export function formatReport(
   findings:      Finding[],
@@ -680,6 +706,8 @@ export function formatReport(
  * Returns true when any finding meets the CI failure threshold:
  * confidence >= failOnMinConfidence (default 0.8) and verdict is at or
  * above the failOn severity (default 'vampire').
+ * Severity order: vampire > ghost > zombie > wanderer.
+ * Returns false when failOn is 'none'.
  */
 export function shouldFail(
   findings: Finding[],
@@ -721,7 +749,7 @@ The production `checkIp` implementation uses `node:net`'s `BlockList` class (bui
 
 If any resolved IP is in a blocked range, record `unknown/skipped` with `evidence.ssrfRejected = true` and stop.
 
-Store all approved IPs as `approvedIps: string[]` to pass to `HttpRequestOptions` so the HTTP client's lookup callback returns only those IPs (using `autoSelectFamily: true` so both IPv4 and IPv6 work). Mock implementations in tests receive `approvedIps` and can assert it without performing real DNS.
+Store all approved IPs as `approvedIps: string[]` and register them in the shared hostname→approvedIPs map before calling `ports.http.fetch()`. The `HttpClient`'s `lookup` callback reads from this map so the connection uses only the pre-approved IPs (using `autoSelectFamily: true` so both IPv4 and IPv6 work). Mock implementations in tests receive `approvedIps` and can assert it without performing real DNS.
 
 ### Step 4 — DNS NXDOMAIN Branch
 
@@ -763,9 +791,10 @@ Dispatch on the **final hop's** status after following the full redirect chain v
 - A chain is `wanderer/permanent-redirect` only when **every** hop was 301 or 308 AND the final URL shares the same eTLD+1 as the original AND the final status is 200.
 - An `http → https` upgrade on the same host (any redirect code) with a final status of 200 is `wanderer/https-upgrade`.
 - 302/307 chains are judged entirely by the final response status and **never** produce `wanderer`.
+- A mixed chain (e.g. a 301 followed by a 302) is judged by the final response status only; it does **not** qualify for `wanderer/permanent-redirect` because not every hop is 301/308.
 - A redirect chain ending in 404 or 410 produces `ghost` with reason code `http-404` or `http-410`.
 - If the redirect chain leads to a final URL with path `/` (root) and the original URL had a deeper path: add `zombie/redirect-to-root` as a candidate regardless of redirect code; continue to Step 7 on the final page.
-- Cross-domain redirect (any code): run the parked check on the redirect destination. If the destination matches parked or marketplace patterns: `vampire/hostile-redirect` with confidence 0.85. Otherwise: add a `wanderer` candidate with confidence 0.60 and continue to Step 7 on the final page.
+- Cross-domain redirect: run the parked check on the redirect destination. If the destination matches parked or marketplace patterns: `vampire/hostile-redirect` with confidence 0.85. Otherwise, if **every** hop in the chain was 301 or 308 and the final status is 200: add a `wanderer/permanent-redirect` candidate with confidence 0.60 and continue to Step 7 on the final page. If the chain is not all-301/308: judge by the final response status only (no wanderer candidate).
 
 **Non-redirect final status table**:
 
@@ -840,7 +869,6 @@ The scan-level orchestration in `scan()` runs in three phases:
 | Re-registration signal | Séance drift | Parked check | Final verdict |
 |---|---|---|---|
 | yes | ≥ 0.8 | any | `vampire/domain-reregistered`, confidence 0.9 (verified) |
-| yes | any | matched | `vampire/domain-reregistered`, confidence 0.9 (verified, parked) |
 | yes | < 0.8 | no match | removes vampire candidate; URL can still be `zombie/content-drift` if drift ≥ 0.6 |
 | yes | séance not run | no match | `vampire/domain-reregistered`, confidence 0.6, `unverified: true` |
 
@@ -890,7 +918,7 @@ export async function guardedFetch(
 7. Return final `HttpResponse` and accumulated redirect chain.
 
 The production `HttpClient` implementation (`src/ports/http-impl.ts`) is built on an `undici` `Agent` (not `Client`):
-- The `Agent` is constructed with a `connect` option whose `lookup` callback returns only the `approvedIps` from `HttpRequestOptions`.
+- The `Agent` is constructed once with a `connect` option whose `lookup` callback consults a **shared `Map<hostname, string[]>`** (hostname → approved IPs) that `guardedFetch` populates before each hop. The lookup callback reads from this map and throws if the hostname is absent (i.e. the SSRF guard has not approved it), so DNS is never re-resolved at connection time.
 - `autoSelectFamily: true` is set so both IPv4 and IPv6 work.
 - The origin keeps the original `scheme + host + port` so `Host`, SNI, and certificate validation stay correct (no IP-in-origin).
 - Tests inject a `MockAgent` as the `undici` dispatcher; the production `Agent` is the default.
@@ -982,7 +1010,7 @@ export class InMemoryCache implements Cache {
 
 Scoped to one `scan()` call; discarded when the call completes.
 
-**DiskCache** (`src/cache/disk.ts`): implements `Cache` backed by `.necromancer/cache/`. Each entry is stored as a JSON file named `<sha256(key)>.json` containing `{ value, expiresAt }`. `Date` values are stored as ISO 8601 strings; callers deserialise them. Writes go to a `.tmp` file first, then `fs.rename` (atomic on POSIX; on Windows, retried up to 3 times on `EBUSY`/`EPERM`). Used only by the CLI surface; the web surface uses `InMemoryCache` only.
+**DiskCache** (`src/cache/disk.ts`): implements `Cache` backed by `.necromancer/cache/`. Each entry is stored as a JSON file named `<sha256(key)>.json` containing `{ value, expiresAt }`. `Date` fields within cached values are stored as ISO 8601 strings and **revived back to `Date` objects by the cache layer** on read (not by callers). RDAP and DNS error results (`status: 'error'`) are **never cached**; only `registered`, `notFound`, and `unsupportedTld` RDAP results and successful DNS results are stored. Writes go to a `.tmp` file first, then `fs.rename` (atomic on POSIX; on Windows, retried up to 3 times on `EBUSY`/`EPERM`). Used only by the CLI surface; the web surface uses `InMemoryCache` only.
 
 ## Components and Interfaces
 
@@ -995,7 +1023,7 @@ Each component below maps to one or more modules under `packages/core/src/`. All
 **Interface**:
 ```typescript
 interface Extractor {
-  extractUrls(file: string, content: Buffer, blame: BlameProvider, config: NecroConfig): Promise<Occurrence[]>;
+  extractUrls(content: Buffer, file: string, blame: BlameProvider, config: NecroConfig): Promise<Occurrence[]>;
 }
 ```
 
@@ -1003,7 +1031,7 @@ interface Extractor {
 - Accept `content` as `Buffer` (not `string`). All parsers receive the buffer decoded to string; a single helper converts UTF-16 character indices to byte offsets (BOM-aware: the U+FEFF BOM is kept in the decoded string so parser character indices remain valid; the helper computes `Buffer.byteLength(str.slice(0, charIndex), 'utf8')` on the decoded string to get the correct byte offset regardless of BOM presence).
 - Use `sourceCodeLocationInfo` from `parse5` for precise attribute byte positions in HTML files.
 - Dispatch to the correct parser (unified/remark-gfm for Markdown/MDX, rehype/parse5 for HTML, field extraction for `package.json`, bare-URL regex for all other text files).
-- Record `rawUrl` (the URL exactly as written, before any decoding) and `nodeRange` (byte range of the full enclosing syntax node — the whole `[text](url)` for Markdown inline links, the whole `<a href="...">` for HTML `href`) alongside `byteRange` (URL-only range).
+- Record `rawUrl` (the URL exactly as written, before any decoding) and `nodeRange` alongside `byteRange` (URL-only range). For Markdown inline links, `nodeRange` covers the entire `[text](url)` node. For HTML `<a>` elements, `nodeRange` covers the full element from the opening `<a` through the closing `</a>` (used by unlink to avoid a dangling close tag); a separate `openTagEnd` offset marks the end of the opening tag and serves as the insertion point for Robust Links attributes.
 - Record file path as POSIX-relative from scan root (forward slashes, no leading `./`), normalised using `path.posix`.
 - Record file path, line, column, `PatchRange`, `kind`, `linkText`, and `linkedAt` for every occurrence.
 - Record `unknown/skipped` without network access for non-`http(s)` schemes and `ignoreUrls` matches.
@@ -1044,7 +1072,7 @@ interface SsrfGuard {
 - Provide `guardedFetch`: the single entry point for all outbound HTTP calls across all modules (classifier, séance, soft-404 probe, resurrector, sitemap crawler). No module calls `ports.http.fetch` directly.
 - If hostname is an IP literal, run `checkIp` directly; skip DNS.
 - Resolve the hostname and check every returned IP against all blocked ranges.
-- Return `approvedIps` (the full list of IPs that passed) on success; the HTTP client's lookup callback returns only these IPs.
+- Return `approvedIps` (the full list of IPs that passed) on success; `guardedFetch` stores these in the shared hostname→approvedIPs map so the HTTP client's `lookup` callback can resolve the hostname without re-doing DNS.
 - Re-run on every redirect hop target before the hop is followed (managed by `guardedFetch`).
 - Use `node:net`'s `BlockList` for `checkIp`, which handles `::ffff:` prefix forms including hex notation.
 
@@ -1118,7 +1146,7 @@ interface Resurrector {
 **Interface**:
 ```typescript
 interface Patcher {
-  applyPatch(fileBytes: Buffer, range: PatchRange, newUrl: string): Buffer;
+  applyPatch(fileBytes: Buffer, range: PatchRange, rawUrl: string, newUrl: string): Buffer;
   applyFixes(findings: Finding[], config: FixConfig, dryRun: boolean): Promise<PatchSummary>;
 }
 ```
@@ -1127,12 +1155,12 @@ interface Patcher {
 - Replace only the bytes within each `PatchRange`; leave all other bytes unchanged.
 - Before patching: (1) if bytes at `byteRange` equal `rawUrl`, apply the replacement; (2) else if bytes at `[byteRange.start, byteRange.start + Buffer.byteLength(newUrl))` equal `newUrl`, return the buffer unchanged (already patched — idempotence); (3) else throw `NecroError` with `code: 'PATCH_CONFLICT'` (the byte range no longer matches the expected content).
 - Enforce `fix.minConfidence` (default 0.9) and the vampire-domain guard before applying any fix.
-- Skip any finding where all occurrences have `kind = 'bare-url'` — bare-URL occurrences are never auto-fixed.
+- Skip any occurrence where `kind = 'bare-url'` — bare-URL occurrences are never auto-fixed; a finding is skipped entirely only when all its occurrences are bare-URL.
 - Preserve CRLF, UTF-8 BOM, and non-ASCII bytes outside the replaced ranges.
-- For unlink: use `nodeRange` to remove the full link syntax node.
-- For HTML snapshot pins, use `nodeRange` to locate the enclosing `<a>` and inject Robust Links attributes (`data-originalurl`, `data-versiondate`, `data-versionurl`).
+- For unlink: replace the bytes at `nodeRange` with the link-text bytes. For HTML `<a>` elements, `nodeRange` covers the full element from the opening `<a href="...">` through the closing `</a>` so no dangling close tag is left. For Markdown `[text](url)`, `nodeRange` covers the entire `[text](url)` node.
+- For HTML snapshot pins, use `openTagEnd` (the insertion point inside the opening `<a>` tag) to inject Robust Links attributes (`data-originalurl`, `data-versiondate`, `data-versionurl`) without touching the element's content or closing tag.
 - For Markdown annotate style, append the `([archived](...))` suffix after `nodeRange.end`.
-- Guarantee idempotence: if bytes at `byteRange` already equal `newUrl`, return unchanged.
+- The three-step check above guarantees idempotence: a second call finds bytes at the range already equal `newUrl` and returns the buffer unchanged.
 
 ### Scheduler
 
@@ -1174,7 +1202,11 @@ export interface Cache {
 **Interface**:
 ```typescript
 interface ReportFormatter {
-  format(findings: Finding[], config: NecroConfig): string;
+  format(
+    findings:      Finding[],
+    config:        NecroConfig,
+    fileContents?: Map<string, Buffer>,
+  ): string;
 }
 ```
 
@@ -1188,7 +1220,7 @@ interface ReportFormatter {
 
 ## Report Formatters (`src/report/`)
 
-All formatters receive `Finding[]`, `ReportFormat`, `NecroConfig`, and an optional `fileContents?: Map<string, Buffer>` (file path → raw bytes). They return a `string` synchronously and perform no network access.
+All formatters receive `Finding[]`, `ReportFormat`, `NecroConfig`, and an optional `fileContents?: Map<string, Buffer>` (file path → raw bytes). They return a `string` synchronously and perform no network access. The patch formatter **requires** `fileContents`; all other formatters ignore it.
 
 ### JSON Formatter (`src/report/json.ts`)
 
@@ -1209,7 +1241,7 @@ Groups findings by verdict. Vampire findings appear before all other groups. Wit
 
 ### Unified Diff Patch Formatter (`src/report/patch.ts`)
 
-Produces a unified diff where each hunk replaces exactly the original URL bytes (from `PatchRange`) with the highest-confidence `FixCandidate` URL. When `fileContents` is provided, the formatter includes context lines (3 lines each side); when absent, context is omitted (hunk context = 0). `unverified` markers go in the diff **preamble** (before the first `@@` line), not inside a hunk (a comment inside a hunk causes `git apply` to reject). Findings with no `FixCandidate` are omitted.
+Produces a unified diff where each hunk replaces exactly the original URL bytes (from `PatchRange`) with the highest-confidence `FixCandidate` URL. `fileContents` is **required** for the patch formatter; when absent, `formatReport` throws `NecroError` with `code: 'UNSUPPORTED_FORMAT'`. When provided, the formatter includes 3 context lines each side. `unverified` markers go in the diff **preamble** (before the first `@@` line), not inside a hunk (a comment inside a hunk causes `git apply` to reject). Findings with no `FixCandidate` are omitted.
 
 ## Resurrection Pipeline (`src/resurrect/`)
 
@@ -1238,20 +1270,20 @@ The Patcher never rewrites a URL to a domain carrying a `vampire` verdict. Remai
 
 ## Patching (`src/patch/`)
 
-`applyFixes()` iterates `findings`, skips findings where all occurrences have `kind = 'bare-url'`, then selects the highest-confidence `FixCandidate` where `autoApply = true` and `confidence >= fix.minConfidence` (default 0.9), and applies each fix by replacing the bytes in `PatchRange` with the new URL bytes.
+`applyFixes()` iterates `findings`, skips each occurrence where `kind = 'bare-url'` (and skips the finding entirely when all its occurrences are bare-URL), then selects the highest-confidence `FixCandidate` where `autoApply = true` and `confidence >= fix.minConfidence` (default 0.9), and applies each fix by replacing the bytes in `PatchRange` with the new URL bytes.
 
 **Guarantees**:
 - Every byte outside any replaced `PatchRange` is identical to the original file.
 - CRLF line endings, UTF-8 BOM, and non-ASCII characters outside the replaced ranges are preserved byte-for-byte.
-- Idempotence: on a second application, bytes at `[byteRange.start, byteRange.start + len(newUrl))` already equal `newUrl`, so the patcher returns unchanged. This holds even when `newUrl` has a different length than the original `rawUrl`.
+- Idempotence: on a second application, bytes at `[byteRange.start, byteRange.start + Buffer.byteLength(newUrl))` already equal `newUrl`, so the patcher returns the buffer unchanged (step 2 of the three-step check). This holds even when `newUrl` has a different length than the original `rawUrl`.
 - The patcher never touches a file when no applicable fix exists.
 - The patcher never writes a URL whose domain carries a `vampire` verdict.
 
-For HTML files with a snapshot-pin fix, `src/patch/robust-links.ts` uses `nodeRange` to locate the enclosing `<a>` element and adds `data-originalurl`, `data-versiondate`, and `data-versionurl` attributes.
+For HTML files with a snapshot-pin fix, `src/patch/robust-links.ts` uses `openTagEnd` (the offset of the closing `>` of the opening `<a>` tag, recorded by the Extractor) to inject `data-originalurl`, `data-versiondate`, and `data-versionurl` attributes inside the opening tag without touching the element content or closing tag.
 
 For Markdown files with `fix.style = 'annotate'`, the patcher keeps the original link and appends ` ([archived](<snapshot>))` after `nodeRange.end`.
 
-For unlink (vampire fallback), the patcher removes bytes at `nodeRange` (the full enclosing link syntax).
+For unlink (vampire fallback), the patcher replaces the bytes at `nodeRange` with the link-text bytes. For HTML `<a>` elements, `nodeRange` covers the full `<a href="...">...</a>` element (opening tag through closing `</a>`) so no dangling close tag is left. For Markdown, `nodeRange` covers the entire `[text](url)` node.
 
 ## Confidence Reference
 
@@ -1261,14 +1293,14 @@ For unlink (vampire fallback), the patcher removes bytes at `nodeRange` (the ful
 | `domain-reregistered` | 0.9 / 0.6 | verified / unverified |
 | `parked` | 0.9 | NS match or page signature |
 | `hostile-redirect` (parked destination) | 0.85 | destination matched parking check |
-| `hostile-redirect` (cross-domain wanderer) | 0.60 | destination not parked |
+| `permanent-redirect` (cross-domain, all-301/308) | 0.60 | destination not parked |
 | `http-404` | 1.0 | authoritative |
 | `http-410` | 1.0 | authoritative |
 | `dns-nxdomain` | 0.95 | domain exists, DNS broken |
 | `connection-refused` | 0.8 | |
 | `soft-404` | 0.85 | Jaccard ≥ 0.9 |
 | `redirect-to-root` | 0.75 | |
-| `content-drift` | scales with drift | 0.6 at threshold, 1.0 at drift=1; formula: `0.5 + 0.5 * (drift) * closeness` |
+| `content-drift` | scales with drift | 0.8 at threshold (drift=0.6, closeness=1); 1.0 at drift=1 and closeness=1; formula: `0.5 + 0.5 * drift * closeness` |
 | `fragment-missing` | 0.95 | |
 | `permanent-redirect` | 0.9 | same domain |
 | `https-upgrade` | 1.0 | |
@@ -1329,13 +1361,13 @@ For all statuses in `{403, 429, 999}`, the range `[500, 599]`, and the condition
 
 ### Property 5: Patcher non-interference
 
-For all valid file buffers `f`, patch range `R` with `start < end`, and replacement URL `u`, every byte of `patch(f, R, u)` outside the **new** range `[R.start, R.start + len(u))` is identical to the corresponding byte of `f` outside `[R.start, R.end)`.
+For all valid file buffers `f`, patch range `R` with `start < end`, original URL `r`, and replacement URL `u`, every byte of `patch(f, R, r, u)` outside the **new** range `[R.start, R.start + len(u))` is identical to the corresponding byte of `f` outside `[R.start, R.end)`.
 
 **Validates: Requirements 11.10**
 
 ### Property 6: Patcher idempotence
 
-For all valid inputs `(f, R, u)`, if `f[R.start..R.end] === bytes(u)`, `patch(f, R, u) === f` (no-op). Consequently, `patch(patch(f, R, u), R, u) === patch(f, R, u)`.
+For all valid inputs `(f, R, r, u)`, if `f[R.start..R.end] === bytes(r)`, then `patch(f, R, r, u)[R.start .. R.start+len(u)] === bytes(u)`. Consequently, `patch(patch(f, R, r, u), R, u, u) === patch(f, R, r, u)` (second application is a no-op).
 
 **Validates: Requirements 11.9**
 
@@ -1434,16 +1466,14 @@ fc.assert(fc.property(botWallStatusArbitrary, async (status) => {
 **5. Patcher non-interference and idempotence** (Requirements 11.9, 11.10)
 
 ```typescript
-fc.assert(fc.property(patchInputArbitrary, ({ fileBytes, range, newUrl }) => {
-  const once  = applyPatch(fileBytes, range, newUrl);
-  const twice = applyPatch(once,      range, newUrl);
-  // idempotence: if bytes at range already equal newUrl, once === fileBytes
-  // second application is always a no-op
+fc.assert(fc.property(patchInputArbitrary, ({ fileBytes, range, rawUrl, newUrl }) => {
+  const once  = applyPatch(fileBytes, range, rawUrl, newUrl);
+  const twice = applyPatch(once,      range, newUrl, newUrl);
+  // idempotence: second application finds bytes already equal to newUrl, so no-op
   expect(twice).toEqual(once);
   // non-interference: bytes before the replaced range unchanged
   expect(once.slice(0, range.start)).toEqual(fileBytes.slice(0, range.start));
   // bytes after the original range are unchanged (shifted by length difference)
-  const shift = Buffer.from(newUrl).length - (range.end - range.start);
   expect(once.slice(range.start + Buffer.from(newUrl).length))
     .toEqual(fileBytes.slice(range.end));
 }));
