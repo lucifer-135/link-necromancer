@@ -79,6 +79,39 @@ describe("checkIp — this-network (0/8)", () => {
     expect(checkIp("0.255.255.255")).toBe(false));
 });
 
+describe("checkIp — reserved/experimental (240/4) and broadcast", () => {
+  it("blocks 240.0.0.0 (240/4 base)", () =>
+    expect(checkIp("240.0.0.0")).toBe(false));
+  it("blocks 240.1.2.3 (240/4)", () =>
+    expect(checkIp("240.1.2.3")).toBe(false));
+  it("blocks 255.255.255.0 (240/4 upper)", () =>
+    expect(checkIp("255.255.255.0")).toBe(false));
+  it("blocks 255.255.255.255 (limited broadcast)", () =>
+    expect(checkIp("255.255.255.255")).toBe(false));
+});
+
+describe("checkIp — NAT64 (64:ff9b::/96)", () => {
+  it("blocks 64:ff9b::10.0.0.1 (NAT64 private)", () =>
+    expect(checkIp("64:ff9b::a00:1")).toBe(false));
+  it("blocks 64:ff9b::127.0.0.1 (NAT64 loopback)", () =>
+    expect(checkIp("64:ff9b::7f00:1")).toBe(false));
+  it("blocks 64:ff9b::c0a8:0101 (NAT64 192.168.1.1)", () =>
+    expect(checkIp("64:ff9b::c0a8:101")).toBe(false));
+  it("blocks 64:ff9b::1.1.1.1 (NAT64 public IP — entire prefix blocked)", () =>
+    expect(checkIp("64:ff9b::101:101")).toBe(false));
+});
+
+describe("checkIp — 6to4 (2002::/16)", () => {
+  it("blocks 2002:7f00:1:: (6to4 loopback)", () =>
+    expect(checkIp("2002:7f00:1::")).toBe(false));
+  it("blocks 2002:a00:1:: (6to4 10.0.0.1)", () =>
+    expect(checkIp("2002:a00:1::")).toBe(false));
+  it("blocks 2002:c0a8:101:: (6to4 192.168.1.1)", () =>
+    expect(checkIp("2002:c0a8:101::")).toBe(false));
+  it("blocks 2002:0101:0101:: (6to4 public — entire prefix blocked)", () =>
+    expect(checkIp("2002:101:101::")).toBe(false));
+});
+
 describe("checkIp — unspecified / unique-local IPv6", () => {
   it("blocks :: (unspecified)", () => expect(checkIp("::")).toBe(false));
   it("blocks fc00::1 (fc00::/7)", () =>
@@ -249,6 +282,62 @@ describe("checkIp — property: all blocked-range addresses are rejected (R14.10
   it("accepts 8.8.0.0/16 (Google DNS range)", () => {
     fc.assert(
       fc.property(ipv4InRange(8, 8, 0, 0, 16), (ip) => checkIp(ip)),
+      { numRuns: 200 },
+    );
+  });
+
+  it("rejects all 240/4 reserved addresses", () => {
+    fc.assert(
+      fc.property(ipv4InRange(240, 0, 0, 0, 4), (ip) => !checkIp(ip)),
+      { numRuns: 200 },
+    );
+  });
+
+  it("rejects IPv4-mapped 240/4 addresses (::ffff:240.x.x.x)", () => {
+    fc.assert(
+      fc.property(
+        ipv4InRange(240, 0, 0, 0, 4).map((dotted) => `::ffff:${dotted}`),
+        (ip) => !checkIp(ip),
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it("rejects all 64:ff9b::/96 NAT64 addresses", () => {
+    // Generate lower 32 bits (the embedded IPv4) as random values
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 0xffffffff }).map((n) => {
+          const a = (n >>> 24) & 0xff;
+          const b = (n >>> 16) & 0xff;
+          const c = (n >>> 8) & 0xff;
+          const d = n & 0xff;
+          const hi = ((a << 8) | b).toString(16).padStart(4, "0");
+          const lo = ((c << 8) | d).toString(16).padStart(4, "0");
+          return `64:ff9b::${hi}:${lo}`;
+        }),
+        (ip) => !checkIp(ip),
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it("rejects all 2002::/16 (6to4) addresses", () => {
+    // Generate 112 host bits as two 32-bit halves
+    fc.assert(
+      fc.property(
+        fc.tuple(
+          fc.integer({ min: 0, max: 0xffffffff }),
+          fc.integer({ min: 0, max: 0xffffffff }),
+        ).map(([hi, lo]) => {
+          const toHex = (n: number) =>
+            [n >>> 16, n & 0xffff]
+              .map((x) => x.toString(16).padStart(4, "0"))
+              .join(":");
+          return `2002:${toHex(hi)}:${toHex(lo)}`;
+        }),
+        (ip) => !checkIp(ip),
+      ),
       { numRuns: 200 },
     );
   });
@@ -433,7 +522,7 @@ describe("guardedFetch — happy path", () => {
     expect(result.redirectChain).toEqual([]);
   });
 
-  it("follows a redirect and records the chain", async () => {
+  it("follows a redirect and records the chain with status", async () => {
     const scheduler = makePassthroughScheduler();
     // DNS resolves for both hops
     const dns = {
@@ -460,7 +549,7 @@ describe("guardedFetch — happy path", () => {
     );
     expect(result.response.status).toBe(200);
     expect(result.redirectChain).toEqual([
-      "https://docs.example.org/old-guide",
+      { url: "https://docs.example.org/old-guide", status: 301 },
     ]);
   });
 });

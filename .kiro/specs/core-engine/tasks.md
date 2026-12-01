@@ -55,7 +55,7 @@
   - Unit tests: each blocked range rejected; redirect to 169.254.169.254 rejected mid-hop; IP literals checked without DNS; scheme rejection; reserved-name rejection
   - Requirements: 4.1–4.17, 5.1, 5.5, 5.20, 14.8
 
-- [ ] 7. Scheduler and concurrency primitives (`src/scheduler/`)
+- [x] 7. Scheduler and concurrency primitives (`src/scheduler/`)
   - Implement `Semaphore` class in `src/scheduler/semaphore.ts` with `acquire(): Promise<void>` and `release(): void` using a Promise queue
   - Implement `WaybackSlot` in `src/scheduler/wayback-slot.ts` as a module-level singleton: 1-permit semaphore, tracks `lastRequestAt`, enforces 2 s minimum gap before yielding to `fn`, and applies exponential backoff (starting 2 s, doubling, capped 30 s) on `RateLimitedError`
   - Implement `Scheduler` class with configurable global semaphore (default 16) and per-host semaphore map (default 2 per eTLD+1); `run(host, fn)` wraps a single network attempt; backoff sleeps for retries happen outside the permit
@@ -70,6 +70,14 @@
   - Apply correct TTLs: HTTP check results 24 h, CDX/RDAP/DNS-NS results 7 days; CDX cache key includes serialised query options (`cdx:<url>?<options>`)
   - Unit tests: TTL expiry; `DiskCache` atomic write; `Date` revival; error results not cached; CDX key variation by options
   - Requirements: 12.4, 12.5, 12.6, 12.9, 12.10
+
+- [ ] 8b. Production port implementations (`src/ports/http-impl.ts`, `src/ports/dns-impl.ts`, `src/ports/rdap-impl.ts`, `src/ports/wayback-impl.ts`, `src/ports/github-impl.ts`)
+  - **`http-impl.ts`**: Build an `undici` `Agent` once per process with a `connect` option whose `lookup` callback reads from a shared `Map<hostname, string[]>` (hostname → approvedIps) that `guardedFetch` populates before each hop; the callback throws if the hostname is absent (SSRF guard never bypassed); set `autoSelectFamily: true` so both IPv4 and IPv6 work; keep the original `scheme + host + port` as the connection origin so `Host`, SNI, and certificate validation stay correct; expose a `setApprovedIps(hostname, ips)` function that callers (i.e. `guardedFetch`) call before each hop; tests inject a `MockAgent` as the `undici` dispatcher instead of the real `Agent`
+  - **`dns-impl.ts`**: Implement `DnsResolver` using `dns.promises.Resolver` (c-ares, not `dns.lookup`) so that `NXDOMAIN` and `NODATA` are distinguishable on all platforms including Windows; resolve A and AAAA records for `resolve(hostname)`, returning the union into one `addresses` array; resolve NS records for `resolveNs(domain)`; map `ENOTFOUND` to `nxdomain`, empty record set to `nodata`, all other errors to `error`
+  - **`rdap-impl.ts`**: Route all RDAP lookups through `guardedFetch` (inheriting SSRF protection); look up the RDAP bootstrap registry (IANA JSON) to find the correct RDAP server for the eTLD+1; send `GET <rdapServer>/domain/<eTLD+1>` with a 10 s timeout; map authoritative HTTP 404 → `notFound`; map a successful response with `events[action=registration].eventDate` → `registered` with parsed `registrationDate`; map missing IANA entry for the TLD → `unsupportedTld`; map 429 / 5xx / timeout → `error`
+  - **`wayback-impl.ts`**: Implement `WaybackClient`; route all requests through `guardedFetch` and the process-wide `waybackSlot` singleton (1 concurrent, ≥ 2 s gap, exponential backoff on 429); `cdxQuery` builds the CDX Server API URL (`http://web.archive.org/cdx/search/cdx`) with the correct query parameters from `CdxQueryOptions` and parses the JSON rows into `CdxCapture[]`; `fetchCapture` fetches `https://web.archive.org/web/<timestamp>id_/<url>` with `redirect: 'manual'` and returns `CaptureResponse`; throw `RateLimitedError` when the CDX or capture endpoint returns 429
+  - **`github-impl.ts`**: Implement `GitHubClient` using `@octokit/rest` (REST) and `@octokit/graphql` (GraphQL); `graphqlBlame` uses the GraphQL blame query to return `BlameRange[]`; `repoTree` uses `GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1` to return `TreeEntry[]`; `resolveRename` follows the REST redirect from `GET /repos/{owner}/{repo}` and returns the new `{owner, repo}` from the response URL; all three accept an optional `GITHUB_TOKEN` passed at construction time
+  - Requirements: 5.20 (approved-IPs connection callback), 4.1 (SSRF guard on all outbound), 4.16 (approved IPs never re-resolved), 7.1–7.3 (RDAP lookup), 8.2–8.3 (CDX query and raw capture), 8.12 (Wayback politeness), 12.1 (concurrency via scheduler)
 
 - [ ] 9. URL extractor (`src/extract/`)
   - Implement `extractUrls(content: Buffer, filePath: string, blame: BlameProvider, config: NecroConfig): Promise<Occurrence[]>` dispatching to file-type handlers based on file extension

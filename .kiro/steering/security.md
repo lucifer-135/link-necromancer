@@ -17,6 +17,9 @@ Every outbound connection — before the initial request and before following ea
    - CGNAT: `100.64.0.0/10`.
    - Multicast: `224.0.0.0/4`, `ff00::/8`.
    - Metadata endpoint: `169.254.169.254` (also reject any hostname that resolves to it).
+   - Reserved/experimental: `240.0.0.0/4`, `255.255.255.255`.
+   - NAT64: `64:ff9b::/96` (RFC 6052 IPv4-embedded addresses — the lower 32 bits are an IPv4 address).
+   - 6to4: `2002::/16` (RFC 3056 — the upper 32 bits after the prefix encode an IPv4 address).
    - IPv4-mapped IPv6 equivalents of the above (e.g. `::ffff:10.0.0.1`).
 3. Reject non-http(s) schemes before any DNS resolution.
 4. Limit redirect hops to 10; re-run the guard on the target of every hop.

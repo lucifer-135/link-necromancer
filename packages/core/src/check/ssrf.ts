@@ -55,6 +55,10 @@ function buildBlockList(): BlockList {
   bl.addSubnet("224.0.0.0", 4, "ipv4");
   // This-network
   bl.addSubnet("0.0.0.0", 8, "ipv4");
+  // Reserved/experimental (RFC 1112)
+  bl.addSubnet("240.0.0.0", 4, "ipv4");
+  // Limited broadcast
+  bl.addAddress("255.255.255.255", "ipv4");
 
   // ── IPv6 blocked ranges ──────────────────────────────────────────────────
 
@@ -68,6 +72,10 @@ function buildBlockList(): BlockList {
   bl.addAddress("::", "ipv6");
   // Unique-local fc00::/7
   bl.addSubnet("fc00::", 7, "ipv6");
+  // NAT64 well-known prefix (RFC 6052) — lower 32 bits encode an IPv4 address
+  bl.addSubnet("64:ff9b::", 96, "ipv6");
+  // 6to4 (RFC 3056) — bits 16–47 encode an IPv4 address
+  bl.addSubnet("2002::", 16, "ipv6");
 
   // ── IPv4-mapped IPv6 equivalents (::ffff:<ipv4>) ─────────────────────────
   //
@@ -84,6 +92,9 @@ function buildBlockList(): BlockList {
   bl.addSubnet("::ffff:100.64.0.0", 106, "ipv6");   // 100.64/10 CGNAT
   bl.addSubnet("::ffff:224.0.0.0", 100, "ipv6");    // 224/4 multicast
   bl.addSubnet("::ffff:0.0.0.0", 104, "ipv6");      // 0/8 this-network
+  // Reserved/experimental and broadcast — IPv4-mapped forms
+  bl.addSubnet("::ffff:240.0.0.0", 100, "ipv6");    // 240/4 reserved
+  bl.addAddress("::ffff:255.255.255.255", "ipv6");  // limited broadcast mapped
 
   return bl;
 }
@@ -179,7 +190,7 @@ export class TooManyRedirectsError extends Error {
 
 export interface GuardedFetchResult {
   response: HttpResponse;
-  redirectChain: string[];
+  redirectChain: Array<{ url: string; status: number }>;
 }
 
 /**
@@ -198,7 +209,7 @@ export async function guardedFetch(
   scheduler: SchedulerLike,
   maxHops = 10,
 ): Promise<GuardedFetchResult> {
-  const redirectChain: string[] = [];
+  const redirectChain: Array<{ url: string; status: number }> = [];
   let currentUrl = url;
   let hopCount = 0;
 
@@ -282,8 +293,8 @@ export async function guardedFetch(
         return { response, redirectChain };
       }
 
-      // Record the current URL in the chain before following the redirect.
-      redirectChain.push(currentUrl);
+      // Record the current URL and its status in the chain before following the redirect.
+      redirectChain.push({ url: currentUrl, status: response.status });
 
       hopCount++;
       if (hopCount > maxHops) {

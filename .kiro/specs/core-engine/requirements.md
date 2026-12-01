@@ -112,6 +112,9 @@ The `packages/core` library is the verdict engine shared by every Link Necromanc
 15. WHEN a hostname is an IP literal, THE SSRF_Guard SHALL run the address check directly against the literal IP without DNS resolution.
 16. WHEN a hostname has passed the SSRF guard after DNS resolution, THE Verdict_Engine SHALL pass all approved IP addresses to the HTTP client's connection callback and SHALL NOT re-resolve the hostname at connection time.
 17. FOR ALL IP addresses generated from private, loopback, link-local, CGNAT, multicast, metadata, this-network, unspecified, and unique-local address ranges (both IPv4 and IPv6 including IPv4-mapped forms), THE SSRF_Guard SHALL reject the address.
+18. WHEN any resolved IP address falls within `240.0.0.0/4` (reserved/experimental, RFC 1112) or is `255.255.255.255` (limited broadcast), THE SSRF_Guard SHALL reject the connection and return `unknown/skipped`.
+19. WHEN any resolved IPv6 address falls within `64:ff9b::/96` (NAT64 well-known prefix, RFC 6052), THE SSRF_Guard SHALL reject the connection and return `unknown/skipped`; the lower 32 bits of such an address encode an IPv4 address that must itself be in a blocked range to reach internal infrastructure.
+20. WHEN any resolved IPv6 address falls within `2002::/16` (6to4, RFC 3056), THE SSRF_Guard SHALL reject the connection and return `unknown/skipped`; bits 16–47 of such an address encode an IPv4 address that can reach internal infrastructure.
 
 ---
 

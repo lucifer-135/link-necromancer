@@ -78,7 +78,7 @@ export interface SeanceEvidence {
 
 export interface Evidence {
   httpStatus?: number;
-  redirectChain?: string[];
+  redirectChain?: Array<{ url: string; status: number }>;
   dnsResult?: "resolved" | "nxdomain";
   rdapRegistrationDate?: Date;
   ssrfRejected?: boolean;

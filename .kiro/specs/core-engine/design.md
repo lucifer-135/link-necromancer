@@ -434,7 +434,7 @@ export interface SeanceEvidence {
 
 export interface Evidence {
   httpStatus?:          number;
-  redirectChain?:       string[];
+  redirectChain?:       Array<{ url: string; status: number }>;
   dnsResult?:           'resolved' | 'nxdomain';
   rdapRegistrationDate?: Date;
   ssrfRejected?:        boolean;
@@ -897,6 +897,11 @@ export interface SsrfResult =
   | { ok: true; approvedIps: string[] }
   | { ok: false };
 
+export interface RedirectHop {
+  url:    string;
+  status: number;
+}
+
 export function checkIp(ip: string): boolean; // true = safe, false = blocked
 
 export async function guardedFetch(
@@ -905,8 +910,10 @@ export async function guardedFetch(
   ports:     Pick<Ports, 'http' | 'dns'>,
   scheduler: Scheduler,
   maxHops?:  number, // default 10
-): Promise<{ response: HttpResponse; redirectChain: string[] }>;
+): Promise<{ response: HttpResponse; redirectChain: RedirectHop[] }>;
 ```
+
+Each entry in `redirectChain` records both the URL that was fetched and the HTTP status code returned by that hop. This lets the classifier determine whether every hop was 301 or 308 (required for `wanderer/permanent-redirect`) without re-examining the response after the fact.
 
 `guardedFetch` loop:
 1. Parse the current URL; if scheme is not `http`/`https`, throw.
