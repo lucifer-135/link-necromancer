@@ -37,7 +37,7 @@
   - Write unit tests that all mock factories satisfy their respective interfaces at compile time and that the HTTP mock rejects calls without `approvedIps`
   - Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6
 
-- [ ] 5. URL normalizer (`src/normalize/`)
+- [x] 5. URL normalizer (`src/normalize/`)
   - Implement `normalizeUrl(raw: string): string` lowercasing scheme and host, stripping default ports (80/http, 443/https), percent-encoding per RFC 3986, decoding over-encoded sequences, converting IDN hostnames to ACE via punycode, stripping the fragment before returning the canonical form
   - Implement `extractFragment(raw: string): string | undefined` returning the fragment identifier (without `#`)
   - Add a BOM-aware byte-offset helper in `src/normalize/idn.ts` that converts UTF-16 character indices to byte offsets for use by extractors
@@ -45,7 +45,7 @@
   - Additional unit tests: default-port stripping, IDN round-trip, fragment stripping, scheme+host lowercasing
   - Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9
 
-- [ ] 6. SSRF guard and `guardedFetch` (`src/check/ssrf.ts`)
+- [x] 6. SSRF guard and `guardedFetch` (`src/check/ssrf.ts`)
   - Implement `checkIp(ip: string): boolean` using `node:net` `BlockList` covering all blocked ranges: private (10/8, 172.16/12, 192.168/16), loopback (127/8, ::1), link-local (169.254/16, fe80::/10), CGNAT (100.64/10), multicast (224/4, ff00::/8), cloud metadata (169.254.169.254), this-network (0/8), unspecified (::), unique-local (fc00::/7), and all IPv4-mapped IPv6 equivalents
   - Implement `guardedFetch` as the single entry point for all outbound HTTP in `packages/core`; it resolves DNS, filters IPs through `checkIp`, acquires a Scheduler permit, calls `ports.http.fetch` with `approvedIps`, and follows up to 10 redirects re-running the SSRF guard on each hop's `Location` URL; re-runs guard on 169.254.169.254 at every hop
   - Implement scheme check (reject non-http/https before DNS), reserved-name check (reject `localhost`, `example.*`, `*.test`, `*.invalid`, `*.localhost`)
