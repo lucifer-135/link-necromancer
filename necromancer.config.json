@@ -1,0 +1,19 @@
+{
+  "$schema": "./necromancer.schema.json",
+  "failOn": "vampire",
+  "failOnMinConfidence": 0.8,
+  "concurrency": {
+    "global": 16,
+    "perHost": 2
+  },
+  "timeoutMs": 10000,
+  "seance": {
+    "driftThreshold": 0.6,
+    "maxLinks": 100
+  },
+  "fix": {
+    "minConfidence": 0.9,
+    "style": "replace"
+  },
+  "ignoreUrls": []
+}

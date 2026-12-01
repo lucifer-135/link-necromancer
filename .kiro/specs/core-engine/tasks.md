@@ -2,7 +2,7 @@
 
 ## Task List
 
-- [ ] 1. Scaffold the monorepo
+- [x] 1. Scaffold the monorepo
   - Create `pnpm-workspace.yaml` listing all packages and apps
   - Create root `package.json` with `"packageManager": "pnpm@..."`, workspace scripts (`build`, `test`, `lint`, `typecheck`), and no runtime dependencies
   - Create `tsconfig.base.json` with `strict: true`, `module: NodeNext`, `moduleResolution: NodeNext`, `target: ES2022`, `declaration: true`, `sourceMap: true`
