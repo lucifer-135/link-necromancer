@@ -5,8 +5,8 @@
  * - fix events may arrive in any order relative to their finding;
  * - a both-sides recall that ran goes through core `applySeance`, and the
  *   earlier verdict is kept when it changes;
- * - the first finding that is not alive selects the top ledger row once, and
- *   a Selected event always wins.
+ * - until the user selects a row, the selection follows the top ledger row
+ *   that is not alive; a Selected event always wins and ends the following.
  */
 
 import { applySeance, type Finding, type FixCandidate, type Verdict } from "@link-necromancer/core/pure";
@@ -76,6 +76,8 @@ export interface ScanState {
   fixLog: Map<string, FixRecord>;
   /** True once the automatic recall budget has been handed out. */
   recallPlanned: boolean;
+  /** Recalls started from the automatic budget (25 per scan), not counting the user's selections. */
+  autoRecalls: number;
 }
 
 export type ScanEvent =
@@ -86,7 +88,7 @@ export type ScanEvent =
   | { type: "fix-timeout"; key: string }
   | { type: "unchecked"; key: string; reason: UncheckedReason }
   | { type: "recall-queued"; keys: string[] }
-  | { type: "recall-started"; key: string }
+  | { type: "recall-started"; key: string; auto?: boolean }
   | { type: "recall-done"; key: string; response: RecallResponse; provenance: Provenance }
   | { type: "recall-failed"; key: string }
   | { type: "selected"; key: string }
@@ -108,6 +110,7 @@ export function initialScanState(): ScanState {
     autoSelected: false,
     fixLog: new Map(),
     recallPlanned: false,
+    autoRecalls: 0,
   };
 }
 
@@ -147,11 +150,16 @@ function applyRecall(entry: Entry, response: RecallResponse, provenance: Provena
   return next;
 }
 
-/** Selects the top ledger row once, when the first finding that is not alive is in. */
-function autoSelect(s: ScanState, verdict: Verdict): ScanState {
-  if (s.autoSelected || verdict === "alive") return s;
+/**
+ * Until the user selects a row, the comparison follows the top ledger row:
+ * the most severe finding so far. An alive top row is not followed; the
+ * oldest alive link is chosen when the scan ends with only alive findings.
+ */
+function followTop(s: ScanState): ScanState {
+  if (s.selectedBy === "user") return s;
   const top = rowsOf(s).sort(compareRows)[0];
-  return top ? { ...s, selected: top.key, autoSelected: true, selectedBy: "auto" } : s;
+  if (!top || top.status !== "decided" || top.verdict === "alive" || top.key === s.selected) return s;
+  return { ...s, selected: top.key, autoSelected: true, selectedBy: "auto" };
 }
 
 /** With every decided finding alive, selects the oldest linked one so a comparison shows. */
@@ -201,7 +209,7 @@ function mergeFinding(
   const unchecked = new Map(s.unchecked);
   unchecked.delete(key);
   const next = { ...s, entries, pending, unchecked };
-  return select ? autoSelect(next, entry.finding.verdict) : next;
+  return select ? followTop(next) : next;
 }
 
 function updateEntry(s: ScanState, key: string, change: (e: Entry) => Entry): ScanState {
@@ -264,10 +272,12 @@ export function scanReducer(s: ScanState, e: ScanEvent): ScanState {
         next = setRecall(next, key, { status: "queued" }, canQueue);
       return next;
     }
-    case "recall-started":
-      return setRecall(s, e.key, { status: "running" }, (r) => r.status !== "running");
+    case "recall-started": {
+      const next = setRecall(s, e.key, { status: "running" }, (r) => r.status !== "running");
+      return e.auto && next !== s ? { ...next, autoRecalls: next.autoRecalls + 1 } : next;
+    }
     case "recall-done":
-      return updateEntry(s, e.key, (x) => applyRecall(x, e.response, e.provenance));
+      return followTop(updateEntry(s, e.key, (x) => applyRecall(x, e.response, e.provenance)));
     case "recall-failed":
       return setRecall(s, e.key, { status: "failed" }, (r) => r.status !== "done");
     case "selected":
@@ -293,7 +303,6 @@ export function scanReducer(s: ScanState, e: ScanEvent): ScanState {
         savedBanner: { savedAt: e.saved.savedAt, commitSha: e.saved.plan.repo.commitSha },
       };
       const provenance: Provenance = { source: "saved", savedAt: e.saved.savedAt };
-      let firstVerdict: Verdict | undefined;
       for (const { finding, checkedAt } of e.saved.findings) {
         const key = findingKey(finding.canonicalUrl, finding.fragment);
         next = mergeFinding(next, key, finding, checkedAt, provenance, false);
@@ -301,9 +310,8 @@ export function scanReducer(s: ScanState, e: ScanEvent): ScanState {
         const response = e.saved.recalls[key];
         if (entry && entry.provenance.source === "saved" && response && entry.recall.status !== "done")
           next = updateEntry(next, key, (x) => applyRecall(x, response, provenance));
-        if (firstVerdict === undefined && finding.verdict !== "alive") firstVerdict = finding.verdict;
       }
-      return firstVerdict === undefined ? next : autoSelect(next, firstVerdict);
+      return followTop(next);
     }
   }
 }

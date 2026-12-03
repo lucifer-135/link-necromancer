@@ -47,8 +47,6 @@ export interface CheckDeps {
   appOrigin?: string;
 }
 
-// ── Validation ──────────────────────────────────────────────────────────────
-
 // Fixed-shape pattern with bounded quantifiers: linear time.
 const ISO_DATE =
   /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/;
@@ -108,8 +106,6 @@ function parseTargets(value: unknown): { ok: true; targets: CheckRequestTarget[]
   }
   return { ok: true, targets };
 }
-
-// ── Streaming ───────────────────────────────────────────────────────────────
 
 function timer(ms: number): { signal: AbortSignal; clear(): void } {
   const controller = new AbortController();

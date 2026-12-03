@@ -45,6 +45,31 @@ describe("ComparisonView", () => {
     expect(html).toContain("text-vampire");
   });
 
+  it("for every vampire reason, links only to the archive: never the old address, a redirect hop or the page that took its place", () => {
+    const vampireReasons = (Object.entries(REASON_CODE_VERDICT) as [ReasonCode, string][]).filter(([, v]) => v === "vampire").map(([c]) => c);
+    const hijacker = "https://bets.example.net/landing?ref=promo";
+    for (const reasonCode of vampireReasons) {
+      for (const status of [200, 404]) {
+        const f = finding({
+          verdict: "vampire",
+          reasonCode,
+          confidence: 0.9,
+          evidence: {
+            httpStatus: status,
+            redirectChain: [{ url: "https://old-docs.example.com/guide", status: 301 }, { url: "https://bets.example.net/landing", status: 302 }],
+            finalUrl: hijacker,
+            ...(status === 200 ? { seance: seanceEvidence({ liveText: `Bet now at ${hijacker}` }) } : {}),
+          },
+          fixes: [{ url: "https://web.archive.org/web/20190304120000/https://old-docs.example.com/guide", confidence: 0.9, source: "snapshot-pin", autoApply: true }],
+        });
+        const recall = recallBoth(KEY, status === 200 ? seanceEvidence({ liveText: `Bet now at ${hijacker}` }) : undefined, { timestamp: "20200101000000", status: 200 });
+        const html = render(input({ finding: f, recallStatus: "done", recall }));
+        const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1].replaceAll("&amp;", "&"));
+        for (const href of hrefs) expect(new URL(href).hostname, `${reasonCode}: ${href}`).toBe("web.archive.org");
+      }
+    }
+  });
+
   it("shows the link as text with Copy, never as a link, for a vampire", () => {
     const html = render(input({ finding: finding({ verdict: "vampire", reasonCode: "domain-available" }) }));
     expect(html).not.toContain(`href="https://old-docs.example.com/guide"`);

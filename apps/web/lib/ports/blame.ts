@@ -1,8 +1,12 @@
 /**
  * Batched blame over the GitHub GraphQL API for the plan route. One aliased
- * query covers 10 files, at most 3 queries run at a time, each has 20 s and
- * all of them 60 s. A file whose query fails, times out or comes back null
- * has no blame: its lines get no `linkedAt` and no commit.
+ * query covers 5 files, at most 6 queries run at a time (never more than 30
+ * files in flight, the same as 10 × 3 before), each has 20 s and all of them
+ * 60 s. Blame is most of the planning time, and GitHub appears to answer the
+ * aliased fields of one query one after another, so smaller queries side by
+ * side finish sooner and stay further from the 20 s cut-off. A file whose
+ * query fails, times out or comes back null has no blame: its lines get no
+ * `linkedAt` and no commit.
  *
  * Core's `BlameRange` has no commit oid, so this module asks for `oid` itself
  * and keeps it beside the date for the "linked on ... (commit abc1234)" sentence.
@@ -10,8 +14,8 @@
 
 import type { BlameProvider } from "@link-necromancer/core/pure";
 
-export const BLAME_BATCH_SIZE = 10;
-export const BLAME_CONCURRENCY = 3;
+export const BLAME_BATCH_SIZE = 5;
+export const BLAME_CONCURRENCY = 6;
 export const BLAME_QUERY_TIMEOUT_MS = 20_000;
 export const BLAME_OVERALL_MS = 60_000;
 

@@ -1,11 +1,13 @@
 /**
  * Which findings get a recall, in what order, and which one runs next
- * (Requirements 7.1–7.3). Recalls run one at a time per scan.
+ * (Requirements 7.1–7.3). Recalls run in their own lane beside the checks:
+ * the selected row first, then the most severe findings.
  */
 
 import { runsCode, type Finding } from "@link-necromancer/core/pure";
 import type { PlanTarget } from "../api-types";
 import { LIMITS } from "../config";
+import { LEDGER_ORDER } from "./selectors";
 import type { Entry } from "./state";
 
 /** Both sides only when the page answers 200; otherwise the then side alone. */
@@ -18,18 +20,31 @@ function text(a: string, b: string): number {
 }
 
 /**
- * Up to `budget` eligible keys (target has `linkedAt`, recall never ran),
- * ordered by runs-code, re-registration signal, oldest `linkedAt`, then key.
+ * Up to `budget` eligible keys (target has `linkedAt`, recall never ran or is
+ * queued, `accept` passes), the most severe first: ledger verdict order, then
+ * runs-code, re-registration signal, oldest `linkedAt`, then key.
  */
-export function pickRecalls(entries: Map<string, Entry>, targets: PlanTarget[], budget: number = LIMITS.recallAuto): string[] {
-  const eligible: { key: string; runs: boolean; rereg: boolean; linkedAt: string }[] = [];
+export function pickRecalls(
+  entries: Map<string, Entry>,
+  targets: PlanTarget[],
+  budget: number = LIMITS.recallAuto,
+  accept: (e: Entry) => boolean = () => true,
+): string[] {
+  const eligible: { key: string; severity: number; runs: boolean; rereg: boolean; linkedAt: string }[] = [];
   for (const t of targets) {
     const e = entries.get(t.key);
-    if (t.linkedAt === undefined || !e || e.recall.status !== "none") continue;
-    eligible.push({ key: t.key, runs: runsCode(e.finding), rereg: e.finding.reRegistrationSignal, linkedAt: t.linkedAt });
+    if (t.linkedAt === undefined || !e || !waiting(e) || !accept(e)) continue;
+    eligible.push({
+      key: t.key,
+      severity: LEDGER_ORDER.indexOf(e.finding.verdict),
+      runs: runsCode(e.finding),
+      rereg: e.finding.reRegistrationSignal,
+      linkedAt: t.linkedAt,
+    });
   }
   eligible.sort(
     (a, b) =>
+      a.severity - b.severity ||
       Number(b.runs) - Number(a.runs) ||
       Number(b.rereg) - Number(a.rereg) ||
       Date.parse(a.linkedAt) - Date.parse(b.linkedAt) ||

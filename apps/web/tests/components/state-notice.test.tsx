@@ -5,12 +5,12 @@ import { StateNotice, countdown, type Notice } from "../../components/StateNotic
 const render = (n: Notice) => renderToStaticMarkup(<StateNotice notice={n} />);
 
 describe("StateNotice", () => {
-  it("planning: what is read, elapsed time, the minute note and Cancel scan", () => {
+  it("planning: what is read, elapsed time and the minute note; Cancel scan stays in the header only", () => {
     const html = render({ kind: "planning", repo: "octocat/docs", elapsedS: 12 });
     expect(html).toContain("Reading the files of octocat/docs and when each link was added");
     expect(html).toContain("12 s");
     expect(html).toContain("Large repositories take up to a minute.");
-    expect(html).toContain("Cancel scan");
+    expect(html).not.toContain("Cancel scan");
   });
 
   it("empty: no links with the file types scanned", () => {
@@ -79,10 +79,34 @@ describe("StateNotice", () => {
   });
 
   it("saved banner with Try live again, and the offer", () => {
-    const html = render({ kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "7d41c9e02b6f" });
+    const html = render({ kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "7d41c9e02b6f", action: "try-live" });
     expect(html).toContain("Saved result from 10 January 2026, commit 7d41c9e. Live data was slow or unavailable.");
     expect(html).toContain("Try live again");
+    expect(html.match(/<button/g)?.length).toBe(1);
     expect(render({ kind: "offer-saved" })).toContain("Show saved result");
+  });
+
+  it("saved banner that also says why the live scan stopped, with one primary action", () => {
+    const missing = render({
+      kind: "saved",
+      savedAt: "2026-01-10T08:00:00.000Z",
+      commitSha: "7d41c9e02b6f",
+      live: { kind: "error", message: "Repository not found or not public" },
+      action: "scan-another",
+    });
+    expect(missing).toContain("The live scan stopped: Repository not found or not public.");
+    expect(missing).toContain(">Scan another repository</button>");
+    expect(missing).not.toContain("Try live again");
+    expect(missing.match(/<button/g)?.length).toBe(1);
+    const limited = render({
+      kind: "saved",
+      savedAt: "2026-01-10T08:00:00.000Z",
+      commitSha: "7d41c9e02b6f",
+      live: { kind: "rate-limited", limit: "scans", retryAfterS: 65 },
+      action: "try-live",
+    });
+    expect(limited).toContain("This server allows 3 scans per visitor every 10 minutes. Try again in 1 min 5 s.");
+    expect(limited.match(/<button/g)?.length).toBe(1);
   });
 
   it("expired token and offline", () => {

@@ -135,6 +135,21 @@ afterEach(() => {
 });
 
 describe("GET /api/seance: modes", () => {
+  it("asks the archive for the address without its #fragment, so fragment links get a Last archived date", async () => {
+    const url = `${URL_}#section-3`;
+    const key = `${URL_}#section-3`;
+    const d = deps();
+    const q = query({ url, key, tag: tagTarget(SID, key, url, DATE, KEYS.tag) });
+    const { status, body } = await recall(d, seanceRequest(q));
+    expect(status).toBe(200);
+    expect(body.archive).toEqual({ status: "ok", newest: { timestamp: "20230510120000", status: 404 } });
+    expect(vi.mocked(d.newestCapture as NewestFn).mock.calls[0][0]).toBe(URL_);
+    expect(vi.mocked(d.runSeance as RunSeanceFn).mock.calls[0][0]).toBe(URL_);
+    const t = deps();
+    await recall(t, seanceRequest({ ...q, want: "then" }));
+    expect(vi.mocked(t.recallThen as RecallThenFn).mock.calls[0][0]).toBe(URL_);
+    expect(vi.mocked(t.newestCapture as NewestFn).mock.calls[0][0]).toBe(URL_);
+  });
   it("want=both runs core runSeance with the link date and the web séance config, plus the newest capture", async () => {
     const d = deps();
     const { status, body, res } = await recall(d);

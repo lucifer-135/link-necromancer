@@ -1,0 +1,138 @@
+{
+  "kind": "featured-link",
+  "v": 1,
+  "savedAt": "2026-12-03T19:11:25.748Z",
+  "label": "A popular interview guide on GitHub",
+  "repo": {
+    "owner": "yangshun",
+    "repo": "tech-interview-handbook",
+    "commitSha": "e1d28e8886c0b6ff3e50da991ce0e895134ddc59"
+  },
+  "key": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/#",
+  "plan": {
+    "occurrences": [
+      {
+        "url": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+        "rawUrl": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+        "canonicalUrl": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+        "file": "apps/website/experimental/topics.md",
+        "line": 89,
+        "col": 3,
+        "byteRange": {
+          "start": 1292,
+          "end": 1393
+        },
+        "nodeRange": {
+          "start": 1292,
+          "end": 1393
+        },
+        "kind": "autolink",
+        "linkText": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+        "linkedAt": "2017-09-20T07:27:28.000Z"
+      }
+    ],
+    "commits": {
+      "apps/website/experimental/topics.md:89": "2182a70770d6df87b6bd36de3fe043142955b0ce"
+    },
+    "targets": [
+      {
+        "key": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/#",
+        "url": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+        "hostKey": "gainlo.co",
+        "tag": "",
+        "linkedAt": "2017-09-20T07:27:28.000Z"
+      }
+    ]
+  },
+  "finding": {
+    "canonicalUrl": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+    "occurrences": [],
+    "verdict": "vampire",
+    "reasonCode": "page-hijacked",
+    "confidence": 0.9,
+    "unverified": false,
+    "evidence": {
+      "dnsResult": "resolved",
+      "redirectChain": [
+        {
+          "url": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+          "status": 301
+        }
+      ],
+      "finalUrl": "https://gainlo.co/",
+      "httpStatus": 200,
+      "parkingNs": false,
+      "pageSignatureMatch": false,
+      "seance": {
+        "snapshotTimestamp": "20180811204926",
+        "snapshotUrl": "https://web.archive.org/web/20180811204926id_/http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+        "drift": 1,
+        "liveText": "Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025, the online sports betting landscape continues to expand, giving U.S. players access to the Best Offshore Sportsbooks with secure, fast, and reliable platforms. Each Best Offshore Sportsbook provides more freedom, better odds, and stronger bonuses than many local or regulated sports betting sites. For anyone looking to bet smarter, these online sportsbooks deliver exactly what modern bettors need — safety, speed, and variety. Among the best offshore sportsbooks for U.S. players, BetUS and BetWhale lead the way. Each best online sportsbook combines excellent user experience with high-level security and crypto-friendly payments. They’re trusted names in online sports betting, offering great bonuses, fast payouts, and mobile-ready designs that make every wager smooth and intuitive. For fans of any sport, these best sportsbooks provide a dependable betting experience. Whether you prefer desktop or a sports betting app, the Best Offshore Sportsbooks of 2025 are shaping the future of online sports betting for American players — safe, rewarding, and always easy to use. List of the Best Offshore Sportsbooks 2025 The online sports betting world keeps evolving, and players want the most reliable and secure platforms to place their wagers. In 2025, the clear leaders are BetUS and BetWhale, two of the Best Offshore Sportsbooks trusted by U.S. bettors for years. Each best online sportsbook offers fast payouts, competitive odds, and crypto-friendly payment options that appeal to modern players. These best offshore sportsbooks for U.S. players are known for their strong reputations and transparent service. They set the standard for safety, reliability, and performance among today’s online sportsbooks and sports betting sites. Whether you’re a seasoned bettor or new to online sports betting, choosing a Best Offshore Sportsbook like BetUS or BetWhale means betting smarter, safer, and with",
+        "archiveText": "What is the most frequently asked question regarding interview preparation to us? I can tell immediately: how to prepare system design interview? Many people are afraid of system design interview as there’s no certain pattern to prepare and the question is quite flexible and unpredictable. What’s more, system design questions are usually open-ended so that there’s no standard or correct answer, which makes the preparation process even harder. We’ve spent the past whole month for this guide to tell you things you’d better know before your system design interview, and at the same time let you be more carefree as system design interview is not as hard as many people thought, certain ways can definitely help you be good at it. 1. What are evaluated in a system design interview? We all know that a coding interview is focused on those basic knowledge of a candidate, so his general technical skills, analysis ability is tested. However, few people can tell clearly the purpose of conducting system design interviews. So before jumping into tips, it’s better to understand system design interview from interviewer’s perspective. In a system design interview, the candidate is often asked to design a new system in order to solve an open-ended problem like designing the URL shortening service. Sometimes the problem can be quite general like how do you design the recommended system for Youtube. During this process, discussion is the core. The candidate is more likely to lead the conversation and discussion high-level components, details, pros and cons, and everything with the interviewer. Compared to coding interview, system design interview is much more similar to software engineer’s daily work. During the interview session, your communication and problem-solving ability are mainly evaluated. Given an open-ended problem, how do you analyze the issue, how do you solve it step by step, how do you explain your idea and discuss with others, how to you evaluate your system and optimize",
+        "wordDiff": "",
+        "liveTitle": "Best offshore sportsbook: top US betting sites 2025 now",
+        "archiveTitle": "8 Things You Need to Know Before a System Design Interview"
+      },
+      "hijack": {
+        "category": "gambling",
+        "terms": [
+          "betting",
+          "sportsbooks",
+          "sportsbook",
+          "sports betting",
+          "live betting"
+        ]
+      }
+    },
+    "fixes": [],
+    "candidates": [
+      {
+        "verdict": "zombie",
+        "reasonCode": "redirect-to-root",
+        "confidence": 0.75
+      },
+      {
+        "verdict": "wanderer",
+        "reasonCode": "permanent-redirect",
+        "confidence": 0.9
+      },
+      {
+        "verdict": "zombie",
+        "reasonCode": "content-drift",
+        "confidence": 0.5540316146626079
+      },
+      {
+        "verdict": "vampire",
+        "reasonCode": "page-hijacked",
+        "confidence": 0.9
+      }
+    ],
+    "reRegistrationSignal": false
+  },
+  "checkedAt": "2026-12-03T19:11:10.138Z",
+  "previousVerdict": "zombie",
+  "recall": {
+    "key": "http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/#",
+    "want": "both",
+    "archive": {
+      "status": "ok",
+      "newest": {
+        "timestamp": "20230208135958",
+        "status": 200
+      }
+    },
+    "seance": {
+      "ran": true,
+      "evidence": {
+        "snapshotTimestamp": "20180811204926",
+        "snapshotUrl": "https://web.archive.org/web/20180811204926id_/http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/",
+        "drift": 1,
+        "liveText": "Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025, the online sports betting landscape continues to expand, giving U.S. players access to the Best Offshore Sportsbooks with secure, fast, and reliable platforms. Each Best Offshore Sportsbook provides more freedom, better odds, and stronger bonuses than many local or regulated sports betting sites. For anyone looking to bet smarter, these online sportsbooks deliver exactly what modern bettors need — safety, speed, and variety. Among the best offshore sportsbooks for U.S. players, BetUS and BetWhale lead the way. Each best online sportsbook combines excellent user experience with high-level security and crypto-friendly payments. They’re trusted names in online sports betting, offering great bonuses, fast payouts, and mobile-ready designs that make every wager smooth and intuitive. For fans of any sport, these best sportsbooks provide a dependable betting experience. Whether you prefer desktop or a sports betting app, the Best Offshore Sportsbooks of 2025 are shaping the future of online sports betting for American players — safe, rewarding, and always easy to use. List of the Best Offshore Sportsbooks 2025 The online sports betting world keeps evolving, and players want the most reliable and secure platforms to place their wagers. In 2025, the clear leaders are BetUS and BetWhale, two of the Best Offshore Sportsbooks trusted by U.S. bettors for years. Each best online sportsbook offers fast payouts, competitive odds, and crypto-friendly payment options that appeal to modern players. These best offshore sportsbooks for U.S. players are known for their strong reputations and transparent service. They set the standard for safety, reliability, and performance among today’s online sportsbooks and sports betting sites. Whether you’re a seasoned bettor or new to online sports betting, choosing a Best Offshore Sportsbook like BetUS or BetWhale means betting smarter, safer, and with",
+        "archiveText": "What is the most frequently asked question regarding interview preparation to us? I can tell immediately: how to prepare system design interview? Many people are afraid of system design interview as there’s no certain pattern to prepare and the question is quite flexible and unpredictable. What’s more, system design questions are usually open-ended so that there’s no standard or correct answer, which makes the preparation process even harder. We’ve spent the past whole month for this guide to tell you things you’d better know before your system design interview, and at the same time let you be more carefree as system design interview is not as hard as many people thought, certain ways can definitely help you be good at it. 1. What are evaluated in a system design interview? We all know that a coding interview is focused on those basic knowledge of a candidate, so his general technical skills, analysis ability is tested. However, few people can tell clearly the purpose of conducting system design interviews. So before jumping into tips, it’s better to understand system design interview from interviewer’s perspective. In a system design interview, the candidate is often asked to design a new system in order to solve an open-ended problem like designing the URL shortening service. Sometimes the problem can be quite general like how do you design the recommended system for Youtube. During this process, discussion is the core. The candidate is more likely to lead the conversation and discussion high-level components, details, pros and cons, and everything with the interviewer. Compared to coding interview, system design interview is much more similar to software engineer’s daily work. During the interview session, your communication and problem-solving ability are mainly evaluated. Given an open-ended problem, how do you analyze the issue, how do you solve it step by step, how do you explain your idea and discuss with others, how to you evaluate your system and optimize",
+        "wordDiff": "",
+        "liveTitle": "Best offshore sportsbook: top US betting sites 2025 now",
+        "archiveTitle": "8 Things You Need to Know Before a System Design Interview"
+      }
+    }
+  }
+}

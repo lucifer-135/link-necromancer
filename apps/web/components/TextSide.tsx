@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 import type { Alignment, Run } from "../lib/compare/align";
 import type { MissingWhy, NowSide, Provenance, ThenSide } from "../lib/compare/comparison";
+import { excerptRuns } from "../lib/compare/excerpt";
 import { formatLongDate } from "../lib/compare/now-statement";
 import type { LockView } from "../lib/compare/unbreakable";
 import { LIMITS } from "../lib/config";
@@ -76,15 +77,29 @@ export interface PassageTextProps {
   text?: string;
   runs?: Run[];
   cap?: number;
+  /** Show only the first this many words, cut at a word with an ellipsis (the landing page). */
+  excerptWords?: number;
 }
 
-/** Page text in the quote serif, first `cap` characters, the rest behind "Show all". */
-export function PassageText({ side, text = "", runs, cap = LIMITS.textCap }: PassageTextProps) {
+/** Page text in the quote serif, first `cap` characters, the rest behind "Show all"; or a short excerpt. */
+export function PassageText({ side, text = "", runs, cap = LIMITS.textCap, excerptWords }: PassageTextProps) {
   const all = runs ?? [{ text, change: "same" as const }];
-  const [head, tail] = splitRuns(all, cap);
   const tone = side === "then" ? "text-then" : "text-ink";
+  const className = `max-w-quote whitespace-pre-line font-serif text-quote [overflow-wrap:anywhere] ${tone}`;
+  if (excerptWords !== undefined) {
+    const excerpt = excerptRuns(all, excerptWords);
+    return (
+      <div className={className}>
+        {excerpt.runs.map((r, i) => (
+          <Marked key={i} run={r} />
+        ))}
+        {excerpt.cut ? "…" : null}
+      </div>
+    );
+  }
+  const [head, tail] = splitRuns(all, cap);
   return (
-    <div className={`max-w-quote whitespace-pre-line font-serif text-quote [overflow-wrap:anywhere] ${tone}`}>
+    <div className={className}>
       {head.map((r, i) => (
         <Marked key={i} run={r} />
       ))}
@@ -184,9 +199,11 @@ export interface ThenPanelProps {
   then: ThenSide;
   alignment?: Alignment;
   onRetry?: () => void;
+  /** Landing page: a short excerpt of the text. */
+  excerptWords?: number;
 }
 
-export function ThenPanel({ then, alignment, onRetry }: ThenPanelProps) {
+export function ThenPanel({ then, alignment, onRetry, excerptWords }: ThenPanelProps) {
   switch (then.kind) {
     case "text": {
       const snapshot = archiveHref(then.snapshotUrl);
@@ -201,7 +218,7 @@ export function ThenPanel({ then, alignment, onRetry }: ThenPanelProps) {
             ) : null}
           </div>
           {alignment?.status === "too-different" ? <p className="text-sm text-muted">{TOO_DIFFERENT_NOTE}</p> : null}
-          <PassageText side="then" text={then.text} runs={alignment?.status === "aligned" ? alignment.then : undefined} />
+          <PassageText side="then" text={then.text} runs={alignment?.status === "aligned" ? alignment.then : undefined} excerptWords={excerptWords} />
         </div>
       );
     }
@@ -233,6 +250,8 @@ export interface NowPanelProps {
   now: NowSide;
   alignment?: Alignment;
   provenance: Provenance;
+  /** Landing page: a short excerpt of the text. */
+  excerptWords?: number;
 }
 
 function nowDetail(provenance: Provenance, checkedAt: string | undefined): string {
@@ -240,14 +259,16 @@ function nowDetail(provenance: Provenance, checkedAt: string | undefined): strin
   return `checked ${day(checkedAt || provenance.savedAt) ?? provenance.savedAt}`;
 }
 
-export function NowPanel({ now, alignment, provenance }: NowPanelProps) {
+const HEADLINE = "max-w-quote text-sm text-cold [overflow-wrap:anywhere]";
+
+export function NowPanel({ now, alignment, provenance, excerptWords }: NowPanelProps) {
   switch (now.kind) {
     case "text":
       return (
         <div className="flex min-w-0 flex-col gap-4">
           <SideHeading name="Now" detail={nowDetail(provenance, now.checkedAt)} />
-          <p className="max-w-quote text-sm text-cold">{now.statement.headline}</p>
-          <PassageText side="now" text={now.text} runs={alignment?.status === "aligned" ? alignment.now : undefined} />
+          <p className={HEADLINE}>{now.statement.headline}</p>
+          <PassageText side="now" text={now.text} runs={alignment?.status === "aligned" ? alignment.now : undefined} excerptWords={excerptWords} />
         </div>
       );
     case "statement":
@@ -261,7 +282,7 @@ export function NowPanel({ now, alignment, provenance }: NowPanelProps) {
       return (
         <div className="flex min-w-0 flex-col gap-4">
           <SideHeading name="Now" />
-          <p className="max-w-quote text-sm text-cold">{now.statement.headline}</p>
+          <p className={HEADLINE}>{now.statement.headline}</p>
           <p className="text-sm text-muted">Reading the page as it is now.</p>
         </div>
       );

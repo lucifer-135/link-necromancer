@@ -73,8 +73,6 @@ const history = readJson("fixtures/web/haunted/history.json") as History;
 // The web app scans Markdown, HTML, text and package.json files; workflow files are the CLI's and the Action's.
 const expected = (readJson("fixtures/haunted-docs/expected.json") as { links: ExpectedLink[] }).links.filter((l) => !l.file.startsWith(".github/"));
 
-// ── Fake ports ──────────────────────────────────────────────────────────────
-
 function fakeHttp(): HttpClient & { unrouted: string[] } {
   const exact = new Map<string, Route>();
   const wildcard = new Map<string, Route>();
@@ -136,8 +134,6 @@ const wayback: WaybackClient = {
   },
 };
 
-// ── The repository ──────────────────────────────────────────────────────────
-
 function treeOf(dir: string): PlanTreeEntry[] {
   const out: PlanTreeEntry[] = [];
   const walk = (d: string) => {
@@ -164,8 +160,6 @@ function blameFor(paths: string[]): PrefetchedBlame {
     },
   };
 }
-
-// ── The run ─────────────────────────────────────────────────────────────────
 
 const config: ServerConfig = { ok: true, githubToken: "", keys: deriveKeys("e2e-offline-secret-".repeat(3)), demoRepo: "" };
 let state: ScanState = initialScanState();

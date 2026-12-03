@@ -32,13 +32,16 @@ All classification, séance, resurrection and report logic comes from `packages/
 
 ### Requirement 1: Landing page
 
-**User Story:** As a first-time visitor or judge, I want to see one real broken promise before I type anything, so that I understand the idea in five seconds.
+**User Story:** As a first-time visitor or judge, I want to see that I can scan a repository and one real broken promise before I scroll, so that I understand the idea in five seconds.
 
-1. THE landing page `/` SHALL open on the saved demo comparison chosen by the saved result's `featuredKey`, rendered on the server so it is in the first HTML response and needs no API call.
-2. THE featured comparison SHALL use the same comparison, date line and labels as the scan page, plus the line "From the demo repository `<owner/repo>`, saved `<date>` at commit `<sha7>`" and a link "Open the full demo scan".
-3. ABOVE the comparison, THE landing page SHALL show the name "Link Necromancer" and one line of prose, the pitch: "Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back." BELOW the comparison, THE landing page SHALL show the repository URL field and a "Scan" button, and SHALL contain no other sections: no other marketing copy, feature lists or decorative hero.
+1. THE landing page `/` SHALL show, in this order, the name "Link Necromancer", the pitch, the repository URL field with its "Scan" button, and then the featured comparison: one real link of a public repository saved in `demo/featured.json`, rendered on the server so it is in the first HTML response and needs no API call.
+2. THE featured comparison SHALL use the same comparison, date line and labels as the scan page, with the heading "`<label>` linked this page on `<d Month yyyy>`." in place of the file-and-line sentence (for the current link, "A popular interview guide on GitHub linked this page on …"), so the page does not name the repository; below it, the line "Checked `<d Month yyyy>`." and a link "Open the full demo scan" to the saved demo result.
+3. THE pitch SHALL be the one line of prose: "Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back." THE landing page SHALL contain no other sections: no other marketing copy, feature lists or decorative hero.
 4. WHEN the user submits a URL of the form `https://github.com/<owner>/<repo>` (optional trailing `/`, `.git` or `/tree/...` suffix, `http` or `https`, `www.` allowed), THE app SHALL navigate to `/scan/<owner>/<repo>`.
 5. IF the submitted value is not a GitHub repository URL, THEN THE app SHALL keep the user on `/`, show an inline error tied to the field with `aria-describedby`, and send no request.
+6. AT a 1280 × 800 viewport, the form and the first lines of both sides of the featured comparison SHALL be visible without scrolling; at 375 × 812, the form SHALL be.
+7. ON the landing page only, each side of the featured comparison SHALL show a short excerpt of about 60 words, cut at the end of a word and followed by an ellipsis when text was left out, with no inner scrollbar and no "Show all".
+8. THE featured link SHALL be saved by `scripts/save-featured.ts`, which checks one link of one public repository with the hosted plan, check and recall handlers (including its blame date), reads `GITHUB_TOKEN` from the environment only, works without it while GitHub's anonymous limits allow, and never writes or logs the token.
 
 ### Requirement 2: Planning a scan
 
@@ -59,7 +62,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 
 **User Story:** As a visitor, I want findings to appear as they are decided, so that I see a useful result within seconds.
 
-1. THE browser SHALL send check batches one at a time, each with at most 20 targets and at most 4 targets sharing a host key.
+1. THE browser SHALL keep up to 4 check batches in flight, each with at most 20 targets, and SHALL never have more than 4 undecided targets sharing a host key across the batches in flight. A new batch SHALL wait until it can be as large as the remaining targets allow, unless no batch is running.
 2. WHEN `POST /api/check` receives a valid batch, THE route SHALL decide each target with core `checkUrls` (one call per target, all sharing one `Runtime` with a scheduler, an in-memory cache and an abort signal), with séance disabled.
 3. THE route SHALL stream newline-delimited JSON, writing each finding with the server time it was decided as soon as it is decided.
 4. WHEN a decided finding's verdict is `vampire`, `ghost`, `zombie` or `wanderer`, THE route SHALL run core `resurrect` for it and stream its fix candidates as a separate event.
@@ -68,17 +71,19 @@ All classification, séance, resurrection and report logic comes from `packages/
 7. IF a batch request fails with a network error or `5xx` before its stream ends, THEN THE browser SHALL resend only that batch's undecided targets up to 2 times with 2 s and 4 s waits, then mark them unchecked with the reason "request failed" and continue.
 8. WHEN the plan response arrives, THE page SHALL list every target in the ledger as pending before any verdict is known.
 9. FOR a repository with at most 50 scannable files on a warm deployment, THE first decided ledger row SHALL appear within 10 s of pressing "Scan", measured by hand as described in the README.
+10. WHEN the user selects a row that is still pending, THE browser SHALL move its target to the front of the queue and send it as soon as its host has a free slot, in a request of its own when every batch slot is busy, so its result appears within seconds.
+11. THE browser SHALL read every check response to the end of its stream, past the `done` event, and SHALL cancel a response only when the scan is cancelled.
 
 ### Requirement 4: Ledger
 
 **User Story:** As a maintainer, I want a compact list of every finding with the worst first, so that I can pick which promise to inspect.
 
 1. EACH ledger row SHALL show the verdict icon and word, the first `file:line` (then "+N more"), the old link, the top proposed fix or its state ("Searching for a fix", "No fix found", "Fix search timed out"), and the confidence as a percentage.
-2. THE ledger SHALL order rows by: links that run code first, then verdict in the order vampire, ghost, zombie, wanderer, unknown, alive, then confidence descending, then first `file:line`. Unchecked targets SHALL sit with `unknown`.
+2. THE ledger SHALL start with what needs action: rows ordered by verdict in the order vampire, ghost, zombie, wanderer, unknown, alive; within one verdict, links that run code first; then confidence descending, then first `file:line`. Unchecked targets SHALL sit with `unknown`, and pending targets SHALL come last.
 3. WHEN the user selects a row, THE comparison SHALL show that row's finding, and THE selected key SHALL be stored in the query string as `link`.
-4. WHEN the first finding that is not `alive` arrives and the user has not selected a row, THE page SHALL select the top row once; later arrivals SHALL NOT change the selection.
+4. UNTIL the user selects a row, THE comparison SHALL follow the top ledger row whenever it is a decided finding that is not `alive`, so it always shows the most severe finding so far; once the user selects a row, arrivals SHALL NOT change the selection.
 5. THE header SHALL show a counter per verdict plus unchecked and pending counts, updated as findings merge; each counter SHALL also toggle a verdict filter on the ledger.
-6. THE ledger SHALL offer a file filter listing files with at least one finding, and SHALL store verdict and file filters in the query string.
+6. THE ledger SHALL offer a file filter listing files with at least one finding, with a fixed maximum width so long file names never push the verdict filters onto more rows, and SHALL store verdict and file filters in the query string.
 7. THE ledger SHALL count `unknown` and unchecked targets separately from dead verdicts and SHALL never style them with dead-verdict colours or icons.
 8. WHEN a finding has `unverified: true`, THE row and the comparison SHALL show "Unverified: the page was not compared with its archived copy".
 
@@ -94,7 +99,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 6. WHERE the reason is an `unknown` code, THE now side SHALL say the page could not be read now, give the cause, and say that this does not mean the page is gone.
 7. WHERE no archived copy exists within 365 days of the link date, THE then side SHALL say so; WHERE `linkedAt` is unknown, it SHALL say the date this link was added is unknown so no archived copy can be chosen.
 8. BELOW the date line, THE comparison SHALL list every evidence field present on the finding (HTTP status, redirect chain, DNS result, RDAP registration date, SSRF rejection, parking signals, soft-404 probe status and similarity, drift with the 0.6 and 0.8 thresholds) and every fix candidate with its source, confidence and whether it is auto-apply eligible.
-9. TEXTS longer than 20,000 characters SHALL show the first 20,000 with "Show all".
+9. TEXTS longer than 20,000 characters SHALL show the first 20,000 with "Show all" (the landing page shows its excerpt instead, 1.7).
 
 ### Requirement 6: Date line
 
@@ -109,11 +114,11 @@ All classification, séance, resurrection and report logic comes from `packages/
 
 **User Story:** As a visitor, I want the then and now texts fetched for the findings that matter, without hammering the Wayback Machine.
 
-1. WHEN the check pass ends (including the retry in 3.6), THE browser SHALL send recalls one at a time for up to 25 eligible findings, ordered by runs-code first, then re-registration signal, then oldest `linkedAt`, then key.
+1. WHILE the check pass runs, THE browser SHALL send recalls in their own lane beside the checks: one automatic recall at a time, the most severe decided finding first (ledger verdict order, then runs-code, re-registration signal, oldest `linkedAt`, key), taking only dead verdicts until the check pass ends (including the retry in 3.6) and then any eligible finding, up to 25 automatic recalls per scan.
 2. A finding SHALL be eligible when its target has a `linkedAt`; THE recall SHALL ask for both sides when `evidence.httpStatus` is 200 and for the then side only otherwise.
-3. WHEN the user selects a row whose recall has not run, THE browser SHALL run its recall next, ahead of the queue and outside the 25-link budget.
+3. WHEN the user selects a row whose recall has not run, THE browser SHALL start its recall at once in a second lane, beside the automatic one and outside the 25-link budget; at most 2 recalls of one scan SHALL be in flight.
 4. WHEN a both-sides recall returns, THE browser SHALL update the finding with core `applySeance` and re-place the row; when the verdict changes, the row and the comparison SHALL say "Changed from `<old>` after comparing with the archive".
-5. THE séance route SHALL run core `runSeance` for both-sides recalls, fetch the closest archived capture within 365 days of `linkedAt` for then-only recalls, and look up the newest capture of the URL for the date line, all through the core Wayback client.
+5. THE séance route SHALL run core `runSeance` for both-sides recalls, fetch the closest archived capture within 365 days of `linkedAt` for then-only recalls, and look up the newest capture of the URL for the date line, all through the core Wayback client and all for the address without its `#fragment`, since the archive stores pages, not fragments.
 6. IF a recall fails or exceeds 60 s, THEN THE browser SHALL show "Not compared: the archive was slow or unavailable" with "Try again", keep the finding unchanged, and continue the queue.
 7. WHILE a recall for the selected row runs, THE comparison SHALL say "Fetching the archived copy (archive requests are paced 2 s apart)".
 
@@ -122,9 +127,9 @@ All classification, séance, resurrection and report logic comes from `packages/
 **User Story:** As a maintainer, I want the screen to use the lockfile and the code-running label when my repository has them, so that pages that were never archived still have a "then".
 
 1. WHERE unbreakable-links data is available and a target has a `links.lock` entry but no archived copy, THE then side SHALL show the facts the entry records (recorded date, page title, final URL, snapshot link when present) and the sentence "links.lock kept a fingerprint of this page, not its text." It SHALL show no page text.
-2. WHERE core provides a fingerprint comparison for such a target, THE then side SHALL also show the estimated share of text that changed, labelled as an estimate from the fingerprint.
+2. WHERE core provides a fingerprint comparison for such a target and the live page answers 200 with HTML or plain text (a parked, error or replaced page included), THE then side SHALL also show the estimated share of text that changed, labelled as an estimate from the fingerprint.
 3. WHERE blame gives no `linkedAt` and the lock entry records when the link was written, THE date line SHALL show "Linked" from the lock with the source "links.lock".
-4. WHERE an occurrence carries the runs-code label, THE ledger row and the comparison header SHALL show "Runs code" with the kind (for example `curl | sh`, `git clone`, `uses:`), and the row SHALL sort first per 4.2.
+4. WHERE an occurrence carries the runs-code label, THE ledger row and the comparison header SHALL show "Runs code" with the kind (for example `curl | sh`, `git clone`, `uses:`), and the row SHALL sort first within its verdict per 4.2.
 5. WHEN a finding has a dead verdict and core reports, or a successful Wayback query shows, that the URL has no capture at any time, THE then side SHALL say "No record that this page ever existed." A failed or rate-limited archive query SHALL NOT produce this sentence.
 6. THE app SHALL NOT call any link invented, fake or AI-generated.
 7. THE plan route SHALL read `links.lock` from the repository root at the pinned SHA, cap it at 2 MB, and validate it with the core validator; an invalid lock SHALL be ignored and reported as a partial cause, never executed or rendered as HTML.
@@ -136,14 +141,14 @@ All classification, séance, resurrection and report logic comes from `packages/
 1. THE scan page SHALL export JSON, SARIF, Markdown and unified diff patch, produced by core `formatReport` over the decided findings.
 2. WHEN exporting the patch, THE browser SHALL fetch the affected files from `raw.githubusercontent.com` at the plan's commit SHA and pass their bytes as `fileContents`.
 3. EXPORT file names SHALL be `necro-<owner>-<repo>-<sha7>` plus `-partial` when the scan is partial and `-saved-<YYYYMMDD>` when the data is saved, plus the format extension.
-4. THE scan page SHALL show how to install the GitHub Action with a copyable workflow snippet; v1 SHALL NOT open pull requests.
+4. THE scan page SHALL show how to install the GitHub Action with a copyable workflow snippet once the scan has at least one result; v1 SHALL NOT open pull requests.
 
 ### Requirement 10: Limits and abuse of the public API
 
 **User Story:** As the operator, I want the public routes to resist abuse, so that the app cannot be used as a free crawler, proxy or GitHub-quota drain.
 
 1. THE plan route SHALL accept at most 3 scans per client IP per 10 minutes and respond `429` with `Retry-After` beyond that.
-2. THE check route SHALL accept at most 160 requests and the séance route at most 90 requests per client IP per 10 minutes, responding `429` with `Retry-After` beyond that.
+2. THE check route SHALL accept at most 160 requests and the séance route at most 90 requests per client IP per 10 minutes, responding `429` with `Retry-After` beyond that. The browser's concurrency (3.1, 3.10, 7.3) changes how fast these requests are sent, not how many: a scan of 1,000 targets on many hosts needs about 50 check requests and at most 25 automatic recalls. A repository whose targets mostly share one host needs one request per 4 of them and can reach the check limit; the rest of its targets are then shown as unchecked, never as dead.
 3. THE check and séance routes SHALL reject with `401` any request whose scan token is missing, malformed, wrongly signed or older than 30 minutes, and any target whose tag does not verify.
 4. THE check route SHALL reject with `400` a body over 32 KB, more than 20 targets, a URL over 2,048 characters, or a `linkedAt` that is not an ISO 8601 date.
 5. THE plan route SHALL reject with `400` a body over 2 KB.
@@ -159,7 +164,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 1. EVERY link fetch SHALL go through core `guardedFetch` via the core production `HttpClient`, so the SSRF guard runs before each connection and redirect hop.
 2. THE app SHALL use the core production DNS, RDAP, Wayback and HTTP port implementations; raw file reads SHALL go through core `guardedFetch` to `https://raw.githubusercontent.com` only, without following redirects; GitHub API calls SHALL go only to `https://api.github.com`.
 3. THE app SHALL render page text, link text, lock fields, file paths and diff content as text nodes only; no code path SHALL use `dangerouslySetInnerHTML` or insert HTML strings.
-4. THE app SHALL render an `href` only for a parsed `http:` or `https:` URL, and SHALL NOT render a clickable link to any URL whose finding verdict is `vampire` or to the final host of a `hostile-redirect`; those are shown as text with a copy button.
+4. THE app SHALL render an `href` only for a parsed `http:` or `https:` URL, and SHALL NOT render a clickable link to any URL whose finding verdict is `vampire` (the old address, every redirect hop and the page that took its place) or to the final host of a `hostile-redirect`, on any page including the landing page; those are shown as text with a copy button. The archived copy on `web.archive.org` stays a link.
 5. EXTERNAL links SHALL use `rel="noopener noreferrer nofollow"` and `target="_blank"`.
 6. THE app SHALL send a Content Security Policy that allows scripts only from self with a per-request nonce, `connect-src` only to self and `https://raw.githubusercontent.com`, `font-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, plus `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
 7. THE now side SHALL NOT show the text of a parked or hostile page; it SHALL show the statement and evidence only.
@@ -183,7 +188,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 3. WHEN the demo scan's plan has not responded within 10 s, fails, or is rate limited, THE browser SHALL show the saved result.
 4. WHEN no live finding has rendered within 20 s of the demo plan response, THE browser SHALL offer "Show saved result" without stopping the live scan.
 5. WHEN a demo recall fails or exceeds 20 s and the saved result holds one for that key, THE browser SHALL use the saved recall.
-6. WHILE saved data is on the scan page, THE page SHALL show "Saved result from `<date>`, commit `<sha7>`. Live data was slow or unavailable." with "Try live again".
+6. WHILE saved data is on the scan page, THE page SHALL show one box: "Saved result from `<date>`, commit `<sha7>`. Live data was slow or unavailable.", the reason the live scan stopped when it did (its error message, or the limit hit with its countdown) inside the same box, and one primary action: "Try live again", or "Scan another repository" when the live repository was not found or the URL is not a repository. No separate error or rate-limit box SHALL show beside it.
 7. EVERY ledger row, comparison and export built from saved data SHALL carry a visible "Saved `<date>`" label.
 8. SHOWING the saved result SHALL NOT count against the scan limit.
 
@@ -191,7 +196,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 
 **User Story:** As a visitor, I want every state of the scan to tell me what is happening and what I can do.
 
-1. WHILE the plan is running, THE page SHALL show what is being read, the elapsed time, a note that large repositories take up to a minute, and "Cancel scan".
+1. WHILE the plan is running, THE page SHALL show what is being read, the elapsed time and a note that large repositories take up to a minute; "Cancel scan" SHALL appear once, in the header (12.1).
 2. WHEN the plan finds no links, THE page SHALL say "No links found in N files" and list the file types scanned.
 3. WHEN every decided finding is `alive`, THE page SHALL say "All N links still answer" and select the row with the oldest `linkedAt` so a comparison still shows.
 4. WHEN filters hide every row, THE page SHALL say so and offer "Clear filters".
@@ -210,7 +215,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 5. ALL text SHALL meet WCAG 2.2 AA contrast (4.5:1 body, 3:1 for 18.66 px bold or 24 px and up), and component boundaries and focus indicators SHALL meet 3:1, including both the start and end state of the fade in 16.1.
 6. EACH verdict SHALL have an SVG icon distinguishable by shape alone at 16 px, always paired with its word.
 7. COLOUR SHALL never be the only carrier of meaning.
-8. THE app SHALL support 200% zoom and 320 px viewport width without horizontal scrolling of page content (URLs wrap).
+8. THE app SHALL support 200% zoom and 320 px viewport width without horizontal scrolling of page content (URLs wrap, including those in now statements and evidence).
 
 ### Requirement 16: Motion
 
@@ -238,7 +243,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 1. BELOW 1024 px width, THE scan page SHALL show the ledger first; selecting a row SHALL open the comparison in its place with a "Back to all links" button, and the browser back action SHALL return to the ledger.
 2. WHEN the comparison closes on a phone, focus SHALL return to the row that opened it.
 3. BELOW 768 px width, THE then and now sides SHALL stack, then above now, with the passage marks kept.
-4. BELOW 640 px width, counter chips SHALL scroll horizontally and the filters SHALL open in a sheet from a "Filters" button.
+4. BELOW 640 px width, counter chips SHALL scroll horizontally by touch and keyboard with no visible scrollbar, and the filters SHALL open in a sheet from a "Filters" button.
 5. ALL touch targets SHALL be at least 44 × 44 px.
 
 ### Requirement 19: Server secret and configuration

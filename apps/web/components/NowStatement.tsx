@@ -59,7 +59,7 @@ export function EvidenceRows({ lines }: { lines: EvidenceLine[] }) {
 export function NowStatementView({ statement }: { statement: NowStatement }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="max-w-quote font-serif text-lg text-cold">{statement.headline}</p>
+      <p className="max-w-quote font-serif text-lg text-cold [overflow-wrap:anywhere]">{statement.headline}</p>
       <EvidenceRows lines={statement.evidence} />
     </div>
   );

@@ -13,19 +13,25 @@
  *
  * `lockEstimate`: when `want=both` found no capture and the repository's
  * `links.lock` (re-read at the token's commit) has a fingerprint for the
- * link, the live page is observed with core `observePage` and compared with
- * the fingerprint. The estimate is a display value only; it never changes a
- * verdict, and nothing from an invalid lock is used.
+ * link, the live page is read once more through core `guardedFetch` and its
+ * main text fingerprinted with core `sketchText`. This works for every page
+ * that answers 200 with HTML or plain text, parked and error pages included
+ * (core `observePage` keeps no fingerprint for those). The estimate is a
+ * display value only; it never changes a verdict, the page text never
+ * leaves the server, and nothing from an invalid lock is used.
+ *
+ * The archive is asked about the address without its `#fragment`: captures
+ * are stored per page, never per fragment.
  */
 
 import {
-  InMemoryCache,
-  observePage as coreObservePage,
+  extractMainText,
+  guardedFetch,
   runSeance as coreRunSeance,
   Scheduler,
   type SchedulerLike,
 } from "@link-necromancer/core";
-import { estimateJaccard, type Ports, type SeanceResult } from "@link-necromancer/core/pure";
+import { estimateJaccard, sketchText, type Fingerprint, type Ports, type SeanceResult } from "@link-necromancer/core/pure";
 import type { ArchiveFacts, RecallResponse, RecallWant, ThenRecall } from "../api-types";
 import { LIMITS, WEB_CONFIG } from "../config";
 import { errorResponse, jsonResponse, toErrorResponse } from "../http/errors";
@@ -40,8 +46,52 @@ import { newestCapture as coreNewestCapture, recallThen as coreRecallThen } from
 
 const MAX_KEY_CHARS = 4096;
 const MAX_TAG_CHARS = 64;
-/** Per-request timeout for observing the live page (tech.md). */
-const OBSERVE_TIMEOUT_MS = 10_000;
+/** Per-request timeout for reading the live page (tech.md). */
+const LIVE_TIMEOUT_MS = 10_000;
+const USER_AGENT = "LinkNecromancer-web";
+
+/** The address without its `#fragment`. */
+export function withoutFragment(url: string): string {
+  const hash = url.indexOf("#");
+  return hash === -1 ? url : url.slice(0, hash);
+}
+
+function contentKind(headers: Record<string, string>): "html" | "plain" | undefined {
+  const name = Object.keys(headers).find((k) => k.toLowerCase() === "content-type");
+  const essence = name === undefined ? "" : (headers[name].split(";")[0] ?? "").trim().toLowerCase();
+  if (essence === "text/html") return "html";
+  if (essence === "text/plain") return "plain";
+  return undefined;
+}
+
+/**
+ * The MinHash fingerprint of the live page's main text, or undefined unless
+ * it answers 200 with HTML or plain text. Every hop passes the SSRF guard.
+ */
+export async function liveFingerprint(
+  url: string,
+  ports: Pick<Ports, "http" | "dns">,
+  scheduler: SchedulerLike,
+  signal: AbortSignal,
+): Promise<Fingerprint | undefined> {
+  const { response } = await guardedFetch(
+    url,
+    {
+      method: "GET",
+      redirect: "manual",
+      headers: { "User-Agent": USER_AGENT, Accept: "text/html,text/plain;q=0.9" },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(LIVE_TIMEOUT_MS)]),
+    },
+    ports,
+    scheduler,
+  );
+  if (response.status !== 200) return undefined;
+  const kind = contentKind(response.headers);
+  if (kind === undefined) return undefined;
+  const body = await response.bodyText();
+  const text = kind === "html" ? extractMainText(body) : body;
+  return text.trim() === "" ? undefined : sketchText(text);
+}
 
 export interface SeanceDeps {
   config: ServerConfig;
@@ -52,7 +102,7 @@ export interface SeanceDeps {
   runSeance?: typeof coreRunSeance;
   recallThen?: typeof coreRecallThen;
   newestCapture?: typeof coreNewestCapture;
-  observePage?: typeof coreObservePage;
+  liveFingerprint?: typeof liveFingerprint;
   /** Reads a repository file at a pinned commit; defaults to lib/ports/raw.ts over the request's ports. */
   readFile?: ReadRepoFile;
   /** Defaults to the process-wide cache (50 scans). */
@@ -129,7 +179,7 @@ export function createSeanceHandler(deps: SeanceDeps): (req: Request) => Promise
   const runSeance = deps.runSeance ?? coreRunSeance;
   const recallThen = deps.recallThen ?? coreRecallThen;
   const newestCapture = deps.newestCapture ?? coreNewestCapture;
-  const observePage = deps.observePage ?? coreObservePage;
+  const fingerprintLive = deps.liveFingerprint ?? liveFingerprint;
   const lockCache = deps.lockCache ?? sharedLockCache;
   const now = deps.now ?? Date.now;
 
@@ -161,7 +211,7 @@ export function createSeanceHandler(deps: SeanceDeps): (req: Request) => Promise
   /**
    * 1 − the estimated Jaccard similarity between the lock's fingerprint for
    * the link and a fresh fingerprint of the live page, or undefined when the
-   * lock has none, is invalid or unreadable, or the page cannot be observed.
+   * lock has none, is invalid or unreadable, or the page gives no text.
    */
   async function lockEstimate(
     key: string,
@@ -170,8 +220,7 @@ export function createSeanceHandler(deps: SeanceDeps): (req: Request) => Promise
     scheduler: SchedulerLike,
     signal: AbortSignal,
   ): Promise<number | undefined> {
-    const hash = key.indexOf("#");
-    const canonicalUrl = hash === -1 ? key : key.slice(0, hash);
+    const canonicalUrl = withoutFragment(key);
     const readFile: ReadRepoFile =
       deps.readFile ?? ((ref, path, maxBytes, s) => readRawFile({ http: ports.http, dns: ports.dns, scheduler }, ref, path, maxBytes, s));
     const ref = { owner: token.o, repo: token.r, sha: token.sha };
@@ -179,14 +228,9 @@ export function createSeanceHandler(deps: SeanceDeps): (req: Request) => Promise
     const recorded = lock?.links.get(canonicalUrl)?.fingerprint;
     if (recorded === null || recorded === undefined || signal.aborted) return undefined;
 
-    const observed = await observePage(
-      { canonicalUrl, linkedAt: null },
-      ports,
-      { cache: new InMemoryCache(), scheduler, signal },
-      { archive: false, timeoutMs: OBSERVE_TIMEOUT_MS },
-    );
-    if (!observed.ok || observed.fingerprint === null) return undefined;
-    const drift = 1 - estimateJaccard(recorded, observed.fingerprint);
+    const observed = await fingerprintLive(canonicalUrl, ports, scheduler, signal);
+    if (observed === undefined) return undefined;
+    const drift = 1 - estimateJaccard(recorded, observed);
     return Number.isFinite(drift) && drift >= 0 && drift <= 1 ? drift : undefined;
   }
 
@@ -210,10 +254,11 @@ export function createSeanceHandler(deps: SeanceDeps): (req: Request) => Promise
         return value;
       };
 
+      const archiveUrl = withoutFragment(url);
       const response: RecallResponse = { key, want, archive: { status: "unavailable" } };
       if (want === "both") {
         const seance = await untilAbort<SeanceResult>(
-          () => runSeance(url, linkedAt, ports, WEB_CONFIG.seance ?? {}, { scheduler, signal }),
+          () => runSeance(archiveUrl, linkedAt, ports, WEB_CONFIG.seance ?? {}, { scheduler, signal }),
           signal,
           markFailed({ ran: false }),
           markFailed({ ran: false }),
@@ -221,7 +266,7 @@ export function createSeanceHandler(deps: SeanceDeps): (req: Request) => Promise
         response.seance = seance.ran ? seance : { ran: false };
       } else {
         response.then = await untilAbort<ThenRecall>(
-          () => recallThen(url, linkedAt, ports.wayback, signal),
+          () => recallThen(archiveUrl, linkedAt, ports.wayback, signal),
           signal,
           markFailed({ ran: false }),
           markFailed({ ran: false }),
@@ -233,7 +278,7 @@ export function createSeanceHandler(deps: SeanceDeps): (req: Request) => Promise
         return response;
       }
       response.archive = await untilAbort<ArchiveFacts>(
-        () => newestCapture(url, ports.wayback, signal),
+        () => newestCapture(archiveUrl, ports.wayback, signal),
         signal,
         () => ({ status: "unavailable" }),
         () => ({ status: "unavailable" }),

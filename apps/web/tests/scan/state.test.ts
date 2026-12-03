@@ -4,6 +4,7 @@ import type { Finding, Verdict } from "@link-necromancer/core/pure";
 import { REASON_CODE_VERDICT, type ReasonCode } from "@link-necromancer/core/pure";
 import type { PlanResponse } from "../../lib/api-types";
 import { initialScanState, scanReducer, type ScanEvent, type ScanState } from "../../lib/scan/state";
+import { ledgerRows } from "../../lib/scan/selectors";
 import { finding, occurrence, plan, recallBoth, seanceEvidence } from "../helpers/scan-data";
 
 const live = { source: "live" } as const;
@@ -123,36 +124,45 @@ describe("scanReducer", () => {
     );
   });
 
-  it("property 7: without a Selected event, the selection changes at most once", () => {
+  it("property 7: until the user selects a row, the selection follows the top row that is not alive", () => {
     fc.assert(
-      fc.property(liveEvents(6), fc.boolean(), (events, finish) => {
+      fc.property(liveEvents(6), (events) => {
         let s = ready(6);
-        let changes = 0;
-        const all: ScanEvent[] = finish ? [...events, { type: "phase", phase: "done" }] : events;
-        for (const e of all) {
-          const next = scanReducer(s, e);
-          if (next.selected !== s.selected) changes++;
-          s = next;
+        for (const e of events) {
+          s = scanReducer(s, e);
+          const top = ledgerRows(s)[0];
+          if (top && top.status === "decided" && top.verdict !== "alive") expect(s.selected).toBe(top.key);
+          else expect(s.selected).toBeUndefined();
         }
-        expect(changes).toBeLessThanOrEqual(1);
       }),
     );
   });
 
-  it("selects the top row once, when the first finding that is not alive arrives", () => {
+  it("follows the most severe finding as findings arrive", () => {
     let s = run([{ type: "finding", key: keyFor(0), finding: findingFor(0, "alive"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live }], ready(3));
     expect(s.selected).toBeUndefined();
-    s = scanReducer(s, { type: "finding", key: keyFor(1), finding: findingFor(1, "ghost"), checkedAt: "2026-01-10T00:00:01.000Z", provenance: live });
+    s = scanReducer(s, { type: "finding", key: keyFor(1), finding: findingFor(1, "wanderer"), checkedAt: "2026-01-10T00:00:01.000Z", provenance: live });
     expect(s.selected).toBe(keyFor(1));
-    s = scanReducer(s, { type: "finding", key: keyFor(2), finding: findingFor(2, "vampire"), checkedAt: "2026-01-10T00:00:02.000Z", provenance: live });
-    expect(s.selected).toBe(keyFor(1));
+    s = scanReducer(s, { type: "finding", key: keyFor(2), finding: findingFor(2, "ghost"), checkedAt: "2026-01-10T00:00:02.000Z", provenance: live });
+    expect(s.selected).toBe(keyFor(2));
+    expect(s.selectedBy).toBe("auto");
   });
 
-  it("lets a Selected event win over auto-selection", () => {
+  it("lets a Selected event win and stop the following", () => {
     let s = scanReducer(ready(2), { type: "selected", key: keyFor(1) });
     s = scanReducer(s, { type: "finding", key: keyFor(0), finding: findingFor(0, "vampire"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live });
     expect(s.selected).toBe(keyFor(1));
     expect(s.autoSelected).toBe(true);
+  });
+
+  it("counts recalls started from the automatic budget", () => {
+    let s = run([{ type: "finding", key: keyFor(0), finding: findingFor(0, "ghost"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live }], ready(2));
+    s = scanReducer(s, { type: "recall-started", key: keyFor(0), auto: true });
+    expect(s.autoRecalls).toBe(1);
+    expect(scanReducer(s, { type: "recall-started", key: keyFor(0), auto: true }).autoRecalls).toBe(1);
+    s = scanReducer(s, { type: "recall-failed", key: keyFor(0) });
+    s = scanReducer(s, { type: "recall-started", key: keyFor(0) });
+    expect(s.autoRecalls).toBe(1);
   });
 
   it("selects the oldest linked row when every finding is alive", () => {
@@ -206,6 +216,20 @@ describe("scanReducer", () => {
     expect(again.entries.get(keyFor(0))?.previousVerdict).toBe("alive");
   });
 
+  it("follows the top row again when a recall changes a verdict", () => {
+    let s = run(
+      [
+        { type: "finding", key: keyFor(0), finding: findingFor(0, "wanderer"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live },
+        { type: "finding", key: keyFor(1), finding: findingFor(1, "alive"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live },
+      ],
+      ready(2),
+    );
+    expect(s.selected).toBe(keyFor(0));
+    s = scanReducer(s, { type: "recall-done", key: keyFor(1), response: recallBoth(keyFor(1), seanceEvidence({ drift: 0.9 })), provenance: live });
+    expect(s.entries.get(keyFor(1))?.finding.verdict).toBe("zombie");
+    expect(s.selected).toBe(keyFor(1));
+  });
+
   it("a recall that did not run leaves the finding unchanged", () => {
     let s = run([{ type: "finding", key: keyFor(0), finding: findingFor(0, "alive"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live }], ready(1));
     const failed = run([{ type: "recall-started", key: keyFor(0) }, { type: "recall-failed", key: keyFor(0) }], s);
@@ -247,7 +271,14 @@ describe("scanReducer", () => {
         savedAt: saved.savedAt,
         plan: savedPlan,
         findings: [{ finding: findingFor(0, "zombie"), checkedAt: "2026-01-09T00:00:00.000Z" }],
-        recalls: { [keyFor(0)]: recallBoth(keyFor(0), seanceEvidence()) },
+        recalls: {
+          [keyFor(0)]: {
+            key: keyFor(0),
+            want: "then",
+            then: { ran: true, snapshotTimestamp: "20190304120000", snapshotUrl: `https://web.archive.org/web/20190304120000id_/${urlFor(0)}`, archiveText: "Then text." },
+            archive: { status: "ok" },
+          },
+        },
       },
     });
     expect(s.savedBanner).toEqual({ savedAt: saved.savedAt, commitSha: p.repo.commitSha });

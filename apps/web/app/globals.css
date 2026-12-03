@@ -18,3 +18,11 @@
   --font-serif: var(--font-source-serif);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
+
+/* Rows of chips that scroll sideways on phones: no scrollbar under them; touch, trackpad and Tab still scroll. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

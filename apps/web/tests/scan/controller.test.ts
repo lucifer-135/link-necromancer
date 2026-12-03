@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CheckEvent, CheckRequest, PlanResponse, RecallQuery, RecallResponse } from "../../lib/api-types";
 import { ApiError, createApiClient, type ScanApi } from "../../lib/scan/api-client";
-import { resumeScan, runScan, type ScanContext } from "../../lib/scan/controller";
+import { resumeScan, runScan, selectionChanged, type ScanContext } from "../../lib/scan/controller";
 import { initialScanState, scanReducer, type ScanEvent, type ScanState } from "../../lib/scan/state";
 import { finding, occurrence, plan, recallBoth, seanceEvidence, wire } from "../helpers/scan-data";
 
@@ -91,7 +91,7 @@ afterEach(() => {
 });
 
 describe("runScan", () => {
-  it("plans, checks batches one at a time with at most 20 targets and 4 per host, then recalls", async () => {
+  it("plans, checks batches of at most 20 targets and 4 per host, and recalls at most 25 on its own", async () => {
     const api = new FakeApi(planOf(45));
     const h = harness(api);
     await runScan(h.ctx);
@@ -104,14 +104,14 @@ describe("runScan", () => {
       for (const n of hosts.values()) expect(n).toBeLessThanOrEqual(4);
       expect(c.body?.scanToken).toBe("token");
     }
+    const sent = checks.flatMap((c) => c.body?.targets.map((t) => t.key) ?? []);
+    expect(new Set(sent).size).toBe(45);
+    expect(sent.length).toBe(45);
     expect(h.state().entries.size).toBe(45);
     expect(h.state().phase).toBe("done");
     const recalls = api.calls.filter((c) => c.kind === "recall");
     expect(recalls.length).toBe(25);
     expect(recalls[0].query).toMatchObject({ want: "then", scan: "token", tag: "tag", date: "2018-01-01T00:00:00.000Z" });
-    // Recalls come after every check.
-    const lastCheck = api.calls.map((c) => c.kind).lastIndexOf("check");
-    expect(api.calls.findIndex((c) => c.kind === "recall")).toBeGreaterThan(lastCheck);
   });
 
   it("retries a failed batch with 2 s and 4 s waits, then marks it request-failed", async () => {
@@ -155,7 +155,8 @@ describe("runScan", () => {
     await runScan(h.ctx);
     expect(h.state().phase).toBe("error");
     expect(h.state().error?.code).toBe("expired-token");
-    expect(h.state().entries.size).toBe(20);
+    expect(h.state().entries.size).toBeGreaterThan(0);
+    expect(h.state().entries.size).toBeLessThan(25);
   });
 
   it("shows the rate-limited state with the wait from Retry-After", async () => {
@@ -164,17 +165,24 @@ describe("runScan", () => {
     expect(h.state()).toMatchObject({ phase: "rate-limited", error: { code: "rate-limited", retryAfterS: 120 } });
   });
 
-  it("runs the selected row's recall between batches during the check pass", async () => {
+  it("runs the selected row's recall at once, beside the checks", async () => {
     let h: ReturnType<typeof harness> | undefined;
     const api = new FakeApi(planOf(25), (body, call) => {
-      if (call === 1) queueMicrotask(() => h?.ctx.dispatch({ type: "selected", key: keyFor(3) }));
+      if (call === 1)
+        queueMicrotask(() => {
+          h?.ctx.dispatch({ type: "selected", key: keyFor(3) });
+          if (h) selectionChanged(h.ctx);
+        });
       return allDecided(body, call);
     });
     h = harness(api);
     await runScan(h.ctx);
     const kinds = api.calls.map((c) => (c.kind === "recall" ? `recall:${c.query?.key}` : c.kind));
-    expect(kinds.slice(0, 4)).toEqual(["plan", "check", `recall:${keyFor(3)}`, "check"]);
     expect(kinds.filter((k) => k === `recall:${keyFor(3)}`).length).toBe(1);
+    const started = h.events.findIndex((e) => e.type === "recall-started" && e.key === keyFor(3));
+    const checksEnded = h.events.findIndex((e) => e.type === "phase" && e.phase === "recalling");
+    expect(started).toBeGreaterThanOrEqual(0);
+    expect(started).toBeLessThan(checksEnded);
   });
 
   it("asks for both sides for pages that answer 200 and applies the séance", async () => {
@@ -243,17 +251,239 @@ describe("runScan", () => {
     await runScan(h.ctx);
     h.ctx.dispatch({ type: "cancelled" });
     const decided = new Set(h.state().entries.keys());
-    expect(decided.size).toBe(20);
+    expect(decided.size).toBeGreaterThan(0);
+    expect(decided.size).toBeLessThan(30);
     const resumed = new AbortController();
     const before = api.calls.length;
     await resumeScan({ ...h.ctx, signal: resumed.signal });
     const later = api.calls.slice(before);
     expect(later.some((c) => c.kind === "plan")).toBe(false);
     const sent = later.filter((c) => c.kind === "check").flatMap((c) => c.body?.targets.map((t) => t.key) ?? []);
-    expect(sent.length).toBe(10);
+    expect(sent.length).toBe(30 - decided.size);
     for (const k of sent) expect(decided.has(k)).toBe(false);
     expect(h.state().entries.size).toBe(30);
     expect(h.state().phase).toBe("done");
+  });
+});
+
+/** A check API whose batches only stream when the test releases them, so concurrency can be watched. */
+class GatedApi implements ScanApi {
+  calls: { kind: "plan" | "check" | "recall"; body?: CheckRequest; query?: RecallQuery }[] = [];
+  batches: { body: CheckRequest; release(n?: number): void; finished: boolean }[] = [];
+  running = 0;
+  maxRunning = 0;
+  hosts = new Map<string, number>();
+  maxPerHost = 0;
+  recallsRunning = 0;
+  maxRecalls = 0;
+  recallGates: { query: RecallQuery; release(): void }[] = [];
+
+  constructor(
+    readonly planResponse: PlanResponse,
+    readonly status: (key: string) => number = () => 404,
+    readonly gateRecalls = false,
+  ) {}
+
+  async plan(): Promise<PlanResponse> {
+    this.calls.push({ kind: "plan" });
+    return this.planResponse;
+  }
+
+  check(body: CheckRequest): AsyncIterable<CheckEvent> {
+    this.calls.push({ kind: "check", body });
+    this.running++;
+    this.maxRunning = Math.max(this.maxRunning, this.running);
+    for (const t of body.targets) {
+      const host = new URL(t.url).hostname;
+      const n = (this.hosts.get(host) ?? 0) + 1;
+      this.hosts.set(host, n);
+      this.maxPerHost = Math.max(this.maxPerHost, n);
+    }
+    let allowed = 0;
+    let wake: (() => void) | undefined;
+    const batch = {
+      body,
+      finished: false,
+      release(n = Infinity) {
+        allowed += n;
+        wake?.();
+      },
+    };
+    this.batches.push(batch);
+    const decided = (url: string) => {
+      const host = new URL(url).hostname;
+      this.hosts.set(host, (this.hosts.get(host) ?? 1) - 1);
+    };
+    const ended = () => {
+      batch.finished = true;
+      this.running--;
+    };
+    const status = this.status;
+    return (async function* () {
+      try {
+        for (let i = 0; i < body.targets.length; i++) {
+          while (allowed <= i) await new Promise<void>((r) => (wake = r));
+          const t = body.targets[i];
+          decided(t.url);
+          yield findingEvent(t.key, status(t.key));
+        }
+        yield { type: "done" } as CheckEvent;
+      } finally {
+        ended();
+      }
+    })();
+  }
+
+  async recall(q: RecallQuery): Promise<RecallResponse> {
+    this.calls.push({ kind: "recall", query: q });
+    this.recallsRunning++;
+    this.maxRecalls = Math.max(this.maxRecalls, this.recallsRunning);
+    if (this.gateRecalls) await new Promise<void>((release) => this.recallGates.push({ query: q, release }));
+    this.recallsRunning--;
+    return recallBoth(q.key, undefined);
+  }
+
+  checks() {
+    return this.calls.filter((c) => c.kind === "check");
+  }
+}
+
+const flush = async (rounds = 5) => {
+  for (let i = 0; i < rounds; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+function manyHosts(n: number, hosts: number): PlanResponse {
+  return plan(
+    {},
+    Array.from({ length: n }, (_, i) => {
+      const url = `https://g${i % hosts}.example/p/${i}`;
+      return occurrence({ url, canonicalUrl: url, line: i + 1, linkedAt: new Date(Date.UTC(2018, 0, 1 + i)) });
+    }),
+  );
+}
+
+const keyOfUrl = (i: number, hosts: number) => `https://g${i % hosts}.example/p/${i}#`;
+
+async function drain(api: GatedApi, done: Promise<void>) {
+  let finished = false;
+  void done.then(() => (finished = true));
+  for (let i = 0; i < 500 && !finished; i++) {
+    for (const b of api.batches) b.release();
+    for (const g of api.recallGates.splice(0)) g.release();
+    await flush(2);
+  }
+  await done;
+}
+
+describe("concurrent checks and recalls", () => {
+  it("runs up to four check batches at the same time", async () => {
+    const api = new GatedApi(manyHosts(200, 50));
+    const h = harness(api);
+    const done = runScan(h.ctx);
+    await flush();
+    expect(api.running).toBe(4);
+    expect(api.checks().map((c) => c.body?.targets.length)).toEqual([20, 20, 20, 20]);
+    await drain(api, done);
+    expect(api.maxRunning).toBe(4);
+    expect(api.maxPerHost).toBeLessThanOrEqual(4);
+    const sent = api.checks().flatMap((c) => c.body?.targets.map((t) => t.key) ?? []);
+    expect(sent.length).toBe(200);
+    expect(new Set(sent).size).toBe(200);
+    expect(h.state().entries.size).toBe(200);
+    expect(h.state().phase).toBe("done");
+  });
+
+  it("never has more than 4 undecided links of one host across the running batches", async () => {
+    const api = new GatedApi(manyHosts(12, 1));
+    const h = harness(api);
+    const done = runScan(h.ctx);
+    await flush();
+    expect(api.checks().map((c) => c.body?.targets.length)).toEqual([4]);
+    api.batches[0].release(2);
+    await flush();
+    // Two settled, two still undecided: a second batch would have to be smaller than it could be.
+    expect(api.checks().length).toBe(1);
+    await drain(api, done);
+    expect(api.maxPerHost).toBeLessThanOrEqual(4);
+    expect(api.checks().map((c) => c.body?.targets.length)).toEqual([4, 4, 4]);
+    expect(h.state().entries.size).toBe(12);
+  });
+
+  it("sends a selected pending link at once, ahead of the queue", async () => {
+    const api = new GatedApi(manyHosts(200, 50));
+    const h = harness(api);
+    const done = runScan(h.ctx);
+    await flush();
+    expect(api.running).toBe(4);
+    const late = keyOfUrl(199, 50);
+    h.ctx.dispatch({ type: "selected", key: late });
+    selectionChanged(h.ctx);
+    await flush();
+    const fifth = api.checks()[4];
+    expect(fifth?.body?.targets.map((t) => t.key)).toEqual([late]);
+    api.batches[4].release();
+    await flush();
+    expect(h.state().entries.has(late)).toBe(true);
+    expect(api.running).toBe(4);
+    await drain(api, done);
+    const sent = api.checks().flatMap((c) => c.body?.targets.map((t) => t.key) ?? []);
+    expect(sent.filter((k) => k === late).length).toBe(1);
+    expect(sent.length).toBe(200);
+  });
+
+  it("sends a selected pending link as soon as its host has a free slot", async () => {
+    const api = new GatedApi(manyHosts(12, 1));
+    const h = harness(api);
+    const done = runScan(h.ctx);
+    await flush();
+    const late = keyOfUrl(11, 1);
+    h.ctx.dispatch({ type: "selected", key: late });
+    selectionChanged(h.ctx);
+    await flush();
+    expect(api.checks().length).toBe(1);
+    api.batches[0].release(1);
+    await flush();
+    expect(api.checks()[1]?.body?.targets.map((t) => t.key)).toEqual([late]);
+    await drain(api, done);
+    expect(api.maxPerHost).toBeLessThanOrEqual(4);
+    expect(h.state().entries.size).toBe(12);
+  });
+
+  it("recalls dead findings while checks still run, one automatic recall at a time, the selected row beside it", async () => {
+    const api = new GatedApi(manyHosts(40, 40), () => 404, true);
+    const h = harness(api);
+    const done = runScan(h.ctx);
+    await flush();
+    expect(api.running).toBe(2);
+    api.batches[0].release(3);
+    await flush();
+    const recalls = () => api.calls.filter((c) => c.kind === "recall").map((c) => c.query?.key);
+    expect(recalls()).toEqual([keyOfUrl(0, 40)]);
+    expect(api.running).toBe(2);
+    h.ctx.dispatch({ type: "selected", key: keyOfUrl(2, 40) });
+    selectionChanged(h.ctx);
+    await flush();
+    expect(recalls()).toEqual([keyOfUrl(0, 40), keyOfUrl(2, 40)]);
+    expect(api.recallsRunning).toBe(2);
+    await drain(api, done);
+    expect(api.maxRecalls).toBe(2);
+    expect(recalls().length).toBe(26);
+    expect(h.state().autoRecalls).toBe(25);
+    expect(h.state().phase).toBe("done");
+  });
+
+  it("recalls only dead findings during the check pass, then the rest of the budget in severity order", async () => {
+    const api = new GatedApi(manyHosts(6, 6), (key) => (key === keyOfUrl(5, 6) ? 404 : 200));
+    const h = harness(api);
+    const done = runScan(h.ctx);
+    await flush();
+    api.batches[0].release(1);
+    await flush();
+    expect(api.calls.filter((c) => c.kind === "recall")).toEqual([]);
+    await drain(api, done);
+    const order = api.calls.filter((c) => c.kind === "recall").map((c) => c.query?.key);
+    expect(order[0]).toBe(keyOfUrl(5, 6));
+    expect(order.length).toBe(6);
   });
 });
 
@@ -286,6 +516,29 @@ describe("createApiClient", () => {
       throw new TypeError("fetch failed");
     });
     await expect(api.plan("x", new AbortController().signal)).rejects.toMatchObject({ status: 0, code: "network" });
+  });
+
+  it("reads the check stream to its end after done, and never cancels a stream that ends normally", async () => {
+    const log: string[] = [];
+    const enc = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(enc.encode(`${JSON.stringify(findingEvent(keyFor(0)))}\n${JSON.stringify({ type: "done" })}\n`));
+        setTimeout(() => {
+          log.push("closed");
+          c.close();
+        }, 10);
+      },
+      cancel() {
+        log.push("cancelled");
+      },
+    });
+    const api = new FakeApi(planOf(1));
+    const client = createApiClient(async () => new Response(body, { status: 200 }));
+    const h = harness({ plan: api.plan.bind(api), recall: api.recall.bind(api), check: client.check });
+    await runScan(h.ctx);
+    expect(log).toEqual(["closed"]);
+    expect(h.state().phase).toBe("done");
   });
 
   it("reads check events from NDJSON split across chunks", async () => {

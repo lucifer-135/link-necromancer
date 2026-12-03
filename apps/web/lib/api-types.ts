@@ -6,10 +6,7 @@
 import type { FixCandidate } from "@link-necromancer/core/pure";
 import type { WireFinding, WireOccurrence, WireSeanceResult } from "./wire";
 
-/**
- * What the screen shows from a `links.lock` entry. Defined here until
- * `lib/compare/unbreakable.ts` owns it; that module should re-export this type.
- */
+/** What the screen shows from a `links.lock` entry; `lib/compare/unbreakable.ts` re-exports it and maps core entries into it. */
 export interface LockView {
   writtenAt?: string;
   title?: string;
@@ -17,8 +14,6 @@ export interface LockView {
   snapshotUrl?: string;
   hasFingerprint: boolean;
 }
-
-// ── POST /api/plan ──────────────────────────────────────────────────────────
 
 /** Body ≤ 2 KB. */
 export interface PlanRequest {
@@ -54,12 +49,10 @@ export interface PlanResponse {
   /** "file:line" → blamed commit oid, only for lines with a URL. */
   commits: Record<string, string>;
   targets: PlanTarget[];
-  /** 'unsupported' until unbreakable-links lands. */
+  /** `links.lock` at the repository root. The plan sends absent, valid or invalid; `unsupported` is kept for results saved before the lock was read. */
   lock: LockStatus;
   limits: PlanLimits;
 }
-
-// ── POST /api/check ─────────────────────────────────────────────────────────
 
 export interface CheckRequestTarget {
   key: string;
@@ -80,8 +73,6 @@ export type CheckEvent =
   | { type: "unchecked"; key: string; reason: "time-limit" }
   | { type: "fix-timeout"; key: string }
   | { type: "done" };
-
-// ── GET /api/seance (recall) ────────────────────────────────────────────────
 
 export type RecallWant = "both" | "then";
 
@@ -109,12 +100,10 @@ export interface RecallResponse {
   /** want=then */
   then?: ThenRecall;
   archive: ArchiveFacts;
-  /** unbreakable-links only */
+  /** Share of the text that changed, estimated from the links.lock fingerprint (Requirement 8.2). */
   lockEstimate?: number;
   reason?: "archive-unavailable";
 }
-
-// ── Errors ──────────────────────────────────────────────────────────────────
 
 export interface ApiErrorBody {
   code: string;

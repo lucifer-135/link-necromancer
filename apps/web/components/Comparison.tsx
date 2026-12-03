@@ -23,6 +23,10 @@ export interface ComparisonViewProps {
   /** "Try again" for a recall that found the archive unavailable. */
   onRetry?: () => void;
   fixState?: FixesState;
+  /** Replaces the comparison sentence as the heading (the landing page names no repository). */
+  heading?: string;
+  /** Landing page: each side shows a short excerpt of this many words and does not scroll on its own. */
+  excerptWords?: number;
 }
 
 function Dot() {
@@ -33,13 +37,18 @@ function Dot() {
   );
 }
 
-export function ComparisonView({ comparison: c, headingId = "comparison-heading", onRetry, fixState }: ComparisonViewProps) {
+const SIDE_SCROLL = "lg:max-h-[70vh] lg:overflow-y-auto";
+
+export function ComparisonView({ comparison: c, headingId = "comparison-heading", onRetry, fixState, heading, excerptWords }: ComparisonViewProps) {
   const h = c.header;
   const marked = c.alignment?.status === "aligned" && [...c.alignment.then, ...c.alignment.now].some((r) => r.change !== "same");
   const saved = savedLabel(h.provenance);
   const notes = [h.unverified ? UNVERIFIED_TEXT : undefined, h.changedFrom ? changedFromText(h.changedFrom) : undefined, saved].filter(
     (n): n is string => n !== undefined,
   );
+  // A side that scrolls on its own needs a tab stop for keyboard scrolling; an excerpt does not scroll.
+  const scrolls = excerptWords === undefined;
+  const side = scrolls ? { tabIndex: 0 } : {};
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col bg-panel">
@@ -63,7 +72,7 @@ export function ComparisonView({ comparison: c, headingId = "comparison-heading"
           ) : null}
         </p>
         <h2 id={headingId} tabIndex={-1} className="max-w-quote font-serif text-lg text-ink">
-          {h.sentence}
+          {heading ?? h.sentence}
         </h2>
         <p className="flex items-start gap-2 text-sm">
           {h.href !== null ? (
@@ -93,13 +102,13 @@ export function ComparisonView({ comparison: c, headingId = "comparison-heading"
         <div
           role="region"
           aria-label="Then"
-          tabIndex={0}
-          className="min-w-0 border-b border-rule px-4 py-6 md:border-r md:border-b-0 md:px-8 lg:max-h-[70vh] lg:overflow-y-auto"
+          {...side}
+          className={`min-w-0 border-b border-rule px-4 py-6 md:border-r md:border-b-0 md:px-8 ${scrolls ? SIDE_SCROLL : ""}`}
         >
-          <ThenPanel then={c.then} alignment={c.alignment} onRetry={onRetry} />
+          <ThenPanel then={c.then} alignment={c.alignment} onRetry={onRetry} excerptWords={excerptWords} />
         </div>
-        <div role="region" aria-label="Now" tabIndex={0} className="min-w-0 px-4 py-6 md:px-8 lg:max-h-[70vh] lg:overflow-y-auto">
-          <NowPanel now={c.now} alignment={c.alignment} provenance={h.provenance} />
+        <div role="region" aria-label="Now" {...side} className={`min-w-0 px-4 py-6 md:px-8 ${scrolls ? SIDE_SCROLL : ""}`}>
+          <NowPanel now={c.now} alignment={c.alignment} provenance={h.provenance} excerptWords={excerptWords} />
         </div>
       </div>
 

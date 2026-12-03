@@ -50,8 +50,6 @@ export interface PlanDeps {
   appOrigin?: string;
 }
 
-// ── File selection ──────────────────────────────────────────────────────────
-
 const TEXT_EXTENSIONS: Readonly<Record<string, number>> = {
   ".md": 1,
   ".mdx": 1,
@@ -129,8 +127,6 @@ export function selectFiles(entries: readonly PlanTreeEntry[]): FileSelection {
   return { files, filesTooLarge, filesOverCap: qualifying.length - files.length };
 }
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
 function planTimeout(): HttpError {
   return new HttpError(
     504,
@@ -196,8 +192,6 @@ function isoOf(d: Date | undefined): string | undefined {
   return d !== undefined && Number.isFinite(d.getTime()) ? d.toISOString() : undefined;
 }
 
-// ── links.lock ──────────────────────────────────────────────────────────────
-
 export { LOCK_PATH };
 
 type LockRead = { status: Exclude<LockStatus, "unsupported">; lock?: LockFile };
@@ -222,8 +216,6 @@ async function readLock(
   const lock = await readLockAt(deps.readFile, ref, now, signal);
   return lock === null ? { status: "invalid" } : { status: "valid", lock };
 }
-
-// ── Planning ────────────────────────────────────────────────────────────────
 
 interface ReadFile {
   path: string;
@@ -267,11 +259,10 @@ async function buildPlan(
   if (signal.aborted) throw planTimeout();
   const files = reads.filter((r): r is ReadFile => r !== undefined);
 
-  const lockRead = await readLock(deps, ref, tree.entries, now(), signal);
-  if (signal.aborted) throw planTimeout();
-
+  // The lock read (one raw file) runs beside blame, which is most of the planning time.
   const needBlame = files.filter((f) => URL_HINT.test(f.bytes.toString("latin1"))).map((f) => f.path);
-  const blame = await deps.blame(ref, needBlame, signal);
+  const [lockRead, blame] = await Promise.all([readLock(deps, ref, tree.entries, now(), signal), deps.blame(ref, needBlame, signal)]);
+  if (signal.aborted) throw planTimeout();
 
   const extracted: { path: string; occurrences: Occurrence[] }[] = [];
   for (const file of files) {

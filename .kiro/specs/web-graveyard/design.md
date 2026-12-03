@@ -18,14 +18,13 @@ sequenceDiagram
     P->>G: repo, branch SHA, tree, raw files, links.lock, batched blame (date + commit)
     P-->>B: PlanResponse (targets + tags + scan token + commits)
     B->>B: ledger lists every target as pending
-    loop one batch at a time (≤20 targets, ≤4 per host)
+    par check lane: up to 4 batches in flight (≤20 targets each, ≤4 undecided per host across them)
         B->>C: { scanToken, targets }
         C->>W: core checkUrls + resurrect (SSRF-guarded)
-        C-->>B: NDJSON finding (+checkedAt) / fixes / unchecked / done
-    end
-    loop recall queue, one at a time; selected row jumps the queue
+        C-->>B: NDJSON finding (+checkedAt) / fixes / unchecked / done (read to the end)
+    and recall lane: 1 automatic + 1 for the selected row
         B->>S: ?url&date&key&scan&tag&want=both|then
-        S->>W: core runSeance or then-only recall; newest capture lookup
+        S->>W: core runSeance or then-only recall; newest capture lookup (address without #fragment)
         S-->>B: RecallResponse
         B->>B: core applySeance (both), buildComparison, re-place row
     end
@@ -41,7 +40,7 @@ apps/web/
   app/
     layout.tsx  globals.css  theme.css (Tailwind @theme tokens)  fonts.ts (next/font/local)
     fonts/                      SourceSerif4 and IBMPlexSans woff2 (Latin subset) + OFL licence texts
-    page.tsx                    landing: featured saved comparison, then RepoForm
+    page.tsx                    landing: name, pitch, RepoForm, then the featured saved comparison
     scan/[owner]/[repo]/page.tsx
     api/plan/route.ts  api/check/route.ts  api/seance/route.ts   thin wiring only
   components/
@@ -58,12 +57,14 @@ apps/web/
     ports/api-fetch.ts  ports/raw.ts  ports/github-plan.ts  ports/blame.ts  ports/index.ts
     server/plan.ts  server/check.ts  server/seance.ts  server/then-recall.ts
     compare/align.ts  compare/now-statement.ts  compare/timeline.ts  compare/archive-facts.ts
-    compare/comparison.ts  compare/unbreakable.ts
+    compare/comparison.ts  compare/unbreakable.ts  compare/excerpt.ts (landing excerpts)
     scan/batches.ts  scan/recall-queue.ts  scan/state.ts  scan/selectors.ts  scan/ndjson.ts
     scan/api-client.ts  scan/controller.ts  scan/demo.ts  scan/export.ts
     ui/safe-href.ts  ui/reasons.ts  ui/focus.ts  ui/shortcuts.ts
   demo/saved-scan.json          saved result for the demo repository
+  demo/featured.json            the landing page's featured link (one real link, saved)
   scripts/save-demo.ts          regenerates the saved result (NECRO_LIVE=1 only)
+  scripts/save-featured.ts      saves the featured link with the hosted code path (NECRO_LIVE=1 only)
   tests/                        mirrors lib/ and components/
 fixtures/web/                   recorded GitHub, raw, RDAP, CDX, capture and page responses
 ```
@@ -171,7 +172,7 @@ Steps, under one 150 s deadline:
 4. `repos.getBranch` gives the commit SHA. `git.getTree(sha, recursive)` gives blobs with `size` and mode; `truncated` is reported.
 5. Scannable files: extensions `.md .mdx .markdown .html .htm .txt .rst .adoc`, and any file named `package.json`; skip paths containing `node_modules/`, symlinks (mode `120000`) and submodules; skip blobs over 1 MB; order and cap per Requirement 2.4–2.5.
 6. Read each file with `lib/ports/raw.ts`: `https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<encoded path>`, host checked before the call, then core `guardedFetch(url, { method: 'GET', redirect: 'manual' }, { http, dns }, scheduler, 0)` so no redirect is followed; concurrency 8; stop adding files past 30 MB total.
-7. Files whose bytes match `/https?:/i` need blame. `ports/blame.ts` sends one aliased GraphQL query per 10 files (`blame(path) { ranges { startingLine endingLine commit { oid authoredDate } } }`), concurrency 3, 20 s per query, 60 s overall. Failed files count toward `filesWithoutBlame`. The prefetched `BlameProvider.getLinkedAt` returns `authoredDate`; the plan keeps `oid` aside for `commits`.
+7. Files whose bytes match `/https?:/i` need blame. `ports/blame.ts` sends one aliased GraphQL query per 5 files (`blame(path) { ranges { startingLine endingLine commit { oid authoredDate } } }`), concurrency 6 (never more than 30 files in flight, the same bound as the earlier 10 × 3), 20 s per query, 60 s overall. Blame is most of the planning time: a live plan of a 79-file repository took 24 s, of which the three REST calls took 1.6 s and the 79 raw reads 3.2 s. GitHub appears to answer the aliased fields of one query one after another, so smaller queries side by side finish sooner and stay further from the 20 s cut-off. The `links.lock` read runs beside blame. Failed files count toward `filesWithoutBlame`. The prefetched `BlameProvider.getLinkedAt` returns `authoredDate`; the plan keeps `oid` aside for `commits`.
 8. For each file, `extractUrls(bytes, path, prefetchedBlame, WEB_CONFIG)`. Extraction errors skip the file.
 9. Group occurrences by `findingKey`. Keep the first 1,000 keys in file order, then cap occurrences at 5,000. A target's `url` is its first occurrence's `url`; `linkedAt` is the earliest known `linkedAt`; `hostKey` is `tldts.getDomain(hostname) ?? hostname`.
 10. `links.lock` handling is in the unbreakable-links section; until it lands the route sets `lock: 'unsupported'` and reads nothing.
@@ -218,6 +219,8 @@ interface RecallResponse {
 3. Both modes then run `ports.wayback.cdxQuery(url, { sort: 'newest', limit: 1 })` with no status filter and no date window. Success with no rows sets `archive: { status: 'ok' }` with no `newest`; any error or `RateLimitedError` sets `status: 'unavailable'`.
 4. All work shares one signal: 60 s deadline joined to `request.signal`. An abort or Wayback failure in step 1 or 2 responds `200` with `seance: { ran: false }` or `then: { ran: false }`, `archive: { status: 'unavailable' }` and `reason: 'archive-unavailable'`, so the queue keeps moving.
 
+Steps 1–3 pass the URL without its `#fragment` (the tag still binds the URL as planned): the archive stores pages, so a query with the fragment finds nothing and a fragment link would never get a "Last archived" date.
+
 ## Scan token and target tags (`lib/scan-token.ts`)
 
 ```ts
@@ -238,8 +241,8 @@ Tags are the first 16 bytes of `HMAC(tagKey, 'tag\nv1\n' + sid + '\n' + key + '\
 | Scan flooding | 3 plans per IP per 10 min; check 160 and séance 90 requests per IP per 10 min; sliding-window log per key in a `Map` capped at 10,000 keys (oldest evicted) |
 | Draining the GitHub token | Blame batched 10 files per query and only for files with URLs; raw files via `raw.githubusercontent.com`; 500-unit reserve gives `503 github-budget` |
 | Large or slow repos | 300 files, 1 MB per file, 30 MB total, 2 MB lock, 1,000 targets, 5,000 occurrences, 150 s plan deadline |
-| Hammering one host through a crafted repo | ≤ 4 targets per host per batch, batches serial per scan, core per-host concurrency 2, identifying `User-Agent` |
-| Hammering the Wayback Machine | Recalls serial per scan, 25 automatic per scan, core Wayback slot (1 at a time, 2 s gap, back-off on 429) |
+| Hammering one host through a crafted repo | ≤ 4 targets per host per batch and ≤ 4 undecided targets per host across the (at most 4) batches in flight, core per-host concurrency 2 per request, identifying `User-Agent` |
+| Hammering the Wayback Machine | At most 2 recalls per scan in flight (1 automatic, 1 for the selected row), 25 automatic per scan, core Wayback slot per instance (1 at a time, 2 s gap, back-off on 429) |
 | Oversized or malformed bodies | Size caps before parsing; hand-written guards (no schema library) |
 | Cross-site use | `Origin` check on all routes |
 | Information leaks | Errors are `{ code, message }` only; secrets never logged; `Cache-Control: no-store` |
@@ -380,7 +383,7 @@ type Phase = 'idle' | 'planning' | 'checking' | 'recalling' | 'done' | 'cancelle
 interface ScanState {
   phase: Phase; plan?: PlanResponse; entries: Map<string, Entry>;
   unchecked: Map<string, 'time-limit' | 'request-failed'>; pending: Set<string>;
-  selected?: string; autoSelected: boolean;
+  selected?: string; autoSelected: boolean; selectedBy?: 'auto' | 'user'; autoRecalls: number;
   error?: { code: string; message: string; retryAfterS?: number };
   savedBanner?: { savedAt: string; commitSha: string };
 }
@@ -389,33 +392,33 @@ type ScanEvent = PlanStarted | PlanReady | FindingReceived | FixesReceived | Fix
 export function scanReducer(s: ScanState, e: ScanEvent): ScanState;
 ```
 
-Merge rules: a live finding replaces a saved one for the same key; a saved one never replaces a live one; a repeated identical event is a no-op. `RecallDone` with `want=both` and `seance.ran` calls core `applySeance(finding, seance, WEB_CONFIG)` and records `previousVerdict` when the verdict changes. `FindingReceived` sets `selected` to the top ledger row once, when `autoSelected` is false and the verdict is not `alive`; `Selected` always wins and sets `autoSelected`.
+Merge rules: a live finding replaces a saved one for the same key; a saved one never replaces a live one; a repeated identical event is a no-op. `RecallDone` with `want=both` and `seance.ran` calls core `applySeance(finding, seance, WEB_CONFIG)` and records `previousVerdict` when the verdict changes. Until a `Selected` event, `FindingReceived`, `RecallDone` and `SavedLoaded` set `selected` to the top ledger row whenever that row is decided and not `alive`, so the comparison follows the most severe finding; `Selected` always wins, sets `selectedBy: 'user'` and ends the following. `RecallStarted` with `auto: true` counts toward `autoRecalls`, the 25-recall budget.
 
 ### Selectors (`lib/scan/selectors.ts`)
 
-`ledgerRows(state, filters)` returns rows in the order of Requirement 4.2 (runs-code, then `LEDGER_ORDER = ['vampire','ghost','zombie','wanderer','unknown','alive']`, confidence desc, first `file:line`; unchecked rows with `unknown`). `counters(state)`, `filtersFromQuery(search)` and `filtersToQuery(filters)` cover the header and query string (`v`, `file`, `link`).
+`ledgerRows(state, filters)` returns rows in the order of Requirement 4.2 (`LEDGER_ORDER = ['vampire','ghost','zombie','wanderer','unknown','alive']`, runs-code first within a verdict, confidence desc, first `file:line`; unchecked rows with `unknown`; pending rows last). `counters(state)`, `filtersFromQuery(search)` and `filtersToQuery(filters)` cover the header and query string (`v`, `file`, `link`).
 
 ### Recall queue (`lib/scan/recall-queue.ts`)
 
 ```ts
 export function recallMode(f: Finding): 'both' | 'then';                // 'both' iff evidence.httpStatus === 200
-export function pickRecalls(entries: Map<string, Entry>, targets: PlanTarget[], budget: number): string[];
+export function pickRecalls(entries: Map<string, Entry>, targets: PlanTarget[], budget: number, accept?: (e: Entry) => boolean): string[];
 export function nextRecall(queue: string[], selected: string | undefined, entries: Map<string, Entry>): string | undefined;
 ```
 
-`pickRecalls` returns at most 25 eligible keys (target has `linkedAt`, recall `none`), ordered by runs-code, `reRegistrationSignal` desc, `linkedAt` asc, key. `nextRecall` returns the selected key first when its recall is `none` or `failed`-and-retried, outside the budget.
+`pickRecalls` returns at most `budget` eligible keys (target has `linkedAt`, recall `none` or `queued`, `accept` passes), the most severe first: ledger verdict order, then runs-code, `reRegistrationSignal` desc, `linkedAt` asc, key. `nextRecall` returns the selected key first when its recall is `none` or `queued`, outside the budget.
 
 ### Controller (`lib/scan/controller.ts`)
 
 `runScan({ owner, repo, api, dispatch, getState, signal, demo })`:
 
 1. Plan, with the 10 s demo timer (Requirement 13.3).
-2. `makeBatches(targets, 20, 4)`: greedy in plan order; a target goes into the first open batch whose count for its `hostKey` is below 4.
-3. For each batch, `api.check()` reads NDJSON with `lib/scan/ndjson.ts` (buffers partial lines, ignores blank lines, rejects lines over 4 MB) and dispatches events; failures per Requirement 3.7.
-4. Re-batch `time-limit` keys once.
-5. Recalls one at a time via `nextRecall`; each has a 60 s client timeout (20 s for the demo before the saved recall). A selection during the check pass starts that one recall between batches, never in parallel with another recall.
+2. Two lanes run side by side until both are empty.
+3. Check lane: a queue of pending targets in plan order. Up to `CHECK_CONCURRENCY = 4` batches are in flight. A batch takes targets in queue order, at most 20, skipping a target whose host key already has 4 undecided targets in flight or in the batch; a target's host slot frees when its `finding` or `unchecked` event arrives, even while its batch still searches for fixes. A new batch waits until it can be as large as the queue allows (the sum over hosts of `min(4, queued)`, capped at 20), unless no batch runs, so requests are not split into small pieces and the request count stays near targets ÷ 20. Each batch reads NDJSON with `lib/scan/ndjson.ts` (buffers partial lines, ignores blank lines, rejects lines over 4 MB) to the end of the stream, past `done`, and dispatches events; failures per Requirement 3.7. When the queue drains, `time-limit` keys are queued once more.
+4. A pending row the user selects (`selectionChanged(ctx)` wakes the controller) moves to the front of the queue and goes out in the next batch, or alone in one extra request when all 4 slots are busy and its host has a free slot.
+5. Recall lane: one automatic recall at a time. While checks run it takes the most severe decided dead finding (`pickRecalls(…, 1, dead)`), while `autoRecalls < 25`; when the check lane ends it dispatches `recall-queued` with the rest of the budget in the same order and works through it. A second lane runs the selected row's recall at once. Each recall has a 60 s client timeout (20 s for the demo before the saved recall).
 
-All requests share the scan's `AbortController`. Cancel, unmount, route change or a new scan calls `abort()`; the controller checks `signal.aborted` before every send. Resume reuses the plan and token and sends only keys that are neither decided nor unchecked-after-retry.
+All requests share the scan's `AbortController`; a batch failure that ends the scan (401, 429, a 4xx) aborts the other batches. Cancel, unmount, route change or a new scan calls `abort()`; the controller checks `signal.aborted` before every send. Resume reuses the plan and token and sends only keys that are neither decided nor unchecked-after-retry.
 
 ### Demo (`lib/scan/demo.ts`)
 
@@ -428,7 +431,20 @@ export function validateSavedScan(x: unknown): SavedScan;   // throws on any mis
 export function loadFeatured(saved: SavedScan): Comparison; // server component path
 ```
 
-`app/page.tsx` imports the JSON in a server component, calls `loadFeatured`, and renders `Comparison` with `provenance: saved`; only the rendered HTML reaches the client. The scan page loads the full file with a dynamic `import()` only when it is needed. `scripts/save-demo.ts` runs the server handlers in-process against the live demo repository, picks `featuredKey` (first by: `vampire/domain-reregistered`, then `zombie/content-drift`, then any dead verdict, each requiring archive then text), writes the file, and refuses to run unless `NECRO_LIVE=1`.
+`app/page.tsx` imports `demo/featured.json` in a server component, checks it with `validateFeatured`, calls `loadFeaturedLink`, and renders `Comparison` with `provenance: saved`, the heading from `featuredHeading` and 60-word excerpts; only the rendered HTML reaches the client. `loadFeatured(saved)` (the demo result's `featuredKey`) stays for the scan page and tests. The scan page loads the full saved file with a dynamic `import()` only when it is needed. `scripts/save-demo.ts` runs the server handlers in-process against the live demo repository, picks `featuredKey` (first by: `vampire/domain-reregistered`, then `zombie/content-drift`, then any dead verdict, each requiring archive then text), writes the file, and refuses to run unless `NECRO_LIVE=1`.
+
+```ts
+interface FeaturedLink { kind: 'featured-link'; v: 1; savedAt: string; label: string;
+                         repo: { owner: string; repo: string; commitSha: string }; key: string;
+                         plan: Pick<PlanResponse, 'occurrences' | 'commits' | 'targets'>;   // this link only, tag ''
+                         finding: WireFinding; checkedAt: string; previousVerdict?: Verdict; recall?: RecallResponse }
+export function validateFeatured(x: unknown): FeaturedLink;
+export function loadFeaturedLink(f: FeaturedLink): Comparison;
+export function featuredHeading(f: FeaturedLink): string;  // "<label> linked this page on <d Month yyyy>."
+export function checkedLine(f: FeaturedLink): string;      // "Checked <d Month yyyy>"
+```
+
+`scripts/save-featured.ts` (defaults: `yangshun/tech-interview-handbook`, `apps/website/experimental/topics.md` line 89, the gainlo.co system-design article, label "A popular interview guide on GitHub") shares `inProcessFetch`, `BASE` and the TypeScript resolver with `save-demo.ts`. It runs the hosted plan handler with the production GitHub REST port (tree limited to the one file and `links.lock`), raw reads through `guardedFetch`, and GraphQL blame; then the check and séance handlers with the production ports, and saves the finding after `applySeance`. It reads `GITHUB_TOKEN` from the environment and sends it only to `api.github.com`. Without a token GitHub allows 60 REST requests an hour and no GraphQL, so the date comes from the file's commit history: the oldest commit, walking back from the newest, whose copy of the file still has the linked line as it is now (the commit `git blame` names). It refuses to write a file that contains the token, and refuses to run unless `NECRO_LIVE=1`.
 
 The demo repository named by `NEXT_PUBLIC_DEMO_REPO` is a copy of `examples/haunted-docs/` from this repository, created by the maintainer; that folder is the source of the demo.
 
@@ -450,7 +466,7 @@ export function coreNoRecord(f: Finding): boolean | undefined;
 Behaviour once the core exports exist (names to be reconciled with that spec; see Core changes needed, item 8):
 
 - Plan step 10: if the tree has `links.lock` at the root and it is at most 2 MB, read it with `raw.ts`, validate it with the core validator, and attach `lockViewFrom(entry)` to each matching target. Invalid gives `lock: 'invalid'` and a partial cause; nothing from it is used.
-- Séance route: for a target with a lock entry whose then recall found no capture, re-read the lock at the token's `sha` (cached per `sid`, 50 entries max), and when core offers a fingerprint comparison and the live text is available, set `lockEstimate`.
+- Séance route: for a target with a lock entry whose then recall found no capture, re-read the lock at the token's `sha` (cached per `sid`, 50 entries max), read the live page once through core `guardedFetch` (200 with HTML or plain text only, 10 s), fingerprint its main text with core `sketchText`, and set `lockEstimate = 1 − estimateJaccard(recorded, live)`. Core `observePage` is not used for this: it keeps no fingerprint for a page it does not verify, so parked, soft-404 and replaced pages, where the estimate matters most, would get none.
 - `ThenSide.lock` renders recorded fields as text, the snapshot link only when `safeHref` accepts it and its host is `web.archive.org`, the sentence "links.lock kept a fingerprint of this page, not its text.", and "About N% of the text changed (estimate from the fingerprint)" when `estimate` is set. It never renders passages.
 - `runsCodeLabel` feeds the ledger order and the "Runs code" label.
 
@@ -559,6 +575,10 @@ Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Unchecked 0  Pend
 ```
 
 - DOM and Tab order: skip link, header, counters, filters, ledger, comparison.
+- "Cancel scan" appears once, in the header; the planning notice has no button. The GitHub Action instructions appear once the scan has a result.
+- The File select has a fixed maximum width (`max-w-60`) so long file names never squeeze the verdict filters onto more rows.
+- With saved data on screen, one notice box carries the saved banner, the reason the live scan stopped (error message, or limit and countdown) and one primary action: "Try live again", or "Scan another repository" for `repo-not-found` and `invalid-repo-url`.
+- Now-statement headlines and evidence values wrap long addresses (`overflow-wrap: anywhere`).
 - Ledger rows are `<li><button aria-current>`; the selected row uses `raised` and a 3 px left bar in the verdict colour. Vampire old URLs are text only.
 - Then and now columns scroll independently, each at most 70vh.
 - Comparison landmark: `<section aria-labelledby>` whose heading is the comparison sentence.
@@ -567,19 +587,20 @@ Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Unchecked 0  Pend
 
 - The ledger fills the screen. Selecting a row pushes `?link=<key>` and shows the comparison in place of the ledger, with "Back to all links" first; browser back does the same. Focus goes to the comparison heading and returns to the row on close (`lib/ui/focus.ts`).
 - 768–1023 px: then and now side by side. Below 768 px: stacked, then above now, marks kept.
-- Below 640 px: counter chips scroll horizontally with `scroll-snap`; "Filters" opens a sheet (modal dialog). Touch targets ≥ 44 × 44 px.
+- Below 640 px: counter chips scroll horizontally with `scroll-snap` and no visible scrollbar (the `scrollbar-none` utility in `globals.css`; touch, trackpad and Tab still scroll); "Filters" opens a sheet (modal dialog). Touch targets ≥ 44 × 44 px.
 
 ### Landing (`/`)
 
 ```
 Link Necromancer
 Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.
-[featured comparison: header, then | now, date line]
-From the demo repository owner/demo, saved 10 Jan 2026 at commit abc1234. Open the full demo scan
 [ https://github.com/owner/repo            ] [Scan]
+[featured comparison: header with "A popular interview guide on GitHub linked this page on 2 April 2017.",
+ then | now as 60-word excerpts, date line, evidence]
+Checked 3 December 2026. Open the full demo scan
 ```
 
-The second line, the pitch, is the only prose. Below 768 px the featured comparison stacks. Nothing else is on the page apart from a one-line footer with the source link and licence.
+The second line, the pitch, is the only prose. The form comes before the comparison so a visitor sees at once that they can scan: at 1280 × 800 the form and the first lines of both sides fit in the first screen (`py-8`, `gap-6`), and at 375 × 812 the form does. On this page each side shows an excerpt of about 60 words (`lib/compare/excerpt.ts`, cut at the end of a word, marks kept, an ellipsis when text was left out) with no inner scroll area and no tab stop. Below 768 px the featured comparison stacks. Nothing else is on the page apart from a one-line footer with the source link and licence.
 
 ### Verdict icons (`components/icons/VerdictIcon.tsx`)
 
@@ -624,14 +645,14 @@ One motion only. In `TextSide`, `removed` runs get `class="run-gone"` and `added
 
 ## Correctness properties
 
-1. **Batch partition**: `makeBatches` puts every target in exactly one batch, keeps plan order, and no batch has more than 20 targets or more than 4 sharing a `hostKey`. Validates 3.1.
+1. **Batch partition**: `makeBatches` puts every target in exactly one batch, keeps plan order, and no batch has more than 20 targets or more than 4 sharing a `hostKey`; the controller sends every pending target exactly once per pass, keeps at most 4 batches (plus one for a selected row) in flight, and never more than 4 undecided targets of one host across them. Validates 3.1, 3.10.
 2. **Merge order independence**: any permutation of the same live `FindingReceived` and `FixesReceived` events gives the same `ScanState` (ignoring `selected`); applying an event twice equals applying it once. Validates 3.3, 4.3.
 3. **Live beats saved**: after any interleaving of saved and live findings for a key, the entry is live if any live event arrived. Validates 13.3–13.6.
 4. **Saved is labelled**: every rendered ledger row and comparison whose provenance is saved contains "Saved" and the saved date, and its date line says "Checked", never "Today". Validates 6.1, 13.7.
 5. **Ledger order and counts**: rows follow Requirement 4.2; each entry appears once; counters equal row counts per verdict; decided + unchecked + pending = target count. Validates 4.2, 4.5.
 6. **Never dead by default**: `unknown` entries and unchecked targets are never counted in, coloured as, or given the icon of a dead verdict, and their now statement never says "Nothing". Validates 4.7, 5.6.
-7. **Auto-selection happens once**: for any event sequence, `selected` changes without a `Selected` event at most once. Validates 4.4.
-8. **Recall selection**: `pickRecalls` returns at most 25 keys, only eligible ones, in the stated order; `recallMode` is `both` iff `httpStatus === 200`; `nextRecall` returns the selected key first when it needs a recall. Validates 7.1–7.3.
+7. **Selection follows the top row**: for any event sequence without a `Selected` event, after each event `selected` is the top ledger row when that row is decided and not `alive`, and is unset otherwise. Validates 4.4.
+8. **Recall selection**: `pickRecalls` returns at most `budget` keys, only eligible ones, most severe first in the stated order; `recallMode` is `both` iff `httpStatus === 200`; `nextRecall` returns the selected key first when it needs a recall; at most one automatic and one selected recall are in flight. Validates 7.1–7.3.
 9. **Alignment fidelity**: for any two strings, if `alignTexts` returns `aligned`, joining the then runs gives the then text exactly, joining the now runs gives the now text exactly, the then side has no `added` runs, the now side has no `removed` runs, and the sequences of `same` runs are equal on both sides. Validates 5.3, 5.4.
 10. **Date line honesty**: every moment comes from a present input value with its exact date; removing an input removes only its moment; groups are in date order with no two groups on one day; `domain-changed` appears only when `reRegistrationSignal` is true and `rdapRegistrationDate` is present. Validates 6.1–6.4.
 11. **No record, only with proof**: `noArchiveRecord` is false whenever the archive status is `unavailable`, a capture exists, or the verdict is not dead. Validates 8.5.
@@ -641,7 +662,7 @@ One motion only. In `TextSide`, `removed` runs get `class="run-gone"` and `added
 15. **Scans off without a secret**: `loadServerConfig` returns `ok: false` naming exactly the missing variables when `NECRO_SERVER_SECRET` is absent or shorter than 32 characters or `GITHUB_TOKEN` is absent, and its message contains no variable value. Validates 19.2, 19.4.
 16. **Rate limit bound**: the limiter accepts at most N requests per key in any window, and `retryAfterS` is positive when it rejects. Validates 10.1, 10.2.
 17. **Repo URL parsing**: `parseRepoUrl` either throws or returns owner and repo matching the regexes, never accepts another host, and format-then-parse returns the same value. Validates 1.4, 1.5, 2.1.
-18. **Safe href**: `safeHref` returns `null` or a string whose parsed protocol is `http:`/`https:`, and `null` for every `vampire` verdict and hostile final host. Validates 11.4.
+18. **Safe href**: `safeHref` returns `null` or a string whose parsed protocol is `http:`/`https:`, and `null` for every `vampire` verdict and hostile final host; a rendered comparison of any `vampire` reason links only to `web.archive.org`. Validates 11.4.
 19. **Text-only rendering**: for any string, including HTML markup, rendering `LedgerRow`, `Comparison`, `TextSide`, `NowStatement`, `DateLine` and `EvidenceList` with it as page text, link text, lock field, file path or URL produces markup where it appears only escaped. Validates 11.3.
 20. **Wire round trip**: `decodeFinding(JSON.parse(JSON.stringify(encodeFinding(f))))` deep-equals `f`. Validates 3.3, 7.4.
 21. **NDJSON framing**: for any event list and any split of its bytes into chunks, the parser yields exactly the original events. Validates 3.3.

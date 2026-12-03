@@ -35,7 +35,7 @@ export function CounterBar({ counts, active, onToggle, label = "Show only" }: Co
     <div
       role="group"
       aria-label={label}
-      className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+      className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto scrollbar-none px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
     >
       {COUNTER_KEYS.map((k) => {
         const pressed = active.includes(k);

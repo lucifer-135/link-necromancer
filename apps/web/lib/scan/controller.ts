@@ -1,17 +1,27 @@
 /**
- * Runs one scan in the browser: plan, check batches one at a time, one retry
- * of time-limited targets, then recalls one at a time (design, Controller).
+ * Runs one scan in the browser (design, Controller): the plan, then two
+ * lanes side by side until both are empty.
+ *
+ * - Checks: up to 4 batches in flight, each at most 20 targets. A host never
+ *   has more than 4 undecided targets across the running batches, and a new
+ *   batch waits until it can be as large as the queue allows, so requests are
+ *   not split into small pieces. A pending row the user selects moves to the
+ *   front of the queue; when every batch slot is busy it goes out alone as
+ *   one extra request. Time-limited targets are re-batched once at the end.
+ * - Recalls: one from the automatic budget (25 per scan) at a time, the most
+ *   severe finding first (dead verdicts while checks run, the rest of the
+ *   budget once they end), plus one for the row the user selected.
  *
  * Every request shares the scan's abort signal, and the signal is checked
  * before every send, so nothing is sent once the scan is cancelled.
  */
 
+import type { Verdict } from "@link-necromancer/core/pure";
 import type { CheckEvent, PlanResponse, PlanTarget, RecallResponse } from "../api-types";
 import type { Provenance } from "../compare/comparison";
 import { LIMITS } from "../config";
 import { decodeFinding } from "../wire";
 import { ApiError, type ScanApi } from "./api-client";
-import { makeBatches } from "./batches";
 import { nextRecall, pickRecalls, recallMode } from "./recall-queue";
 import type { ScanEvent, ScanState } from "./state";
 
@@ -39,8 +49,11 @@ export interface ScanContext {
 
 /** Waits before the second and third attempt of a failed batch (Requirement 3.7). */
 export const RETRY_WAITS_MS = [2000, 4000] as const;
+/** Check batches in flight at once. */
+export const CHECK_CONCURRENCY = 4;
 
 const LIVE: Provenance = { source: "live" };
+const DEAD: ReadonlySet<Verdict> = new Set<Verdict>(["vampire", "ghost", "zombie"]);
 
 class Stop extends Error {}
 
@@ -95,22 +108,82 @@ function toScanError(err: unknown): { code: string; message: string; retryAfterS
   return { code: "client-error", message: "Something went wrong in the page while reading the results." };
 }
 
+/** Runs registered by their scan signal, so a selection can wake them. */
+const RUNS = new WeakMap<AbortSignal, Set<Run>>();
+
+/** Tells the running scan that the selection changed: a pending row is sent next, and its recall starts. */
+export function selectionChanged(ctx: ScanContext): void {
+  for (const run of RUNS.get(ctx.signal) ?? []) run.wake();
+}
+
+type Pass = "main" | "retry" | "done";
+
 class Run {
   private readonly wait: (ms: number, signal: AbortSignal) => Promise<void>;
+  private readonly byKey: Map<string, PlanTarget>;
+  /** Aborts with the scan, or when a batch fails in a way that ends the scan. */
+  private readonly inner = new AbortController();
+
+  private queue: PlanTarget[] = [];
+  private pass: Pass = "main";
+  private normalRunning = 0;
+  private priorityRunning = false;
+  private readonly hostLoad = new Map<string, number>();
+  private readonly inFlight = new Set<string>();
+  private readonly work = new Set<Promise<void>>();
+  private fatal: { error: unknown } | undefined;
+
+  private autoRunning: string | undefined;
+  private selectedRunning: string | undefined;
+  private recallOrder: string[] | undefined;
+
+  private kicked = false;
+  private kick: (() => void) | undefined;
 
   constructor(
     private readonly ctx: ScanContext,
     private readonly plan: PlanResponse,
   ) {
     this.wait = ctx.wait ?? sleep;
+    this.byKey = new Map(plan.targets.map((t) => [t.key, t]));
+    if (ctx.signal.aborted) this.inner.abort();
+    else ctx.signal.addEventListener("abort", () => this.inner.abort(), { once: true });
   }
 
   private get signal(): AbortSignal {
-    return this.ctx.signal;
+    return this.inner.signal;
   }
 
   private guard(): void {
     if (this.signal.aborted) throw new Stop();
+  }
+
+  wake(): void {
+    this.kicked = true;
+    const kick = this.kick;
+    this.kick = undefined;
+    kick?.();
+  }
+
+  private woken(): Promise<void> {
+    if (this.kicked || this.signal.aborted) {
+      this.kicked = false;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      this.kick = () => {
+        this.kicked = false;
+        resolve();
+      };
+    });
+  }
+
+  private track(p: Promise<void>): void {
+    this.work.add(p);
+    void p.finally(() => {
+      this.work.delete(p);
+      this.wake();
+    });
   }
 
   private isLive(key: string): boolean {
@@ -118,7 +191,20 @@ class Run {
   }
 
   private target(key: string): PlanTarget | undefined {
-    return this.plan.targets.find((t) => t.key === key);
+    return this.byKey.get(key);
+  }
+
+  private userSelection(): string | undefined {
+    const s = this.ctx.getState();
+    return s.selectedBy === "user" ? s.selected : undefined;
+  }
+
+  /** A target's host slot is free once it is decided, even while its batch still searches for fixes. */
+  private settle(key: string): void {
+    if (!this.inFlight.delete(key)) return;
+    const host = this.target(key)?.hostKey ?? "";
+    this.hostLoad.set(host, Math.max(0, (this.hostLoad.get(host) ?? 1) - 1));
+    this.wake();
   }
 
   private handle(e: CheckEvent, settled: Set<string>): void {
@@ -126,6 +212,7 @@ class Run {
       case "finding":
         this.ctx.dispatch({ type: "finding", key: e.key, finding: decodeFinding(e.finding), checkedAt: e.checkedAt, provenance: LIVE });
         settled.add(e.key);
+        this.settle(e.key);
         return;
       case "fixes":
         this.ctx.dispatch({ type: "fixes", key: e.key, fixes: e.fixes });
@@ -136,6 +223,7 @@ class Run {
       case "unchecked":
         this.ctx.dispatch({ type: "unchecked", key: e.key, reason: e.reason });
         settled.add(e.key);
+        this.settle(e.key);
         return;
       case "done":
         return;
@@ -156,6 +244,7 @@ class Run {
           { scanToken: this.plan.scanToken, targets: todo.map((t) => ({ key: t.key, url: t.url, linkedAt: t.linkedAt, tag: t.tag })) },
           this.signal,
         );
+        // Read to the end of the stream, past `done`, so the request finishes normally.
         for await (const e of events) {
           this.guard();
           this.handle(e, settled);
@@ -173,30 +262,155 @@ class Run {
     for (const t of open()) this.ctx.dispatch({ type: "unchecked", key: t.key, reason: "request-failed" });
   }
 
-  private async checkPass(targets: PlanTarget[]): Promise<void> {
-    for (const batch of makeBatches(targets, LIMITS.batchSize, LIMITS.perHostPerBatch)) {
-      this.guard();
-      await this.selectedRecall();
-      this.guard();
-      await this.sendBatch(batch);
+  private launch(batch: PlanTarget[], priority: boolean): void {
+    this.guard();
+    for (const t of batch) {
+      this.inFlight.add(t.key);
+      this.hostLoad.set(t.hostKey, (this.hostLoad.get(t.hostKey) ?? 0) + 1);
+    }
+    if (priority) this.priorityRunning = true;
+    else this.normalRunning++;
+    const p = this.sendBatch(batch)
+      .catch((err: unknown) => {
+        if (err instanceof Stop || this.signal.aborted || this.fatal) return;
+        this.fatal = { error: err };
+        this.inner.abort();
+      })
+      .finally(() => {
+        for (const t of batch) this.settle(t.key);
+        if (priority) this.priorityRunning = false;
+        else this.normalRunning--;
+      });
+    this.track(p);
+  }
+
+  private hostFree(t: PlanTarget, extra = 0): boolean {
+    return (this.hostLoad.get(t.hostKey) ?? 0) + extra < LIMITS.perHostPerBatch;
+  }
+
+  /** The largest batch the queue could give if no host had targets in flight. */
+  private idealSize(): number {
+    const perHost = new Map<string, number>();
+    for (const t of this.queue) perHost.set(t.hostKey, (perHost.get(t.hostKey) ?? 0) + 1);
+    let n = 0;
+    for (const c of perHost.values()) n += Math.min(c, LIMITS.perHostPerBatch);
+    return Math.min(n, LIMITS.batchSize);
+  }
+
+  /** The next batch in queue order, or undefined when it would be smaller than it can be (unless nothing runs). */
+  private takeBatch(forced: boolean): PlanTarget[] | undefined {
+    const taken: PlanTarget[] = [];
+    const inBatch = new Map<string, number>();
+    for (const t of this.queue) {
+      if (taken.length >= LIMITS.batchSize) break;
+      const n = inBatch.get(t.hostKey) ?? 0;
+      if (!this.hostFree(t, n)) continue;
+      taken.push(t);
+      inBatch.set(t.hostKey, n + 1);
+    }
+    if (taken.length === 0) return undefined;
+    if (!forced && this.normalRunning > 0 && taken.length < this.idealSize()) return undefined;
+    const out = new Set(taken);
+    this.queue = this.queue.filter((t) => !out.has(t));
+    return taken;
+  }
+
+  private pumpChecks(): void {
+    if (this.queue.length === 0 && this.normalRunning === 0 && !this.priorityRunning && this.pass !== "done") {
+      if (this.pass === "main") {
+        const s = this.ctx.getState();
+        this.queue = this.plan.targets.filter((t) => s.unchecked.get(t.key) === "time-limit");
+        this.pass = this.queue.length > 0 ? "retry" : "done";
+      } else {
+        this.pass = "done";
+      }
+      if (this.pass === "done") this.planRecalls();
+    }
+
+    // A pending row the user selected goes to the front of the queue.
+    const selected = this.userSelection();
+    const at = selected === undefined ? -1 : this.queue.findIndex((t) => t.key === selected);
+    let front = false;
+    if (at >= 0) {
+      const [t] = this.queue.splice(at, 1);
+      this.queue.unshift(t);
+      front = true;
+      if (this.normalRunning >= CHECK_CONCURRENCY && !this.priorityRunning && this.hostFree(t)) {
+        this.queue.shift();
+        this.launch([t], true);
+        front = false;
+      }
+    }
+
+    while (this.normalRunning < CHECK_CONCURRENCY && this.queue.length > 0) {
+      const batch = this.takeBatch(front && this.queue[0]?.key === selected);
+      if (!batch) break;
+      front = false;
+      this.launch(batch, false);
     }
   }
 
   private eligible = (key: string): boolean => this.target(key)?.linkedAt !== undefined;
 
-  /** A row the user selected during the check pass gets its recall between batches. */
-  private async selectedRecall(): Promise<void> {
+  /** Once checks end: the rest of the automatic budget, most severe first. */
+  private planRecalls(): void {
+    this.ctx.dispatch({ type: "phase", phase: "recalling" });
     const s = this.ctx.getState();
-    if (s.selected === undefined || s.selectedBy !== "user") return;
-    if (nextRecall([], s.selected, s.entries, this.eligible) === s.selected) await this.recallOne(s.selected);
+    if (s.recallPlanned) {
+      this.recallOrder = this.plan.targets.map((t) => t.key).filter((k) => s.entries.get(k)?.recall.status === "queued");
+      return;
+    }
+    this.recallOrder = pickRecalls(s.entries, this.plan.targets, Math.max(0, LIMITS.recallAuto - s.autoRecalls));
+    this.ctx.dispatch({ type: "recall-queued", keys: this.recallOrder });
   }
 
-  async recallOne(key: string): Promise<void> {
+  private nextAuto(): string | undefined {
+    const s = this.ctx.getState();
+    const skip = this.selectedRunning;
+    if (this.pass !== "done") {
+      if (s.autoRecalls >= LIMITS.recallAuto) return undefined;
+      return pickRecalls(s.entries, this.plan.targets, 1, (e) => DEAD.has(e.finding.verdict) && e.key !== skip)[0];
+    }
+    const order = (this.recallOrder ?? []).filter((k) => k !== skip);
+    return nextRecall(order, undefined, s.entries, this.eligible);
+  }
+
+  private pumpRecalls(): void {
+    const selected = this.userSelection();
+    if (selected !== undefined && this.selectedRunning === undefined && this.autoRunning !== selected) {
+      const s = this.ctx.getState();
+      if (nextRecall([], selected, s.entries, this.eligible) === selected) {
+        this.selectedRunning = selected;
+        this.track(
+          this.recallOne(selected, false)
+            .catch(() => undefined)
+            .finally(() => {
+              this.selectedRunning = undefined;
+            }),
+        );
+      }
+    }
+    if (this.autoRunning === undefined) {
+      const key = this.nextAuto();
+      if (key !== undefined) {
+        this.autoRunning = key;
+        this.track(
+          this.recallOne(key, true)
+            .catch(() => undefined)
+            .finally(() => {
+              this.autoRunning = undefined;
+            }),
+        );
+      }
+    }
+  }
+
+  async recallOne(key: string, auto = false): Promise<void> {
     const t = this.target(key);
     const entry = this.ctx.getState().entries.get(key);
     if (!t?.linkedAt || !entry) return;
     this.guard();
-    this.ctx.dispatch({ type: "recall-started", key });
+    this.ctx.dispatch({ type: "recall-started", key, ...(auto ? { auto } : {}) });
     const limit = new AbortController();
     const onAbort = () => limit.abort();
     this.signal.addEventListener("abort", onAbort, { once: true });
@@ -222,35 +436,42 @@ class Run {
     return true;
   }
 
-  private async recallPass(): Promise<void> {
-    this.guard();
-    this.ctx.dispatch({ type: "phase", phase: "recalling" });
-    const s = this.ctx.getState();
-    let order: string[];
-    if (s.recallPlanned) {
-      order = this.plan.targets.map((t) => t.key).filter((k) => s.entries.get(k)?.recall.status === "queued");
-    } else {
-      order = pickRecalls(s.entries, this.plan.targets);
-      this.ctx.dispatch({ type: "recall-queued", keys: order });
-    }
-    for (;;) {
-      this.guard();
-      const now = this.ctx.getState();
-      const key = nextRecall(order, now.selected, now.entries, this.eligible);
-      if (key === undefined) return;
-      await this.recallOne(key);
-    }
+  private idle(): boolean {
+    return (
+      this.pass === "done" &&
+      this.normalRunning === 0 &&
+      !this.priorityRunning &&
+      this.autoRunning === undefined &&
+      this.selectedRunning === undefined
+    );
   }
 
   async checkAndRecall(): Promise<void> {
     const s = this.ctx.getState();
-    const remaining = this.plan.targets.filter((t) => s.pending.has(t.key));
-    await this.checkPass(remaining);
-    const timeLimited = this.plan.targets.filter((t) => this.ctx.getState().unchecked.get(t.key) === "time-limit");
-    if (timeLimited.length > 0) await this.checkPass(timeLimited);
-    await this.recallPass();
-    this.guard();
-    this.ctx.dispatch({ type: "phase", phase: "done" });
+    this.queue = this.plan.targets.filter((t) => s.pending.has(t.key));
+    const registered = RUNS.get(this.ctx.signal) ?? new Set<Run>();
+    RUNS.set(this.ctx.signal, registered.add(this));
+    const onAbort = () => this.wake();
+    this.signal.addEventListener("abort", onAbort, { once: true });
+    try {
+      for (;;) {
+        if (this.fatal) break;
+        this.guard();
+        this.pumpChecks();
+        this.pumpRecalls();
+        if (this.idle()) break;
+        await this.woken();
+      }
+      if (this.fatal) {
+        await Promise.allSettled([...this.work]);
+        throw this.fatal.error;
+      }
+      this.guard();
+      this.ctx.dispatch({ type: "phase", phase: "done" });
+    } finally {
+      registered.delete(this);
+      this.signal.removeEventListener("abort", onAbort);
+    }
   }
 }
 

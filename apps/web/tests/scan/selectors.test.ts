@@ -81,10 +81,11 @@ describe("ledgerRows", () => {
             continue;
           }
           if (pendingA) continue;
+          expect(rank(a)).toBeLessThanOrEqual(rank(b));
+          if (rank(a) !== rank(b)) continue;
           if (a.runsCode !== undefined && b.runsCode === undefined) continue;
           expect(a.runsCode === undefined && b.runsCode !== undefined).toBe(false);
-          expect(rank(a)).toBeLessThanOrEqual(rank(b));
-          if (rank(a) === rank(b)) expect(a.confidence ?? -1).toBeGreaterThanOrEqual(b.confidence ?? -1);
+          expect(a.confidence ?? -1).toBeGreaterThanOrEqual(b.confidence ?? -1);
         }
         const c = counters(s);
         for (const v of LEDGER_ORDER) expect(c[v]).toBe(rows.filter((r) => r.status === "decided" && r.verdict === v).length);
@@ -115,22 +116,29 @@ describe("ledgerRows", () => {
     );
   });
 
-  it("puts links that run code first, then the verdict order", () => {
+  it("starts with what needs action: the verdict order first, links that run code first within a verdict", () => {
     const s = build([
       { state: "decided", verdict: "vampire", confidence: 0.9, runsCode: false, file: 0 },
       { state: "decided", verdict: "alive", confidence: 1, runsCode: true, file: 0 },
       { state: "unchecked", verdict: "alive", confidence: 0, runsCode: false, file: 0 },
       { state: "decided", verdict: "unknown", confidence: 0.5, runsCode: false, file: 0 },
       { state: "pending", verdict: "alive", confidence: 0, runsCode: false, file: 0 },
+      { state: "decided", verdict: "ghost", confidence: 0.5, runsCode: true, file: 0 },
+      { state: "decided", verdict: "ghost", confidence: 1, runsCode: false, file: 0 },
+      { state: "decided", verdict: "alive", confidence: 1, runsCode: false, file: 0 },
     ]);
     expect(ledgerRows(s).map((r) => [r.key, r.status])).toEqual([
-      [keyFor(1), "decided"],
       [keyFor(0), "decided"],
+      [keyFor(5), "decided"],
+      [keyFor(6), "decided"],
       [keyFor(3), "decided"],
       [keyFor(2), "unchecked"],
+      [keyFor(1), "decided"],
+      [keyFor(7), "decided"],
       [keyFor(4), "pending"],
     ]);
-    expect(ledgerRows(s)[0].runsCode).toBe("curl | sh");
+    expect(ledgerRows(s)[1].runsCode).toBe("curl | sh");
+    expect(ledgerRows(s)[5].runsCode).toBe("curl | sh");
   });
 
   it("shows the first file:line, the number of other places and the URL", () => {

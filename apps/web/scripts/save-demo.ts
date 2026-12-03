@@ -22,8 +22,7 @@ import { randomBytes } from "node:crypto";
 import { writeFile as fsWriteFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { brotliDecompressSync, constants as zlibConstants, gunzipSync, inflateSync } from "node:zlib";
-import type { HttpClient, Verdict } from "@link-necromancer/core/pure";
+import type { Verdict } from "@link-necromancer/core/pure";
 import type { RecallResponse } from "../lib/api-types";
 import type { PrefetchedBlame } from "../lib/ports/blame";
 import type { PlanTreeEntry } from "../lib/ports/github-plan";
@@ -36,8 +35,23 @@ export const DEMO_SOURCE = "examples/haunted-docs";
 export const DEFAULT_DEMO_REPO = { owner: "octocat", repo: "haunted-docs" } as const;
 
 const OUT = fileURLToPath(new URL("../demo/saved-scan.json", import.meta.url));
-const BASE = "http://save-demo.invalid";
+/** Base URL the browser client uses against the in-process handlers; `.invalid` never resolves. */
+export const BASE = "http://save-demo.invalid";
 const DEAD: ReadonlySet<Verdict> = new Set<Verdict>(["vampire", "ghost", "zombie"]);
+
+type Handler = (req: Request) => Promise<Response>;
+
+/** A `fetch` for the browser API client that answers from the app's route handlers in this process. */
+export function inProcessFetch(handlers: { plan: Handler; check: Handler; seance: Handler }) {
+  return async (url: string, init?: RequestInit): Promise<Response> => {
+    const req = new Request(url, init);
+    const path = new URL(req.url).pathname;
+    if (path === "/api/plan") return handlers.plan(req);
+    if (path === "/api/check") return handlers.check(req);
+    if (path === "/api/seance") return handlers.seance(req);
+    return new Response(null, { status: 404 });
+  };
+}
 
 export interface GitResult {
   stdout: Buffer;
@@ -51,8 +65,6 @@ export interface SaveDemoDeps {
   /** Runs git in the repository root; replaceable in tests. */
   git?: RunGit;
 }
-
-// ── Featured finding and the saved file ─────────────────────────────────────
 
 function thenText(e: Entry): string | undefined {
   if (e.recall.status !== "done") return undefined;
@@ -108,8 +120,6 @@ export function toSavedScan(state: ScanState, savedAt: string, encode: (e: Entry
     recalls,
   };
 }
-
-// ── The repository from local git ───────────────────────────────────────────
 
 function runGitIn(cwd: string): RunGit {
   return (args) =>
@@ -205,40 +215,6 @@ function demoRepo(env: Record<string, string | undefined>): { owner: string; rep
   return { owner, repo };
 }
 
-// ── Archived bodies ─────────────────────────────────────────────────────────
-
-const DECODERS: Readonly<Record<string, (b: Buffer) => Buffer>> = {
-  gzip: (b) => gunzipSync(b, { finishFlush: zlibConstants.Z_SYNC_FLUSH }),
-  "x-gzip": (b) => gunzipSync(b, { finishFlush: zlibConstants.Z_SYNC_FLUSH }),
-  deflate: (b) => inflateSync(b, { finishFlush: zlibConstants.Z_SYNC_FLUSH }),
-  br: (b) => brotliDecompressSync(b, { finishFlush: zlibConstants.BROTLI_OPERATION_FLUSH }),
-};
-
-/**
- * Wayback `id_` captures come back with the archived Content-Encoding (gzip,
- * br) even when the request asks for none, and the core HTTP client returns
- * the bytes as they arrive. This wrapper decodes them, so the saved result
- * holds the page text and not compressed bytes. Responses keep every other
- * field, including `discard()`.
- */
-export function decodingHttp(inner: HttpClient): HttpClient {
-  return {
-    async fetch(url, options) {
-      const r = await inner.fetch(url, options);
-      const name = Object.keys(r.headers).find((k) => k.toLowerCase() === "content-encoding");
-      const decode = name === undefined ? undefined : DECODERS[r.headers[name].trim().toLowerCase()];
-      if (name === undefined || decode === undefined) return r;
-      const headers = { ...r.headers };
-      delete headers[name];
-      let decoded: Promise<Buffer> | undefined;
-      const body = () => (decoded ??= r.bodyBuffer().then(decode));
-      return { ...r, headers, bodyBuffer: body, bodyText: async () => (await body()).toString("utf8") };
-    },
-  };
-}
-
-// ── Running the scan ────────────────────────────────────────────────────────
-
 export async function main(env: Record<string, string | undefined>, deps: SaveDemoDeps): Promise<number> {
   if (env.NECRO_LIVE !== "1") {
     deps.log("save-demo makes live network requests; set NECRO_LIVE=1 to run it.");
@@ -307,18 +283,10 @@ export async function main(env: Record<string, string | undefined>, deps: SaveDe
     blame: (_ref, paths) => localBlame(git, sha, paths),
   });
   const makePorts = (scheduler: Parameters<typeof createWebPorts>[0]["scheduler"]) =>
-    createWebPorts({ githubToken: "", apiFetch, scheduler, http: decodingHttp(createHttpClient()) });
+    createWebPorts({ githubToken: "", apiFetch, scheduler, http: createHttpClient() });
   const checkHandler = check.createCheckHandler({ config, limiter: limiter(), makePorts });
   const seanceHandler = seance.createSeanceHandler({ config, limiter: limiter(), makePorts });
-
-  const inProcess = async (url: string, init?: RequestInit): Promise<Response> => {
-    const req = new Request(url, init);
-    const path = new URL(req.url).pathname;
-    if (path === "/api/plan") return planHandler(req);
-    if (path === "/api/check") return checkHandler(req);
-    if (path === "/api/seance") return seanceHandler(req);
-    return new Response(null, { status: 404 });
-  };
+  const inProcess = inProcessFetch({ plan: planHandler, check: checkHandler, seance: seanceHandler });
 
   let s = state.initialScanState();
   let decided = 0;
@@ -351,8 +319,6 @@ export async function main(env: Record<string, string | undefined>, deps: SaveDe
   return 0;
 }
 
-// ── Running as a script ─────────────────────────────────────────────────────
-
 const CORE_SRC = new URL("../../../packages/core/src/", import.meta.url);
 const CORE_ENTRIES: Readonly<Record<string, string>> = {
   "@link-necromancer/core": "index.ts",
@@ -365,7 +331,7 @@ const CORE_ENTRIES: Readonly<Record<string, string>> = {
  * resolve to `.ts`, core's `.js` imports to their `.ts` sources, and the core
  * entry points to source, so no build is needed first.
  */
-function registerTypeScriptResolution(): void {
+export function registerTypeScriptResolution(): void {
   registerHooks({
     resolve(specifier, context, nextResolve) {
       const core = CORE_ENTRIES[specifier];

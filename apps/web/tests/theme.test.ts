@@ -7,8 +7,7 @@ const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../app");
 const theme = readFileSync(join(appDir, "theme.css"), "utf8");
 const globals = readFileSync(join(appDir, "globals.css"), "utf8");
 
-// ── Helpers (all regexes are single-pass with no nested quantifiers) ────────
-
+// Every regex in these helpers is single-pass with no nested quantifiers.
 function stripComments(css: string): string {
   let out = "";
   let i = 0;
@@ -58,8 +57,6 @@ function blockAt(css: string, start: number): { body: string; end: number } {
   }
   throw new Error("unbalanced braces");
 }
-
-// ── The design table (design.md, Colour tokens) ─────────────────────────────
 
 const SURFACES = ["ground", "panel", "raised", "gone-bg", "new-bg"] as const;
 

@@ -74,7 +74,7 @@ export interface ComparisonInput {
 export type PlanView = Pick<PlanResponse, "occurrences" | "commits" | "targets">;
 
 /** Reasons whose live page text is never shown (Requirement 11.7). */
-const HIDDEN_LIVE_TEXT = new Set<Finding["reasonCode"]>(["parked", "hostile-redirect"]);
+const HIDDEN_LIVE_TEXT = new Set<Finding["reasonCode"]>(["parked", "hostile-redirect", "page-hijacked"]);
 
 const CDX_TIMESTAMP = /^(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?$/;
 

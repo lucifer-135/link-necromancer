@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadFeatured, savedLine, validateSavedScan } from "../../lib/scan/demo";
+import { savedLabel } from "../../components/LedgerRow";
+import { checkedLine, featuredHeading, loadFeaturedLink, validateFeatured, validateSavedScan } from "../../lib/scan/demo";
 
 const redirect = vi.hoisted(() =>
   vi.fn((path: string): never => {
@@ -17,7 +18,8 @@ const { default: Home } = await import("../../app/page");
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const saved = validateSavedScan(JSON.parse(readFileSync(join(webDir, "demo/saved-scan.json"), "utf8")));
-const featured = loadFeatured(saved);
+const link = validateFeatured(JSON.parse(readFileSync(join(webDir, "demo/featured.json"), "utf8")));
+const featured = loadFeaturedLink(link);
 
 const PITCH = "Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.";
 const SECRET = "s".repeat(48);
@@ -47,7 +49,7 @@ afterEach(() => {
 });
 
 describe("landing page /", () => {
-  it("puts the name, the pitch, the featured comparison, its saved line, the demo link and the form in that order", async () => {
+  it("puts the name, the pitch, the form, then the featured comparison, its checked line and the demo link", async () => {
     scansOn();
     const html = await landing();
     const at = (s: string) => {
@@ -57,15 +59,15 @@ describe("landing page /", () => {
     };
     const name = at(">Link Necromancer</h1>");
     const pitch = at(PITCH);
-    const sentence = at(escapeHtml(featured.header.sentence));
-    const line = at(escapeHtml(savedLine(saved)));
-    const demo = at(">Open the full demo scan</a>");
     const form = at("<form");
+    const heading = at(escapeHtml(featuredHeading(link)));
+    const line = at(escapeHtml(checkedLine(link)));
+    const demo = at(">Open the full demo scan</a>");
     expect(name).toBeLessThan(pitch);
-    expect(pitch).toBeLessThan(sentence);
-    expect(sentence).toBeLessThan(line);
+    expect(pitch).toBeLessThan(form);
+    expect(form).toBeLessThan(heading);
+    expect(heading).toBeLessThan(line);
     expect(line).toBeLessThan(demo);
-    expect(demo).toBeLessThan(form);
   });
 
   it("states the pitch once, word for word, and no other marketing prose", async () => {
@@ -79,15 +81,48 @@ describe("landing page /", () => {
     expect(html).not.toMatch(/<(img|video|canvas|ul class="[^"]*feature)/);
   });
 
-  it("renders the featured comparison from the saved result on the server, labelled saved", async () => {
+  it("features a real link without naming its repository, with the date it was linked", async () => {
+    const html = await landing();
+    expect(featuredHeading(link)).toMatch(/^A popular interview guide on GitHub linked this page on \d{1,2} [A-Z][a-z]+ \d{4}\.$/);
+    expect(html).toContain(`<h2 id="comparison-heading" tabindex="-1" class="max-w-quote font-serif text-lg text-ink">${escapeHtml(featuredHeading(link))}</h2>`);
+    for (const name of [link.repo.owner, link.repo.repo, link.plan.occurrences[0].file]) expect(html).not.toContain(name);
+  });
+
+  it("renders the featured comparison from the saved file on the server, labelled saved", async () => {
     const html = await landing();
     expect(featured.then.kind).toBe("text");
     expect(html).toContain(">Then</span>");
     expect(html).toContain(">Now</span>");
     expect(html).toContain(escapeHtml(featured.header.reason));
-    expect(html).toContain(`Saved ${savedLine(saved).split(", saved ")[1].split(" at commit")[0]}`);
+    expect(html).toContain(escapeHtml(savedLabel({ source: "saved", savedAt: link.savedAt }) ?? "Saved"));
     expect(html).not.toContain("Today");
     expect(html).toContain(`<ol aria-label="Dates in this link`);
+  });
+
+  it("shows a short excerpt of each side, cut at a word with an ellipsis, and no inner scrollbar", async () => {
+    const html = await landing();
+    const sides = [...html.matchAll(/<div role="region" aria-label="(Then|Now)"[^>]*>/g)].map((m) => m[0]);
+    expect(sides).toHaveLength(2);
+    for (const s of sides) {
+      expect(s).not.toContain("overflow-y-auto");
+      expect(s).not.toContain("max-h-");
+      expect(s).not.toContain("tabindex");
+    }
+    expect(html).not.toContain("Show all");
+    if (featured.then.kind === "text" && featured.then.text.split(/\s+/).length > 60) expect(html).toContain("…");
+  });
+
+  it("never makes a hijacked page's address clickable; the archived copy stays a link", async () => {
+    const html = await landing();
+    const host = new URL(link.plan.targets[0].url).hostname;
+    if (featured.header.verdict === "vampire") {
+      for (const m of html.matchAll(/href="([^"]*)"/g)) {
+        const href = m[1].replaceAll("&amp;", "&");
+        if (href.startsWith("/")) continue;
+        expect(new URL(href).hostname, href).not.toBe(host);
+      }
+    }
+    if (featured.then.kind === "text") expect(html).toMatch(/href="https:\/\/web\.archive\.org\/web\/[^"]+"[^>]*>Archived copy/);
   });
 
   it("links the demo scan to the saved repository's scan page", async () => {
@@ -98,7 +133,7 @@ describe("landing page /", () => {
 
   it("works with scans off: the comparison stays, Scan is disabled and the message is beside it", async () => {
     const html = await landing();
-    expect(html).toContain(escapeHtml(featured.header.sentence));
+    expect(html).toContain(escapeHtml(featuredHeading(link)));
     expect(html).toMatch(/<button type="submit" disabled=""/);
     expect(html).toContain("Scans are off: this server has no NECRO_SERVER_SECRET or GITHUB_TOKEN set. See apps/web/README.md.");
   });
@@ -159,6 +194,7 @@ describe("landing page /", () => {
     for (const file of ["components/RepoForm.tsx", "components/ActionInstall.tsx", "components/ScanScreen.tsx"]) {
       const source = readFileSync(join(webDir, file), "utf8");
       expect(source, file).not.toMatch(/^import[^;]*saved-scan\.json/m);
+      expect(source, file).not.toMatch(/^import[^;]*featured\.json/m);
     }
   });
 });

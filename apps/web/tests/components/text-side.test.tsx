@@ -35,6 +35,24 @@ describe("ThenPanel and NowPanel", () => {
     expect(renderToStaticMarkup(<NowPanel now={nowText("x")} provenance={saved} />)).toContain("checked 10 January 2026");
   });
 
+  it("breaks long addresses in the now statement instead of running out of the pane", () => {
+    const long = { headline: `The page moved to https://example.com/${"a".repeat(200)}.`, evidence: [], showsText: false };
+    expect(renderToStaticMarkup(<NowStatementView statement={long} />)).toMatch(/<p class="[^"]*\[overflow-wrap:anywhere\][^"]*">The page moved/);
+    const text: NowSide = { kind: "text", checkedAt: "2026-01-10T08:00:00.000Z", text: "x", statement: long };
+    expect(renderToStaticMarkup(<NowPanel now={text} provenance={live} />)).toMatch(/<p class="[^"]*\[overflow-wrap:anywhere\][^"]*">The page moved/);
+    const fetching: NowSide = { kind: "fetching", statement: long };
+    expect(renderToStaticMarkup(<NowPanel now={fetching} provenance={live} />)).toMatch(/<p class="[^"]*\[overflow-wrap:anywhere\][^"]*">The page moved/);
+  });
+
+  it("shows a short excerpt cut at a word, with an ellipsis and no Show all, when asked", () => {
+    const words = Array.from({ length: 100 }, (_, i) => `word${i}`).join(" ");
+    const html = renderToStaticMarkup(<PassageText side="then" text={words} excerptWords={60} />);
+    expect(html).toContain("word59…");
+    expect(html).not.toContain("word60");
+    expect(html).not.toContain("Show all");
+    expect(renderToStaticMarkup(<PassageText side="then" text="a short text" excerptWords={60} />)).not.toContain("…");
+  });
+
   it("shows both texts unmarked with a note when they differ throughout", () => {
     const html = renderToStaticMarkup(<ThenPanel then={thenText("a b c")} alignment={{ status: "too-different" }} />);
     expect(html).toContain("The texts differ throughout; passages are not marked one by one.");

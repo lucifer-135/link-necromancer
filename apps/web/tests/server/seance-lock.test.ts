@@ -8,12 +8,11 @@ import {
   sketchText,
   type Fingerprint,
   type LockEntry,
-  type LockObservation,
   type Ports,
   type SeanceResult,
   type WaybackClient,
 } from "@link-necromancer/core/pure";
-import type { observePage } from "@link-necromancer/core";
+import { Scheduler } from "@link-necromancer/core";
 import { resetWaybackSlotForTesting } from "@link-necromancer/core/testing";
 import type { RecallResponse } from "../../lib/api-types";
 import { LIMITS } from "../../lib/config";
@@ -24,7 +23,7 @@ import { signToken, tagTarget } from "../../lib/scan-token";
 import { loadServerConfig } from "../../lib/server-config";
 import { createLockCache, readLockAt, LOCK_CACHE_MAX } from "../../lib/server/lock-cache";
 import { LOCK_PATH } from "../../lib/server/plan";
-import { createSeanceHandler, type SeanceDeps } from "../../lib/server/seance";
+import { createSeanceHandler, liveFingerprint, type SeanceDeps } from "../../lib/server/seance";
 
 const LOCK_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../fixtures/web/lock");
 const SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -57,11 +56,7 @@ function lockBytes(entry: Partial<LockEntry> = {}): Buffer {
   return Buffer.from(serializeLock({ lockfileVersion: 1, links: new Map([[CANONICAL, full]]) }));
 }
 
-function observation(fp: Fingerprint | null, ok = true): LockObservation {
-  return { canonicalUrl: CANONICAL, linkedAt: null, ok, finalUrl: null, title: null, fingerprint: fp, snapshot: "not-queried" };
-}
-
-type ObserveFn = typeof observePage;
+type LiveFn = NonNullable<SeanceDeps["liveFingerprint"]>;
 type ReadFileFn = NonNullable<SeanceDeps["readFile"]>;
 
 function fakeWayback(): WaybackClient {
@@ -90,14 +85,14 @@ function fakePorts(): Ports {
 
 let sidCounter = 0;
 
-function harness(opts: { lock?: Buffer | Error; seance?: SeanceResult; observe?: ObserveFn; sid?: string } = {}) {
+function harness(opts: { lock?: Buffer | Error; seance?: SeanceResult; live?: LiveFn; sid?: string } = {}) {
   const sid = opts.sid ?? `sid-lock-${++sidCounter}`;
   const lock = opts.lock ?? lockBytes();
   const readFile = vi.fn<ReadFileFn>(async () => {
     if (lock instanceof Error) throw lock;
     return lock;
   });
-  const observe = vi.fn<ObserveFn>(opts.observe ?? (async () => observation(fingerprint(NOW_TEXT))));
+  const live = vi.fn<LiveFn>(opts.live ?? (async () => fingerprint(NOW_TEXT)));
   const deps: SeanceDeps = {
     config: CONFIG,
     limiter: createRateLimiter(10_000, 600_000),
@@ -107,7 +102,7 @@ function harness(opts: { lock?: Buffer | Error; seance?: SeanceResult; observe?:
     recallThen: vi.fn(async () => ({ ran: false as const })),
     newestCapture: vi.fn(async () => ({ status: "ok" as const })),
     readFile,
-    observePage: observe,
+    liveFingerprint: live,
     lockCache: createLockCache(),
   };
   const scan = signToken({ v: 1, sid, o: REF.owner, r: REF.repo, sha: SHA, exp: NOW + LIMITS.tokenTtlMs }, KEYS.token);
@@ -120,7 +115,7 @@ function harness(opts: { lock?: Buffer | Error; seance?: SeanceResult; observe?:
     expect(res.status).toBe(200);
     return (await res.json()) as RecallResponse;
   };
-  return { deps, readFile, observe, recall };
+  return { deps, readFile, live, recall };
 }
 
 afterEach(() => {
@@ -181,17 +176,16 @@ describe("lock-cache: createLockCache", () => {
 });
 
 describe("GET /api/seance: lockEstimate", () => {
-  it("is the core fingerprint estimate when no capture exists and the live page is observed", async () => {
+  it("is the core fingerprint estimate when no capture exists and the live page gives text", async () => {
     const h = harness();
     const body = await h.recall();
     const expected = 1 - estimateJaccard(fingerprint(THEN_TEXT), fingerprint(NOW_TEXT));
     expect(body.lockEstimate).toBe(expected);
     expect(expected).toBeGreaterThan(0.5);
     expect(h.readFile).toHaveBeenCalledWith(REF, LOCK_PATH, LIMITS.lockMaxBytes, expect.any(AbortSignal));
-    const [target, , runtime, options] = h.observe.mock.calls[0];
-    expect(target).toEqual({ canonicalUrl: CANONICAL, linkedAt: null });
-    expect(runtime.signal).toBeInstanceOf(AbortSignal);
-    expect(options.archive).toBe(false);
+    const [url, , , signal] = h.live.mock.calls[0];
+    expect(url).toBe(CANONICAL);
+    expect(signal).toBeInstanceOf(AbortSignal);
   });
 
   it("changes nothing else in the response, so it cannot change a verdict", async () => {
@@ -208,7 +202,7 @@ describe("GET /api/seance: lockEstimate", () => {
     await h.recall();
     await h.recall();
     expect(h.readFile).toHaveBeenCalledTimes(1);
-    expect(h.observe).toHaveBeenCalledTimes(2);
+    expect(h.live).toHaveBeenCalledTimes(2);
   });
 
   it("is not set when a capture exists", async () => {
@@ -219,14 +213,14 @@ describe("GET /api/seance: lockEstimate", () => {
     const h = harness({ seance });
     expect((await h.recall()).lockEstimate).toBeUndefined();
     expect(h.readFile).not.toHaveBeenCalled();
-    expect(h.observe).not.toHaveBeenCalled();
+    expect(h.live).not.toHaveBeenCalled();
   });
 
   it("is not set for want=then, where no live text exists", async () => {
     const h = harness();
     expect((await h.recall("then")).lockEstimate).toBeUndefined();
     expect(h.readFile).not.toHaveBeenCalled();
-    expect(h.observe).not.toHaveBeenCalled();
+    expect(h.live).not.toHaveBeenCalled();
   });
 
   it("is not set when the archive failed", async () => {
@@ -237,7 +231,7 @@ describe("GET /api/seance: lockEstimate", () => {
     const body = await h.recall();
     expect(body.reason).toBe("archive-unavailable");
     expect(body.lockEstimate).toBeUndefined();
-    expect(h.observe).not.toHaveBeenCalled();
+    expect(h.live).not.toHaveBeenCalled();
   });
 
   it.each(["duplicate-key.links.lock", "control-title.links.lock", "script-final-url.links.lock"])(
@@ -245,25 +239,25 @@ describe("GET /api/seance: lockEstimate", () => {
     async (name) => {
       const h = harness({ lock: readFileSync(join(LOCK_DIR, name)) });
       expect((await h.recall()).lockEstimate).toBeUndefined();
-      expect(h.observe).not.toHaveBeenCalled();
+      expect(h.live).not.toHaveBeenCalled();
     },
   );
 
   it("is not set for an entry without a fingerprint, or a URL the lock does not list", async () => {
     const noFp = harness({ lock: lockBytes({ fingerprint: null, recordedAt: null }) });
     expect((await noFp.recall()).lockEstimate).toBeUndefined();
-    expect(noFp.observe).not.toHaveBeenCalled();
+    expect(noFp.live).not.toHaveBeenCalled();
     const other = Buffer.from(serializeLock({ lockfileVersion: 1, links: new Map() }));
     const missing = harness({ lock: other });
     expect((await missing.recall()).lockEstimate).toBeUndefined();
-    expect(missing.observe).not.toHaveBeenCalled();
+    expect(missing.live).not.toHaveBeenCalled();
   });
 
-  it("is not set when the live page cannot be observed, and the recall still answers", async () => {
-    const notOk = harness({ observe: async () => observation(null, false) });
-    expect((await notOk.recall()).lockEstimate).toBeUndefined();
+  it("is not set when the live page gives no text, and the recall still answers", async () => {
+    const none = harness({ live: async () => undefined });
+    expect((await none.recall()).lockEstimate).toBeUndefined();
     const throws = harness({
-      observe: async () => {
+      live: async () => {
         throw new Error("boom");
       },
     });
@@ -275,6 +269,45 @@ describe("GET /api/seance: lockEstimate", () => {
   it("is not set when the token's commit has a lock that cannot be read", async () => {
     const h = harness({ lock: new RawReadError("http-status", "500", 500) });
     expect((await h.recall()).lockEstimate).toBeUndefined();
-    expect(h.observe).not.toHaveBeenCalled();
+    expect(h.live).not.toHaveBeenCalled();
+  });
+});
+
+describe("liveFingerprint", () => {
+  const PARKED = "<html><head><title>parked-docs.net is for sale</title></head><body><main><h1>This domain may be for sale</h1><p>Buy this domain today. Related searches: cheap flights, insurance quotes, online courses and more offers for you.</p></main></body></html>";
+
+  function ports(status: number, contentType: string, body: string): Pick<Ports, "http" | "dns"> & { urls: string[] } {
+    const urls: string[] = [];
+    return {
+      urls,
+      dns: { resolve: async () => ({ status: "ok", addresses: ["93.184.216.34"] }), resolveNs: async () => [] },
+      http: {
+        fetch: async (url) => {
+          urls.push(url);
+          return { status, headers: { "content-type": contentType }, bodyText: async () => body, bodyBuffer: async () => Buffer.from(body) };
+        },
+      },
+    };
+  }
+
+  it("fingerprints a parked page that answers 200, which core observePage would not record", async () => {
+    const p = ports(200, "text/html; charset=utf-8", PARKED);
+    const fp = await liveFingerprint("https://parked-docs.net/guide", p, new Scheduler(), new AbortController().signal);
+    expect(fp).toBeDefined();
+    expect(p.urls).toEqual(["https://parked-docs.net/guide"]);
+    const drift = 1 - estimateJaccard(fingerprint(THEN_TEXT), fp as Fingerprint);
+    expect(drift).toBeGreaterThan(0.8);
+  });
+
+  it("gives nothing for a page that does not answer 200 or is not text", async () => {
+    expect(await liveFingerprint("https://parked-docs.net/guide", ports(404, "text/html", PARKED), new Scheduler(), new AbortController().signal)).toBeUndefined();
+    expect(await liveFingerprint("https://parked-docs.net/logo", ports(200, "image/png", "x"), new Scheduler(), new AbortController().signal)).toBeUndefined();
+  });
+
+  it("never connects to a private address", async () => {
+    const p = ports(200, "text/html", PARKED);
+    p.dns.resolve = async () => ({ status: "ok", addresses: ["10.0.0.5"] });
+    await expect(liveFingerprint("https://intranet.corp.net/", p, new Scheduler(), new AbortController().signal)).rejects.toThrow();
+    expect(p.urls).toEqual([]);
   });
 });

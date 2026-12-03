@@ -147,16 +147,16 @@ function text(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Requirement 4.2: runs code, verdict, confidence descending, first file:line. Pending rows last, in plan order. */
+/** Requirement 4.2: verdict, links that run code, confidence descending, first file:line. Pending rows last, in plan order. */
 export function compareRows(a: LedgerRow, b: LedgerRow): number {
   const pa = a.status === "pending";
   const pb = b.status === "pending";
   if (pa || pb) return pa === pb ? 0 : pa ? 1 : -1;
   const ra = a.runsCode !== undefined;
   const rb = b.runsCode !== undefined;
-  if (ra !== rb) return ra ? -1 : 1;
   return (
     LEDGER_ORDER.indexOf(a.verdict) - LEDGER_ORDER.indexOf(b.verdict) ||
+    Number(rb) - Number(ra) ||
     (b.confidence ?? -1) - (a.confidence ?? -1) ||
     text(a.location?.file ?? "", b.location?.file ?? "") ||
     (a.location?.line ?? 0) - (b.location?.line ?? 0) ||
@@ -242,8 +242,6 @@ export function filtersToQuery(q: LedgerQuery): string {
   return params.toString();
 }
 
-// ── Comparison ──────────────────────────────────────────────────────────────
-
 function hasLinkedAt(s: ScanState, e: Entry): boolean {
   const t = planView(s).targets.find((x) => x.key === e.key);
   return t?.linkedAt !== undefined || earliestLinkedAt(e.finding.occurrences) !== undefined;
@@ -267,8 +265,6 @@ export function comparisonFor(s: ScanState, key: string): Comparison | undefined
   const e = s.entries.get(key);
   return e ? buildComparison(comparisonInput(s, e), planView(s)) : undefined;
 }
-
-// ── Partial causes (Requirement 14.5) ───────────────────────────────────────
 
 export type PartialCause =
   | "files-over-cap"

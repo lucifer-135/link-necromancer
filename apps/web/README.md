@@ -6,7 +6,7 @@ A README can look fine while the pages behind its links are gone, say something 
 
 ## What it shows
 
-- The landing page opens on a saved comparison from the demo repository, rendered on the server, so it reads without JavaScript.
+- The landing page shows the repository form first, then one saved comparison of a real link, rendered on the server, so it reads without JavaScript.
 - A scan page, `/scan/<owner>/<repo>`, lists every link in a public GitHub repository in a ledger, worst first. The selected link shows the archived text (then) beside the live text or a plain statement of what took its place (now), a date line, the evidence and the proposed fixes.
 - Exports in JSON, SARIF, Markdown and unified diff patch, and the GitHub Action workflow to keep checking.
 
@@ -22,7 +22,7 @@ Open http://localhost:3000. Without the two secrets below the app still shows th
 
 ## How it works
 
-The browser asks `POST /api/plan` for the links of a repository (files, blame dates and commits, signed targets), sends them to `POST /api/check` in batches of at most 20, and recalls archived copies one at a time through `GET /api/seance`. All checks run in `packages/core`, behind its SSRF guard. Fetched HTML never reaches the browser; the routes return plain text and evidence.
+The browser asks `POST /api/plan` for the links of a repository (files, blame dates and commits, signed targets), sends them to `POST /api/check` in batches of at most 20, up to four at a time, and recalls archived copies beside the checks through `GET /api/seance`, the most severe findings first and the selected row at once. All checks run in `packages/core`, behind its SSRF guard. Fetched HTML never reaches the browser; the routes return plain text and evidence.
 
 ## Configuration
 
@@ -56,6 +56,18 @@ NECRO_LIVE=1 node --experimental-transform-types scripts/save-demo.ts
 In PowerShell: `$env:NECRO_LIVE = "1"; node --experimental-transform-types scripts/save-demo.ts`.
 
 The script reads the committed files, the commit and the blame dates from local git at HEAD, so it needs no GitHub token. The link checks, fix searches and archive recalls run through the app's own handlers on the live network, which is why it refuses to run without `NECRO_LIVE=1`. Set `NEXT_PUBLIC_DEMO_REPO` first so the file names the public copy; without it the result is recorded under `octocat/haunted-docs`, a name GitHub holds. The file keeps no token or tag.
+
+## The featured link
+
+`demo/featured.json` is the landing page's comparison: one real link of a public repository, checked with the hosted plan, check and séance handlers, blame date included. From `apps/web`:
+
+```sh
+NECRO_LIVE=1 GITHUB_TOKEN=<token> node --experimental-transform-types scripts/save-featured.ts
+```
+
+In PowerShell: `$env:NECRO_LIVE = "1"; $env:GITHUB_TOKEN = "<token>"; node --experimental-transform-types scripts/save-featured.ts`.
+
+The defaults are the featured link; `--repo owner/repo --file path --line N --url https://... --label "..."` choose another. The token is read from the environment, sent only to `api.github.com`, and never logged or written. Without it the script still runs while GitHub's anonymous allowance (60 REST requests an hour, no GraphQL) lasts: the date then comes from the file's commit history instead of GraphQL blame, and the script says so. The landing page names the repository only by its label.
 
 ## Fonts
 

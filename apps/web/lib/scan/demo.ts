@@ -68,6 +68,16 @@ function checkPlan(p: Obj): void {
     str(o.path, `plan.files[${i}].path`);
     num(o.occurrences, `plan.files[${i}].occurrences`);
   });
+  checkLinks(p);
+  if (!LOCK_STATES.has(str(p.lock, "plan.lock"))) throw new SavedScanError("plan.lock");
+  const limits = obj(p.limits, "plan.limits");
+  for (const k of ["filesOverCap", "filesTooLarge", "targetsOverCap", "occurrencesOverCap", "filesWithoutBlame"])
+    num(limits[k], `plan.limits.${k}`);
+  if (typeof limits.treeTruncated !== "boolean") throw new SavedScanError("plan.limits.treeTruncated");
+}
+
+/** The occurrences, commits and targets of a plan. */
+function checkLinks(p: Obj): void {
   arr(p.occurrences, "plan.occurrences").forEach((x, i) => {
     const o = obj(x, `plan.occurrences[${i}]`);
     for (const k of ["url", "rawUrl", "canonicalUrl", "file", "kind", "linkText"]) str(o[k], `plan.occurrences[${i}].${k}`);
@@ -84,11 +94,6 @@ function checkPlan(p: Obj): void {
     for (const k of ["key", "url", "hostKey", "tag"]) str(t[k], `plan.targets[${i}].${k}`);
     if (t.linkedAt !== undefined) date(t.linkedAt, `plan.targets[${i}].linkedAt`);
   });
-  if (!LOCK_STATES.has(str(p.lock, "plan.lock"))) throw new SavedScanError("plan.lock");
-  const limits = obj(p.limits, "plan.limits");
-  for (const k of ["filesOverCap", "filesTooLarge", "targetsOverCap", "occurrencesOverCap", "filesWithoutBlame"])
-    num(limits[k], `plan.limits.${k}`);
-  if (typeof limits.treeTruncated !== "boolean") throw new SavedScanError("plan.limits.treeTruncated");
 }
 
 function checkFinding(f: Obj, field: string): string {
@@ -177,6 +182,78 @@ export function savedLine(saved: Pick<SavedScan, "plan" | "savedAt">): string {
 export function isDemoRepo(owner: string, repo: string, demoRepo: string | undefined): boolean {
   if (!demoRepo) return false;
   return `${owner}/${repo}`.toLowerCase() === demoRepo.trim().toLowerCase();
+}
+
+/**
+ * The landing page's featured link (demo/featured.json, written by
+ * scripts/save-featured.ts): one real link of a public repository, checked
+ * with the hosted code path. The repository is kept for the record but the
+ * page names it only by `label`.
+ */
+export interface FeaturedLink {
+  kind: "featured-link";
+  v: 1;
+  /** When the link was checked and saved. */
+  savedAt: string;
+  /** How the landing page names the repository, such as "A popular interview guide on GitHub". */
+  label: string;
+  repo: { owner: string; repo: string; commitSha: string };
+  key: string;
+  /** This link's plan target (tag dropped), occurrences and blamed commits. */
+  plan: Pick<SavedScan["plan"], "occurrences" | "commits" | "targets">;
+  /** The finding after the recall was applied with core `applySeance`. */
+  finding: WireFinding;
+  checkedAt: string;
+  previousVerdict?: Verdict;
+  recall?: RecallResponse;
+}
+
+/** Checks every field the landing page reads; throws `SavedScanError` naming the first mismatch. */
+export function validateFeatured(x: unknown): FeaturedLink {
+  const s = obj(x, "root");
+  if (s.kind !== "featured-link") throw new SavedScanError("kind");
+  if (s.v !== 1) throw new SavedScanError("v");
+  date(s.savedAt, "savedAt");
+  date(s.checkedAt, "checkedAt");
+  if (str(s.label, "label").trim() === "") throw new SavedScanError("label");
+  const repo = obj(s.repo, "repo");
+  for (const k of ["owner", "repo", "commitSha"]) str(repo[k], `repo.${k}`);
+  const key = str(s.key, "key");
+  const plan = obj(s.plan, "plan");
+  checkLinks(plan);
+  if (!(plan.targets as Obj[]).some((t) => t.key === key)) throw new SavedScanError("plan.targets");
+  if (checkFinding(obj(s.finding, "finding"), "finding") !== key) throw new SavedScanError("finding");
+  if (s.previousVerdict !== undefined && !VERDICTS.has(str(s.previousVerdict, "previousVerdict"))) throw new SavedScanError("previousVerdict");
+  if (s.recall !== undefined) checkRecall(obj(s.recall, "recall"), key);
+  return x as FeaturedLink;
+}
+
+/** The featured link's comparison, labelled saved. Server component path. */
+export function loadFeaturedLink(f: FeaturedLink): Comparison {
+  const input: Parameters<typeof buildComparison>[0] = {
+    key: f.key,
+    finding: decodeFinding(f.finding),
+    checkedAt: f.checkedAt,
+    provenance: { source: "saved", savedAt: f.savedAt },
+    recallStatus: f.recall ? "done" : "none",
+    overBudget: false,
+  };
+  if (f.recall) input.recall = f.recall;
+  if (f.previousVerdict !== undefined) input.previousVerdict = f.previousVerdict;
+  return buildComparison(input, f.plan);
+}
+
+/** "A popular interview guide on GitHub linked this page on 22 October 2015." */
+export function featuredHeading(f: FeaturedLink): string {
+  const linkedAt = f.plan.targets.find((t) => t.key === f.key)?.linkedAt;
+  const d = linkedAt === undefined ? undefined : new Date(linkedAt);
+  if (d === undefined || Number.isNaN(d.getTime())) return `${f.label} links this page; the date it was added is unknown.`;
+  return `${f.label} linked this page on ${formatLongDate(d)}.`;
+}
+
+/** "Checked 3 December 2026" */
+export function checkedLine(f: FeaturedLink): string {
+  return `Checked ${formatLongDate(new Date(f.checkedAt))}`;
 }
 
 /**

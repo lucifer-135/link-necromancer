@@ -1,17 +1,20 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import type { Verdict } from "@link-necromancer/core/pure";
 import type { PlanTarget } from "../../lib/api-types";
 import { nextRecall, pickRecalls, recallMode } from "../../lib/scan/recall-queue";
+import { LEDGER_ORDER } from "../../lib/scan/selectors";
 import type { Entry, RecallState } from "../../lib/scan/state";
 import { finding, occurrence, target } from "../helpers/scan-data";
 
 const live = { source: "live" } as const;
 
-function entry(key: string, over: { runsCode?: boolean; rereg?: boolean; recall?: RecallState } = {}): Entry {
+function entry(key: string, over: { runsCode?: boolean; rereg?: boolean; recall?: RecallState; verdict?: Verdict } = {}): Entry {
   return {
     key,
     finding: finding({
       canonicalUrl: key.slice(0, -1),
+      verdict: over.verdict ?? "ghost",
       reRegistrationSignal: over.rereg ?? false,
       occurrences: over.runsCode ? [occurrence({ kind: "code-command", execution: "git-clone" })] : [occurrence()],
     }),
@@ -26,8 +29,9 @@ const spec = fc.record({
   linked: fc.option(fc.integer({ min: 0, max: 3650 }), { nil: undefined }),
   runsCode: fc.boolean(),
   rereg: fc.boolean(),
-  recalled: fc.boolean(),
+  recall: fc.constantFrom("none" as const, "queued" as const, "failed" as const),
   decided: fc.boolean(),
+  verdict: fc.constantFrom<Verdict>(...LEDGER_ORDER),
 });
 
 describe("recallMode", () => {
@@ -46,46 +50,61 @@ describe("pickRecalls", () => {
         specs.forEach((s, i) => {
           const key = `https://e${i}.example/#`;
           targets.push(target({ key, url: key.slice(0, -1), linkedAt: s.linked === undefined ? undefined : new Date(Date.UTC(2015, 0, 1 + s.linked)).toISOString() }));
-          if (s.decided) entries.set(key, entry(key, { runsCode: s.runsCode, rereg: s.rereg, recall: s.recalled ? { status: "failed" } : { status: "none" } }));
+          if (s.decided)
+            entries.set(
+              key,
+              entry(key, { runsCode: s.runsCode, rereg: s.rereg, verdict: s.verdict, recall: s.recall === "failed" ? { status: "failed" } : { status: s.recall } }),
+            );
         });
         const picked = pickRecalls(entries, targets, budget);
         expect(picked.length).toBeLessThanOrEqual(budget);
         const byKey = new Map(targets.map((t) => [t.key, t]));
         for (const k of picked) {
           expect(byKey.get(k)?.linkedAt).toBeDefined();
-          expect(entries.get(k)?.recall.status).toBe("none");
+          expect(["none", "queued"]).toContain(entries.get(k)?.recall.status);
         }
-        const eligible = targets.filter((t) => t.linkedAt !== undefined && entries.get(t.key)?.recall.status === "none");
+        const eligible = targets.filter((t) => t.linkedAt !== undefined && ["none", "queued"].includes(entries.get(t.key)?.recall.status ?? ""));
         expect(picked.length).toBe(Math.min(budget, eligible.length));
         const sortKey = (k: string) => {
           const e = entries.get(k);
-          return [e?.finding.occurrences.some((o) => o.execution) ? 0 : 1, e?.finding.reRegistrationSignal ? 0 : 1, byKey.get(k)?.linkedAt ?? "", k] as const;
+          return [
+            LEDGER_ORDER.indexOf(e?.finding.verdict ?? "alive"),
+            e?.finding.occurrences.some((o) => o.execution) ? 0 : 1,
+            e?.finding.reRegistrationSignal ? 0 : 1,
+            byKey.get(k)?.linkedAt ?? "",
+            k,
+          ] as const;
         };
         for (let i = 1; i < picked.length; i++) {
           const a = sortKey(picked[i - 1]);
           const b = sortKey(picked[i]);
-          expect(a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && (a[2] < b[2] || (a[2] === b[2] && a[3] < b[3])))))).toBe(true);
+          const at = a.findIndex((x, j) => x !== b[j]);
+          expect(at).toBeGreaterThanOrEqual(0);
+          expect(a[at] < b[at]).toBe(true);
         }
       }),
     );
   });
 
-  it("orders runs code, then re-registration, then oldest link", () => {
-    const keys = ["https://a.example/#", "https://b.example/#", "https://c.example/#", "https://d.example/#"];
+  it("orders the most severe first, then runs code, re-registration and the oldest link", () => {
+    const keys = ["https://a.example/#", "https://b.example/#", "https://c.example/#", "https://d.example/#", "https://e.example/#"];
     const targets = [
       target({ key: keys[0], linkedAt: "2015-01-01T00:00:00.000Z" }),
       target({ key: keys[1], linkedAt: "2020-01-01T00:00:00.000Z" }),
       target({ key: keys[2], linkedAt: "2021-01-01T00:00:00.000Z" }),
       target({ key: keys[3], linkedAt: undefined }),
+      target({ key: keys[4], linkedAt: "2022-01-01T00:00:00.000Z" }),
     ];
     const entries = new Map([
       [keys[0], entry(keys[0])],
       [keys[1], entry(keys[1], { rereg: true })],
       [keys[2], entry(keys[2], { runsCode: true })],
       [keys[3], entry(keys[3], { runsCode: true })],
+      [keys[4], entry(keys[4], { verdict: "vampire" })],
     ]);
-    expect(pickRecalls(entries, targets, 25)).toEqual([keys[2], keys[1], keys[0]]);
-    expect(pickRecalls(entries, targets, 1)).toEqual([keys[2]]);
+    expect(pickRecalls(entries, targets, 25)).toEqual([keys[4], keys[2], keys[1], keys[0]]);
+    expect(pickRecalls(entries, targets, 1)).toEqual([keys[4]]);
+    expect(pickRecalls(entries, targets, 25, (e) => e.finding.verdict === "ghost")).toEqual([keys[2], keys[1], keys[0]]);
   });
 });
 

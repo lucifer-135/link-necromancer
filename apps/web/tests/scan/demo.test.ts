@@ -7,10 +7,8 @@ import { ApiError, type ScanApi } from "../../lib/scan/api-client";
 import { runScan } from "../../lib/scan/controller";
 import { createDemoHooks, isDemoRepo, loadFeatured, savedLine, toSavedData, validateSavedScan, type SavedScan } from "../../lib/scan/demo";
 import { initialScanState, scanReducer, type Entry, type ScanEvent, type ScanState } from "../../lib/scan/state";
-import { DEMO_SOURCE, decodingHttp, main as saveDemo, parseBlame, parseLsTree, pickFeatured } from "../../scripts/save-demo";
+import { DEMO_SOURCE, main as saveDemo, parseBlame, parseLsTree, pickFeatured } from "../../scripts/save-demo";
 import { findingKey } from "../../lib/wire";
-import { brotliCompressSync, gzipSync } from "node:zlib";
-import type { HttpResponse } from "@link-necromancer/core/pure";
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const raw = (): unknown => JSON.parse(readFileSync(join(webDir, "demo/saved-scan.json"), "utf8"));
@@ -281,30 +279,6 @@ describe("scripts/save-demo.ts", () => {
     expect(lines.get(2)).toEqual({ oid: a, date: new Date(1552406400 * 1000) });
     expect(lines.get(3)).toEqual({ oid: b, date: new Date(1700000000 * 1000) });
     expect(lines.has(4)).toBe(false);
-  });
-
-  it("decodes gzip and br bodies from archived captures and leaves others alone", async () => {
-    const page = "<html><body><p>Reserved Top Level DNS Names</p></body></html>";
-    const respond = (encoding: string | undefined, body: Buffer): HttpResponse & { discard(): void } => ({
-      status: 200,
-      headers: encoding ? { "content-type": "text/html", "Content-Encoding": encoding } : { "content-type": "text/html" },
-      bodyBuffer: async () => body,
-      bodyText: async () => body.toString("latin1"),
-      discard: () => undefined,
-    });
-    const cases: [string | undefined, Buffer][] = [
-      ["gzip", gzipSync(page)],
-      ["br", brotliCompressSync(page)],
-      [undefined, Buffer.from(page)],
-    ];
-    for (const [encoding, body] of cases) {
-      const http = decodingHttp({ fetch: async () => respond(encoding, body) });
-      const r = await http.fetch("https://web.archive.org/web/1id_/https://www.rfc-editor.org/", { method: "GET", redirect: "manual", approvedIps: ["93.184.216.34"] });
-      expect(await r.bodyText()).toBe(page);
-      expect((await r.bodyBuffer()).toString("utf8")).toBe(page);
-      expect(Object.keys(r.headers).map((k) => k.toLowerCase())).not.toContain("content-encoding");
-      expect(typeof (r as { discard?: unknown }).discard).toBe("function");
-    }
   });
 
   it("features a dead finding with archived text, preferring one that also has live text", () => {

@@ -10,6 +10,10 @@ import type { PartialCause } from "../lib/scan/selectors";
 
 export type NoticeAction = "retry" | "edit-url" | "show-saved";
 
+export type SavedLive =
+  | { kind: "error"; message: string }
+  | { kind: "rate-limited"; limit: "scans" | "requests" | "github"; retryAfterS: number };
+
 export type Notice =
   | { kind: "planning"; repo: string; elapsedS: number }
   | { kind: "empty"; files: number }
@@ -19,7 +23,8 @@ export type Notice =
   | { kind: "error"; code: string; message: string; kept: number; actions: NoticeAction[] }
   | { kind: "rate-limited"; limit: "scans" | "requests" | "github"; retryAfterS: number; actions: NoticeAction[] }
   | { kind: "cancelled"; checked: number; total: number; canResume: boolean }
-  | { kind: "saved"; savedAt: string; commitSha: string }
+  /** Saved data on screen. `live` says why the live scan stopped, when it did; one primary action. */
+  | { kind: "saved"; savedAt: string; commitSha: string; live?: SavedLive; action: "try-live" | "scan-another" }
   | { kind: "offer-saved" }
   | { kind: "expired" }
   | { kind: "offline" }
@@ -34,6 +39,7 @@ export interface NoticeHandlers {
   onResume?: () => void;
   onTryLive?: () => void;
   onStartAgain?: () => void;
+  onScanAnother?: () => void;
 }
 
 /** The file types the plan reads (design, Plan route, step 5). */
@@ -101,6 +107,12 @@ const LIMIT_TEXT = {
 const BUTTON = "min-h-11 rounded-control border border-rule px-4 text-sm text-ink hover:bg-raised";
 const PRIMARY = "min-h-11 rounded-control bg-ink px-4 text-sm font-semibold text-ground";
 
+/** Why the live scan stopped, inside the saved box: "The live scan stopped: …" or the limit and its countdown. */
+function liveText(live: SavedLive): string {
+  if (live.kind === "error") return `The live scan stopped: ${live.message.replace(/[.!?]$/, "")}.`;
+  return `${LIMIT_TEXT[live.limit]} Try again in ${countdown(live.retryAfterS)}.`;
+}
+
 function Button({ label, onClick, primary = false }: { label: string; onClick?: () => void; primary?: boolean }) {
   return (
     <button type="button" onClick={onClick} className={primary ? PRIMARY : BUTTON}>
@@ -140,7 +152,7 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
   switch (notice.kind) {
     case "planning":
       return (
-        <Frame title={`Reading the files of ${notice.repo} and when each link was added`} actions={<Button label="Cancel scan" onClick={h.onCancel} />}>
+        <Frame title={`Reading the files of ${notice.repo} and when each link was added`}>
           <p className="text-sm text-muted">
             <span className="tabular-nums">{n(notice.elapsedS)} s</span> so far. Large repositories take up to a minute.
           </p>
@@ -197,8 +209,16 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
       return (
         <Frame
           title={`Saved result from ${formatLongDate(new Date(notice.savedAt))}, commit ${notice.commitSha.slice(0, 7)}. Live data was slow or unavailable.`}
-          actions={<Button label="Try live again" onClick={h.onTryLive} />}
-        />
+          actions={
+            notice.action === "scan-another" ? (
+              <Button label="Scan another repository" onClick={h.onScanAnother} primary />
+            ) : (
+              <Button label="Try live again" onClick={h.onTryLive} primary />
+            )
+          }
+        >
+          {notice.live ? <p className="text-sm text-muted tabular-nums">{liveText(notice.live)}</p> : null}
+        </Frame>
       );
     case "offer-saved":
       return (

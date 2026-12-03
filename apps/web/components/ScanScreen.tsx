@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReportFormat } from "@link-necromancer/core/pure";
 import { createApiClient } from "../lib/scan/api-client";
-import { recallNow, resumeScan, runScan, type ScanContext } from "../lib/scan/controller";
+import { recallNow, resumeScan, runScan, selectionChanged, type ScanContext } from "../lib/scan/controller";
 import { createDemoHooks, toSavedData, validateSavedScan, type SavedScan } from "../lib/scan/demo";
 import {
   comparisonFor,
@@ -58,8 +58,6 @@ export function comparisonKey(key: string, openCount: number): string {
   return `${key}:${openCount}`;
 }
 
-// ── Notices ─────────────────────────────────────────────────────────────────
-
 export interface NoticeInput {
   state: ScanState;
   owner: string;
@@ -88,14 +86,38 @@ function canResume(s: ScanState, now: number): boolean {
   return Number.isFinite(exp) && exp > now;
 }
 
+/** Codes for which trying the same repository again cannot help. */
+const NOT_RETRYABLE: ReadonlySet<string> = new Set(["repo-not-found", "invalid-repo-url"]);
+
+function rateLimit(s: ScanState): "scans" | "requests" | "github" {
+  return s.error?.code === "github-budget" ? "github" : s.plan ? "requests" : "scans";
+}
+
+function waitLeft(s: ScanState, i: NoticeInput): number {
+  const waited = i.errorAt === undefined ? 0 : Math.floor((i.now - i.errorAt) / 1000);
+  return Math.max(0, (s.error?.retryAfterS ?? 60) - waited);
+}
+
 /** Every notice the page shows for a state, in reading order (Requirement 14). */
 export function noticesFor(i: NoticeInput): Notice[] {
   const s = i.state;
   const out: Notice[] = [];
   if (!i.scansEnabled) out.push({ kind: "scans-off", message: i.scansOffMessage ?? "Scans are off on this server." });
   if (i.offline) out.push({ kind: "offline" });
-  if (s.savedBanner) out.push({ kind: "saved", savedAt: s.savedBanner.savedAt, commitSha: s.savedBanner.commitSha });
-  else if (i.offerSaved && isRunning(s)) out.push({ kind: "offer-saved" });
+  // With saved data on screen, a failed or limited live scan is told inside the one saved box.
+  const stopped = s.error !== undefined && (s.phase === "error" || s.phase === "rate-limited");
+  const folded = s.savedBanner !== undefined && stopped && s.error?.code !== "expired-token" && s.error?.code !== "bad-token";
+  if (s.savedBanner) {
+    const notice: Extract<Notice, { kind: "saved" }> = { kind: "saved", savedAt: s.savedBanner.savedAt, commitSha: s.savedBanner.commitSha, action: "try-live" };
+    if (folded && s.error) {
+      notice.live =
+        s.phase === "rate-limited"
+          ? { kind: "rate-limited", limit: rateLimit(s), retryAfterS: waitLeft(s, i) }
+          : { kind: "error", message: s.error.message };
+      if (s.phase === "error" && NOT_RETRYABLE.has(s.error.code)) notice.action = "scan-another";
+    }
+    out.push(notice);
+  } else if (i.offerSaved && isRunning(s)) out.push({ kind: "offer-saved" });
 
   if (s.phase === "planning") {
     const elapsedS = i.planStartedAt === undefined ? 0 : Math.max(0, Math.floor((i.now - i.planStartedAt) / 1000));
@@ -103,19 +125,16 @@ export function noticesFor(i: NoticeInput): Notice[] {
   }
 
   const p = progress(s);
-  if (s.phase === "error" && s.error) {
+  if (s.phase === "error" && s.error && !folded) {
     if (s.error.code === "expired-token" || s.error.code === "bad-token") out.push({ kind: "expired" });
     else {
-      const editable = s.error.code === "repo-not-found" || s.error.code === "invalid-repo-url";
-      const actions: NoticeAction[] = editable ? ["edit-url"] : ["retry"];
+      const actions: NoticeAction[] = NOT_RETRYABLE.has(s.error.code) ? ["edit-url"] : ["retry"];
       if (i.demo) actions.push("show-saved");
       out.push({ kind: "error", code: s.error.code, message: s.error.message, kept: p.decided, actions });
     }
   }
-  if (s.phase === "rate-limited" && s.error) {
-    const limit = s.error.code === "github-budget" ? "github" : s.plan ? "requests" : "scans";
-    const waited = i.errorAt === undefined ? 0 : Math.floor((i.now - i.errorAt) / 1000);
-    out.push({ kind: "rate-limited", limit, retryAfterS: Math.max(0, (s.error.retryAfterS ?? 60) - waited), actions: ["show-saved"] });
+  if (s.phase === "rate-limited" && s.error && !folded) {
+    out.push({ kind: "rate-limited", limit: rateLimit(s), retryAfterS: waitLeft(s, i), actions: ["show-saved"] });
   }
   if (s.phase === "cancelled") out.push({ kind: "cancelled", checked: p.decided, total: p.total, canResume: canResume(s, i.now) });
 
@@ -131,8 +150,6 @@ export function noticesFor(i: NoticeInput): Notice[] {
   }
   return out;
 }
-
-// ── The view ────────────────────────────────────────────────────────────────
 
 export interface ScanScreenHandlers extends NoticeHandlers {
   onSelect?: (key: string) => void;
@@ -295,14 +312,12 @@ export function ScanScreenView(props: ScanScreenViewProps) {
         </div>
       </div>
 
-      <ActionInstall />
+      {state.entries.size > 0 ? <ActionInstall /> : null}
       <ShortcutHelp open={props.shortcutsOpen} onClose={props.onCloseShortcuts ?? (() => undefined)} />
       <LiveRegion progress={props.progressText} urgent={props.urgent} />
     </div>
   );
 }
-
-// ── The store and the screen ────────────────────────────────────────────────
 
 interface Store {
   get(): ScanState;
@@ -385,7 +400,6 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
 
   const announce = useCallback((text: string) => setUrgent((u) => ({ text, seq: (u?.seq ?? 0) + 1 })), []);
 
-  // ── Query string ──
   const writeQuery = useCallback((next: LedgerQuery, mode: "push" | "replace") => {
     setQuery(next);
     const qs = filtersToQuery(next);
@@ -403,7 +417,6 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // ── Running the scan ──
   const start = useCallback(
     (kind: "run" | "resume") => {
       abortRef.current?.abort();
@@ -452,7 +465,6 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
     return () => abortRef.current?.abort();
   }, [scansEnabled, start, store]);
 
-  // ── Clock for the planning time and the rate-limit countdown ──
   const ticking = state.phase === "planning" || state.phase === "rate-limited";
   useEffect(() => {
     if (!ticking) return;
@@ -469,7 +481,6 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
     }
   }, [state.phase, errorCode, state.error, announce]);
 
-  // ── Announcements at completion and cancellation ──
   const prog = progress(state);
   const lastPhase = useRef(state.phase);
   useEffect(() => {
@@ -480,7 +491,6 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
     if (state.phase === "cancelled") announce(`Cancelled: ${counted} checked.`);
   }, [state.phase, prog.decided, prog.total, announce]);
 
-  // ── Offline ──
   useEffect(() => {
     const update = () => setOffline(!navigator.onLine);
     update();
@@ -494,7 +504,6 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
 
   const rows = ledgerRows(state, query);
 
-  // ── Selection ──
   const select = useCallback(
     (key: string, how: "pointer" | "keyboard") => {
       store.dispatch({ type: "selected", key });
@@ -508,11 +517,12 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
       }
       if (how === "pointer" && isPhone())
         requestAnimationFrame(() => document.getElementById(COMPARISON_HEADING_ID)?.focus() ?? document.getElementById(COMPARISON_ID)?.focus());
-      // After the scan, a row whose recall has not run gets it now (Requirement 7.3).
+      // A pending row is sent next and its recall starts at once (Requirements 3.10, 7.3).
       const s = store.get();
       const entry = s.entries.get(key);
       const ctx = ctxRef.current;
-      if (s.phase === "done" && entry && canQueue(entry.recall) && entry.recall.status !== "done" && ctx) void recallNow(ctx, key);
+      if (ctx && isRunning(s)) selectionChanged(ctx);
+      else if (s.phase === "done" && entry && canQueue(entry.recall) && entry.recall.status !== "done" && ctx) void recallNow(ctx, key);
     },
     [store, query, writeQuery, announce],
   );
@@ -536,7 +546,6 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
     if (next !== undefined && next !== s.selected) store.dispatch({ type: "selected", key: next });
   }, [rows, store]);
 
-  // ── Keyboard ──
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (shortcutsOpen || sheetOpen) return;
@@ -578,7 +587,6 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
     return () => document.removeEventListener("keydown", onKey);
   }, [shortcutsOpen, sheetOpen, store, query, select, back]);
 
-  // ── Exports ──
   const buildExport = useCallback(
     async (format: ReportFormat) => {
       const s = store.get();
@@ -632,6 +640,7 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
     onStartAgain: () => start("run"),
     onShowSaved: showSaved,
     onEditUrl: () => window.location.assign(`/?edit=${encodeURIComponent(repoUrl)}`),
+    onScanAnother: () => window.location.assign("/"),
     onRetryRecall: () => {
       const key = store.get().selected;
       const ctx = ctxRef.current;

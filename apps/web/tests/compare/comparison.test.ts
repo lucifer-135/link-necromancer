@@ -191,7 +191,7 @@ describe("buildComparison: now side", () => {
     expect(c.now.statement.headline).toBe("Nothing. The server answers 404 Not Found.");
   });
 
-  it.each(["parked", "hostile-redirect"] as const)("never carries the live text of a %s page", (reasonCode) => {
+  it.each(["parked", "hostile-redirect", "page-hijacked"] as const)("never carries the live text of a %s page", (reasonCode) => {
     const f = finding({
       verdict: "vampire",
       reasonCode,

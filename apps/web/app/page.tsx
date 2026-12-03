@@ -1,8 +1,8 @@
 /**
- * Landing page (Requirement 1): the name, the pitch, one saved then-and-now
- * comparison from the demo repository, and the repository form. Rendered on
- * the server, so the comparison is in the first HTML and needs no script;
- * only the rendered markup reaches the browser, never the saved file.
+ * Landing page (Requirement 1): the name, the pitch, the repository form,
+ * then one saved then-and-now comparison of a real link. Rendered on the
+ * server, so the comparison is in the first HTML and needs no script; only
+ * the rendered markup reaches the browser, never the saved file.
  *
  * Dynamic on every request: the CSP nonce from proxy.ts must reach Next's
  * scripts, and the scans-off state is read from the environment at run time.
@@ -11,19 +11,23 @@
 import { redirect } from "next/navigation";
 import { ComparisonView } from "../components/Comparison";
 import { RepoForm } from "../components/RepoForm";
+import featuredLink from "../demo/featured.json";
 import savedScan from "../demo/saved-scan.json";
 import { parseRepoName, parseRepoUrl } from "../lib/repo-url";
-import { loadFeatured, savedLine, validateSavedScan } from "../lib/scan/demo";
+import { checkedLine, featuredHeading, loadFeaturedLink, validateFeatured } from "../lib/scan/demo";
 import { loadServerConfig } from "../lib/server-config";
 
 export const dynamic = "force-dynamic";
 
 const PITCH = "Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.";
+/** Each side of the landing comparison shows about this many words. */
+const EXCERPT_WORDS = 60;
 
-const SAVED = validateSavedScan(savedScan);
-const FEATURED = loadFeatured(SAVED);
-const SAVED_LINE = savedLine(SAVED);
-const DEMO_HREF = `/scan/${encodeURIComponent(SAVED.plan.repo.owner)}/${encodeURIComponent(SAVED.plan.repo.repo)}`;
+const FEATURED_LINK = validateFeatured(featuredLink);
+const FEATURED = loadFeaturedLink(FEATURED_LINK);
+const HEADING = featuredHeading(FEATURED_LINK);
+const CHECKED = checkedLine(FEATURED_LINK);
+const DEMO_HREF = `/scan/${encodeURIComponent(savedScan.plan.repo.owner)}/${encodeURIComponent(savedScan.plan.repo.repo)}`;
 
 const LINK = "text-ink underline decoration-rule underline-offset-2 hover:decoration-ink";
 
@@ -54,23 +58,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 md:px-8">
-      <main className="flex flex-1 flex-col gap-8 py-12 md:py-16">
-        <header className="flex max-w-quote flex-col gap-3">
+      <main className="flex flex-1 flex-col gap-6 py-8">
+        <header className="flex max-w-quote flex-col gap-2">
           <h1 className="text-xl text-ink">Link Necromancer</h1>
           <p className="font-serif text-quote text-ink">{PITCH}</p>
         </header>
-
-        <div className="flex flex-col gap-3">
-          <div className="border border-rule">
-            <ComparisonView comparison={FEATURED} />
-          </div>
-          <p className="max-w-quote text-sm text-muted">
-            {SAVED_LINE}.{" "}
-            <a href={DEMO_HREF} className={LINK}>
-              Open the full demo scan
-            </a>
-          </p>
-        </div>
 
         <div className="max-w-2xl">
           <RepoForm
@@ -78,6 +70,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             {...(config.ok ? {} : { message: config.message })}
             {...(prefill !== undefined ? { defaultValue: prefill } : {})}
           />
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <div className="border border-rule">
+            <ComparisonView comparison={FEATURED} heading={HEADING} excerptWords={EXCERPT_WORDS} />
+          </div>
+          <p className="max-w-quote text-sm text-muted">
+            {CHECKED}.{" "}
+            <a href={DEMO_HREF} className={LINK}>
+              Open the full demo scan
+            </a>
+          </p>
         </div>
       </main>
 

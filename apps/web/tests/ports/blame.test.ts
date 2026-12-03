@@ -80,28 +80,54 @@ describe("buildBlameQuery", () => {
 });
 
 describe("prefetchBlame", () => {
-  it("sends one aliased GraphQL query per 10 files", async () => {
-    expect(BLAME_BATCH_SIZE).toBe(10);
+  it("sends one aliased GraphQL query per 5 files", async () => {
+    expect(BLAME_BATCH_SIZE).toBe(5);
     const gql = graphqlFetch();
     await prefetchBlame({ fetch: gql.fetch, token: TOKEN }, REF, paths(23));
-    expect(gql.calls).toHaveLength(3);
+    expect(gql.calls).toHaveLength(5);
     for (const c of gql.calls) {
       expect(c.url).toBe("https://api.github.com/graphql");
       expect(c.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
       expect(c.body.variables).toMatchObject({ owner: "octocat", repo: "haunted-docs", sha: SHA });
     }
     const counts = gql.calls.map((c) => Object.keys(c.body.variables).filter((k) => /^p\d+$/.test(k)).length);
-    expect(counts).toEqual([10, 10, 3]);
+    expect(counts).toEqual([5, 5, 5, 5, 3]);
     expect(gql.calls.flatMap((c) => Object.entries(c.body.variables).filter(([k]) => /^p\d+$/.test(k)).map(([, v]) => v)))
       .toEqual(paths(23));
   });
 
-  it("runs at most 3 queries at a time", async () => {
-    expect(BLAME_CONCURRENCY).toBe(3);
+  it("runs at most 6 queries at a time, so no more than 30 files are being blamed at once", async () => {
+    expect(BLAME_CONCURRENCY).toBe(6);
+    expect(BLAME_BATCH_SIZE * BLAME_CONCURRENCY).toBe(30);
     const gql = graphqlFetch();
     await prefetchBlame({ fetch: gql.fetch, token: TOKEN }, REF, paths(80));
-    expect(gql.calls).toHaveLength(8);
-    expect(gql.maxActive()).toBe(3);
+    expect(gql.calls).toHaveLength(16);
+    expect(gql.maxActive()).toBe(6);
+  });
+
+  it("halves the blame time of a 68-file repository when GitHub answers aliased fields one after another", async () => {
+    vi.useFakeTimers();
+    try {
+      // 1 s per blamed file, served one field after another inside a query.
+      const slow = (call: Call) => {
+        const n = Object.keys(call.body.variables).filter((k) => /^p\d+$/.test(k)).length;
+        return new Promise<Response>((resolve) => setTimeout(() => resolve(Response.json({ data: { repository: { object: {} } } })), n * 1000));
+      };
+      const timed = async (batchSize: number, concurrency: number) => {
+        const gql = graphqlFetch(slow);
+        const start = Date.now();
+        const done = prefetchBlame({ fetch: gql.fetch, token: TOKEN }, REF, paths(68), { batchSize, concurrency });
+        await vi.runAllTimersAsync();
+        await done;
+        return Date.now() - start;
+      };
+      const before = await timed(10, 3);
+      const after = await timed(BLAME_BATCH_SIZE, BLAME_CONCURRENCY);
+      expect(Math.floor(before / 1000)).toBe(28);
+      expect(Math.floor(after / 1000)).toBe(15);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends nothing for no files", async () => {
@@ -131,8 +157,8 @@ describe("prefetchBlame", () => {
   it("marks every file of a failed query without blame and keeps the others", async () => {
     const gql = graphqlFetch((_call, i) => (i === 1 ? new Response("{}", { status: 502 }) : undefined));
     const blame = await prefetchBlame({ fetch: gql.fetch, token: TOKEN }, REF, paths(25));
-    expect(blame.failedFiles.size).toBe(10);
-    expect([...blame.failedFiles]).toEqual(paths(20).slice(10));
+    expect(blame.failedFiles.size).toBe(5);
+    expect([...blame.failedFiles]).toEqual(paths(10).slice(5));
     expect(await blame.getLinkedAt("docs/f0.md", 2)).toEqual(new Date("2020-01-02T00:00:00Z"));
     expect(await blame.getLinkedAt("docs/f20.md", 1)).toEqual(new Date("2020-01-01T00:00:00Z"));
   });
@@ -182,13 +208,13 @@ describe("prefetchBlame", () => {
     const pending = prefetchBlame({ fetch: gql.fetch, token: TOKEN }, REF, paths(12));
     await vi.advanceTimersByTimeAsync(20_001);
     const blame = await pending;
-    expect([...blame.failedFiles]).toEqual(paths(10));
+    expect([...blame.failedFiles]).toEqual(paths(5));
     expect(await blame.getLinkedAt("docs/f11.md", 1)).toEqual(new Date("2020-01-01T00:00:00Z"));
   });
 
   it("stops at 60 s overall and marks unfinished and unsent files as failed", async () => {
     vi.useFakeTimers();
-    // Every query takes 15 s: three run at a time, so three rounds (9 queries,
+    // Every query takes 15 s: six run at a time, so three rounds (18 queries,
     // 90 files) finish before 60 s and the fourth round is cut off.
     const gql = graphqlFetch(
       (call) =>
@@ -204,7 +230,7 @@ describe("prefetchBlame", () => {
     await vi.advanceTimersByTimeAsync(60_100);
     const blame = await pending;
     expect(blame.failedFiles.size).toBe(110);
-    expect(gql.calls).toHaveLength(12);
+    expect(gql.calls).toHaveLength(24);
   });
 
   it("stops when the caller's signal aborts", async () => {
@@ -218,6 +244,6 @@ describe("prefetchBlame", () => {
     });
     const blame = await prefetchBlame({ fetch: gql.fetch, token: TOKEN }, REF, paths(40), { signal: controller.signal });
     expect(blame.failedFiles.size).toBe(40);
-    expect(gql.calls.length).toBeLessThanOrEqual(3);
+    expect(gql.calls.length).toBeLessThanOrEqual(BLAME_CONCURRENCY);
   });
 });

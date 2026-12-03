@@ -92,10 +92,34 @@ describe("ScanScreenView", () => {
     expect(html).toContain("docs/api.md:3");
   });
 
-  it("offers Cancel scan while the scan runs, and not after", () => {
-    expect(render(props(planned()))).toContain(">Cancel scan</button>");
+  it("offers Cancel scan while the scan runs, once, and not after", () => {
+    const planning = reduce([{ type: "plan-started" }]);
+    const html = render(props(planning, { notices: noticesFor({ state: planning, owner: "o", repo: "r", now: NOW, planStartedAt: NOW, scansEnabled: true, demo: false, offerSaved: false, offline: false, query: { verdicts: [] } }) }));
+    expect(html).toContain("Reading the files of");
+    expect(html.match(/Cancel scan/g)?.length).toBe(1);
+    expect(render(props(planned())).match(/>Cancel scan<\/button>/g)?.length).toBe(1);
     const done = scanReducer(withGhost(), { type: "phase", phase: "done" });
     expect(render(props(done))).not.toContain("Cancel scan");
+  });
+
+  it("shows the GitHub Action instructions only once the scan has results", () => {
+    expect(render(props(reduce([{ type: "plan-started" }])))).not.toContain("Keep checking with the GitHub Action");
+    expect(render(props(planned()))).not.toContain("Keep checking with the GitHub Action");
+    expect(render(props(withGhost()))).toContain("Keep checking with the GitHub Action");
+  });
+
+  it("gives the File select a fixed maximum width, so the verdict filters keep their row", () => {
+    const s = reduce([
+      { type: "plan-started" },
+      { type: "plan-ready", plan: plan({}, [occurrence({ file: `docs/${"very-long-folder-name/".repeat(8)}file.md` })]) },
+      { type: "finding", key: KEY_A, finding: finding(), checkedAt: "2026-01-10T07:59:00.000Z", provenance: live },
+    ]);
+    expect(render(props(s))).toMatch(/<select id="file-filter"[^>]*class="[^"]*\bw-full max-w-60\b/);
+  });
+
+  it("hides the scrollbar under the verdict filters on a phone, and keeps them scrollable", () => {
+    const html = render(props(withGhost()));
+    expect(html).toMatch(/role="group" aria-label="Show only" class="[^"]*overflow-x-auto[^"]*scrollbar-none/);
   });
 
   it("summarises a cancelled scan with Resume, and keeps the decided rows and exports", () => {
@@ -272,9 +296,28 @@ describe("noticesFor", () => {
     expect(noticesFor({ ...base, state: g, errorAt: NOW })).toContainEqual({ kind: "rate-limited", limit: "github", retryAfterS: 10, actions: ["show-saved"] });
   });
 
+  it("folds a failed or limited live scan into the one saved box, with one primary action", () => {
+    const banner = { savedAt: "2026-01-10T08:00:00.000Z", commitSha: "abc1234def" };
+    const missing = { ...reduce([{ type: "plan-started" }, { type: "failed", error: { code: "repo-not-found", message: "Repository not found or not public" } }]), savedBanner: banner };
+    expect(noticesFor({ ...base, demo: true, state: missing })).toEqual([
+      { kind: "saved", ...banner, live: { kind: "error", message: "Repository not found or not public" }, action: "scan-another" },
+    ]);
+    const down = { ...reduce([{ type: "plan-started" }, { type: "failed", error: { code: "github-unavailable", message: "GitHub did not answer." } }]), savedBanner: banner };
+    expect(noticesFor({ ...base, demo: true, state: down })).toEqual([
+      { kind: "saved", ...banner, live: { kind: "error", message: "GitHub did not answer." }, action: "try-live" },
+    ]);
+    const limited = { ...reduce([{ type: "plan-started" }, { type: "rate-limited", error: { code: "rate-limited", message: "x", retryAfterS: 90 } }]), savedBanner: banner };
+    expect(noticesFor({ ...base, demo: true, state: limited, errorAt: NOW - 30_000 })).toEqual([
+      { kind: "saved", ...banner, live: { kind: "rate-limited", limit: "scans", retryAfterS: 60 }, action: "try-live" },
+    ]);
+    const html = render(props(missing, { notices: noticesFor({ ...base, demo: true, state: missing }) }));
+    expect(html.match(/Repository not found or not public/g)?.length).toBe(1);
+    expect(html).toContain(">Scan another repository</button>");
+  });
+
   it("shows the saved banner, the slow-scan offer, offline and scans off", () => {
     const saved = { ...withGhost(), savedBanner: { savedAt: "2026-01-10T08:00:00.000Z", commitSha: "abc1234def" } };
-    expect(noticesFor({ ...base, state: saved })).toContainEqual({ kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "abc1234def" });
+    expect(noticesFor({ ...base, state: saved })).toContainEqual({ kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "abc1234def", action: "try-live" });
     expect(kinds(noticesFor({ ...base, state: withGhost(), offerSaved: true }))).toContain("offer-saved");
     expect(kinds(noticesFor({ ...base, state: withGhost(), offline: true }))).toContain("offline");
     expect(noticesFor({ ...base, state: initialScanState(), scansEnabled: false, scansOffMessage: "Scans are off: this server has no GITHUB_TOKEN set. See apps/web/README.md." })).toContainEqual({
