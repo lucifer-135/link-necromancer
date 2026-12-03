@@ -69,6 +69,12 @@ describe("resurrect with the production Wayback client and the real WaybackSlot"
             ]),
           );
         }
+        if (url.startsWith("https://web.archive.org/web/20200101000000")) {
+          return {
+            ...response(200, "<html><head><title>Guide</title></head><body><h1>Guide</h1><p>Install it.</p></body></html>"),
+            headers: { "content-type": "text/html" },
+          };
+        }
         return response(404, "");
       },
     };
@@ -98,6 +104,7 @@ describe("resurrect with the production Wayback client and the real WaybackSlot"
         autoApply: true,
       },
     ]);
-    expect(requested).toHaveLength(1);
+    // The CDX query, then one read of the capture before it is pinned.
+    expect(requested).toHaveLength(2);
   }, 10_000);
 });

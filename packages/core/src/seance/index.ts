@@ -6,7 +6,8 @@
  *    guardedFetch of the URL when the caller has none.
  * 2. CDX is asked for 200 captures closest to linkedAt within 365 days.
  * 3. Up to 3 captures, closest first, are fetched raw (`id_`). A capture is
- *    used only when it answered 200, is HTML, and has at least 25 words of
+ *    used only when it answered 200, is HTML, is not a parking or for-sale
+ *    lander, and has at least 25 words of
  *    main text; otherwise the next one is tried.
  * 4. Drift = 1 − Jaccard of 5-word shingles over the full main texts.
  * 5. Stored texts are capped at 20,000 characters each and the word diff is
@@ -23,6 +24,7 @@
 
 import { createTwoFilesPatch } from "diff";
 import { guardedFetch } from "../check/ssrf.js";
+import { hasParkingSignature } from "../check/parked.js";
 import { BROWSER_ACCEPT, DEFAULT_TIMEOUT_MS, DEFAULT_USER_AGENT } from "../check/http-check.js";
 import { Scheduler } from "../scheduler/index.js";
 import { RateLimitedError } from "../ports/wayback.js";
@@ -262,7 +264,7 @@ async function seance(
       misses.fetchFailed();
       continue;
     }
-    if (response.status !== 200 || !isHtml(response.headers, response.body)) {
+    if (response.status !== 200 || !isHtml(response.headers, response.body) || hasParkingSignature(response.body)) {
       misses.unusable();
       continue;
     }
@@ -292,7 +294,8 @@ async function seance(
 
 /**
  * The archived main text of `url` closest to `linkedAt`: the nearest 200
- * HTML capture within 365 days whose main text is not empty, trying up to 3
+ * HTML capture within 365 days whose main text is not empty and that is not
+ * a parking or for-sale lander, trying up to 3
  * captures. Unlike `runSeance` it needs no live page, so it works for links
  * that are gone. Returns `{ ran: false }` when there is no such capture, the
  * archive fails, `linkedAt` is invalid or the signal aborts, with `reason`
@@ -325,7 +328,7 @@ export async function recallThen(
         misses.fetchFailed();
         continue;
       }
-      if (response.status !== 200 || !isHtml(response.headers, response.body)) {
+      if (response.status !== 200 || !isHtml(response.headers, response.body) || hasParkingSignature(response.body)) {
         misses.unusable();
         continue;
       }

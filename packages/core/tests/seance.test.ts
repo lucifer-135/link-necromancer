@@ -8,6 +8,7 @@ import {
   MAX_SEANCE_TEXT_CHARS,
   MAX_TITLE_CHARS,
   MIN_SEANCE_WORDS,
+  recallThen,
   runSeance,
   sanitizeTitle,
 } from "../src/seance/index.js";
@@ -427,5 +428,37 @@ describe("sanitizeTitle", () => {
   it("returns null for empty or missing titles", () => {
     expect(sanitizeTitle(undefined)).toBeNull();
     expect(sanitizeTitle(" \u200E\t")).toBeNull();
+  });
+});
+
+describe("the séance never presents a parking page as what the link said", () => {
+  const parked = page(WORDS_B, "Diese Website steht zum Verkauf!").replace(
+    "</head>",
+    '<script src="//www.google.com/adsense/domains/caf.js"></script></head>',
+  );
+
+  it("runSeance skips a parked capture and uses the next one", async () => {
+    const wb = wayback([cap(ts(1)), cap(ts(2))], { [ts(1)]: { body: parked }, [ts(2)]: { body: page(WORDS_A) } });
+    const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
+    expect(wb.fetched).toEqual([ts(1), ts(2)]);
+    expect(res.evidence?.snapshotTimestamp).toBe(ts(2));
+  });
+
+  it("runSeance does not run when every capture is parked", async () => {
+    const wb = wayback([cap(ts(1))], { [ts(1)]: { body: parked } });
+    const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
+    expect(res).toEqual({ ran: false, reason: "no-capture" });
+  });
+
+  it("recallThen skips a parked capture and uses the next one", async () => {
+    const wb = wayback([cap(ts(1)), cap(ts(2))], { [ts(1)]: { body: parked }, [ts(2)]: { body: page(WORDS_A) } });
+    const res = await recallThen(URL_, LINKED_AT, { wayback: wb.client });
+    expect(res.ran).toBe(true);
+    expect(res.ran && res.snapshotTimestamp).toBe(ts(2));
+  });
+
+  it("recallThen returns no capture when every capture is parked", async () => {
+    const wb = wayback([cap(ts(1))], { [ts(1)]: { body: parked } });
+    expect(await recallThen(URL_, LINKED_AT, { wayback: wb.client })).toEqual({ ran: false, reason: "no-capture" });
   });
 });

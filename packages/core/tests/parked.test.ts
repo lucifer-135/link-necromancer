@@ -126,6 +126,57 @@ describe("hasParkingSignature", () => {
     expect(hasParkingSignature(html)).toBe(false);
   });
 
+  it("matches a German for-sale lander that loads AdSense for domains", () => {
+    const html = `<!doctype html><html lang="de" data-adblockkey="MFwwDQYJKoZIhvcNAQEBBQAD">
+      <head><title>Diese Website steht zum Verkauf! - example.org</title>
+      <link rel="icon" href="//img.sedoparking.com/templates/logos/sedo_logo.png">
+      <script src="//www.google.com/adsense/domains/caf.js"></script></head>
+      <body><div id="banner">example.org</div><div id="ads"></div></body></html>`;
+    expect(hasParkingSignature(html)).toBe(true);
+  });
+
+  it("treats a script from www.google.com under /adsense/domains/ as a parking asset", () => {
+    const html = `<html><head><title>Example widgets</title>
+      <script src="https://www.google.com/adsense/domains/caf.js?abp=1"></script></head>
+      <body><h1>Example widgets</h1><p>We build widgets for every workshop.</p></body></html>`;
+    expect(hasParkingSignature(html)).toBe(true);
+  });
+
+  it("treats an icon or stylesheet from a parking host as a parking asset", () => {
+    const icon = `<html><head><title>Example widgets</title>
+      <link rel="shortcut icon" href="https://img.sedoparking.com/favicon.ico"></head>
+      <body><h1>Example widgets</h1><p>We build widgets for every workshop.</p></body></html>`;
+    const sheet = `<html><head><title>Example widgets</title>
+      <link rel="stylesheet" href="//img.sedoparking.com/lander.css"></head>
+      <body><h1>Example widgets</h1><p>We build widgets for every workshop.</p></body></html>`;
+    expect(hasParkingSignature(icon)).toBe(true);
+    expect(hasParkingSignature(sheet)).toBe(true);
+  });
+
+  it("matches the German for-sale phrase in the title", () => {
+    const html = `<html><head><title>Diese Website steht zum Verkauf</title></head>
+      <body><p>Kontaktieren Sie uns.</p></body></html>`;
+    expect(hasParkingSignature(html)).toBe(true);
+  });
+
+  it("does not match a normal page that uses normal AdSense or other Google scripts", () => {
+    const html = `<html><head><title>Example widgets</title>
+      <link rel="icon" href="https://www.example.com/favicon.ico">
+      <link rel="stylesheet" href="https://www.example.com/site.css">
+      <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1"></script>
+      <script src="https://www.google.com/recaptcha/api.js"></script>
+      <script src="https://www.example.com/adsense/domains/caf.js"></script></head>
+      <body><h1>Example widgets</h1><p>We build widgets for every workshop.</p></body></html>`;
+    expect(hasParkingSignature(html)).toBe(false);
+  });
+
+  it("does not match a parking host in a link element that is not an icon or stylesheet", () => {
+    const html = `<html><head><title>Example widgets</title>
+      <link rel="preconnect" href="https://img.sedoparking.com"></head>
+      <body><h1>Example widgets</h1><p>We build widgets for every workshop.</p></body></html>`;
+    expect(hasParkingSignature(html)).toBe(false);
+  });
+
   it("matches a domain-name subject only when it is a whole host name", () => {
     expect(hasParkingSignature("<p>(coolname.io is for sale)</p>")).toBe(true);
     expect(hasParkingSignature("<p>The domain coolname.io may be for sale.</p>")).toBe(true);

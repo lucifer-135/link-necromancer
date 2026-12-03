@@ -9,7 +9,8 @@
  *      parked phrase alone is not enough, because articles quote those
  *      phrases. The phrase must sit in the title or a top heading of a short
  *      page, or in the body of a very thin page; or the page must load a
- *      script or frame from a parking provider. Scripts, frames and the title
+ *      script, frame, icon or stylesheet from a parking provider, or the
+ *      Google AdSense for domains script. Scripts, frames and the title
  *      are read from the parsed document, and the phrase checks see at most
  *      PARKING_TEXT_CAP characters, so a 2 MB body is checked in linear time.
  *
@@ -47,7 +48,7 @@ export const PARKING_NAMESERVER_SUFFIXES: readonly string[] = [
   "dan.com",
 ];
 
-/** Hosts that serve parking-page landers (scripts and frames). */
+/** Hosts that serve parking-page landers (scripts, frames, icons and stylesheets). */
 export const PARKING_ASSET_HOSTS: readonly string[] = [
   "parkingcrew.net",
   "sedoparking.com",
@@ -56,6 +57,13 @@ export const PARKING_ASSET_HOSTS: readonly string[] = [
   "afternic.com",
   "dan.com",
 ];
+
+/**
+ * Google AdSense for domains (`caf.js`), which only parked domains load.
+ * Normal AdSense comes from pagead2.googlesyndication.com and is not matched.
+ */
+const ADSENSE_FOR_DOMAINS_HOST = "www.google.com";
+const ADSENSE_FOR_DOMAINS_PATH = "/adsense/domains/";
 
 /** Phrases that parking and for-sale landers use. Matched on lowercase text. */
 const PARKING_PHRASES: readonly RegExp[] = [
@@ -66,6 +74,8 @@ const PARKING_PHRASES: readonly RegExp[] = [
   /\bparked free,? courtesy of\b/,
   /\bthis domain (?:name )?is available for (?:purchase|sale)\b/,
   /\bmake an offer on this domain\b/,
+  // German: "this website / domain is for sale".
+  /\bdiese (?:website|webseite|domain) (?:steht|ist) zum verkauf\b/,
 ];
 
 /** ` is for sale` / ` may be for sale`, preceded by a host name. */
@@ -192,22 +202,44 @@ function isHostChar(c: number): boolean {
   return (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 45 || c === 46;
 }
 
-/** A script, iframe or frame loaded from a parking provider's host. */
+/**
+ * A script, iframe or frame loaded from a parking provider's host, a script
+ * from Google AdSense for domains, or an icon or stylesheet link from a
+ * parking provider's host.
+ */
 function loadsParkingAsset(doc: Document): boolean {
   for (const el of Array.from(doc.querySelectorAll("script[src], iframe[src], frame[src]"))) {
-    const host = assetHost(el.getAttribute("src") ?? "");
-    if (host && PARKING_ASSET_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return true;
+    const url = assetUrl(el.getAttribute("src") ?? "");
+    if (url === undefined) continue;
+    if (isParkingHost(url.hostname)) return true;
+    if (
+      el.tagName.toLowerCase() === "script" &&
+      url.hostname === ADSENSE_FOR_DOMAINS_HOST &&
+      url.pathname.toLowerCase().startsWith(ADSENSE_FOR_DOMAINS_PATH)
+    ) {
+      return true;
+    }
+  }
+  for (const el of Array.from(doc.querySelectorAll("link[href][rel]"))) {
+    const rel = (el.getAttribute("rel") ?? "").toLowerCase().split(/\s+/);
+    if (!rel.includes("icon") && !rel.includes("stylesheet")) continue;
+    const url = assetUrl(el.getAttribute("href") ?? "");
+    if (url && isParkingHost(url.hostname)) return true;
   }
   return false;
 }
 
-/** Host of an absolute or protocol-relative URL; undefined for relative ones. */
-function assetHost(src: string): string | undefined {
+function isParkingHost(host: string): boolean {
+  return PARKING_ASSET_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+/** An absolute or protocol-relative URL, host lowercased; undefined for relative ones. */
+function assetUrl(src: string): URL | undefined {
   const s = src.trim();
   const absolute = /^https?:\/\//i.test(s) ? s : s.startsWith("//") ? `https:${s}` : undefined;
   if (absolute === undefined) return undefined;
   try {
-    return new URL(absolute).hostname.toLowerCase();
+    return new URL(absolute);
   } catch {
     return undefined;
   }

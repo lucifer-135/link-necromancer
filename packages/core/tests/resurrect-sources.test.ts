@@ -148,15 +148,18 @@ interface FakeWaybackOptions {
 
 function makeFakeWayback(
   opts: FakeWaybackOptions,
-): WaybackClient & { queries: Array<{ url: string; options: CdxQueryOptions }> } {
+): WaybackClient & { queries: Array<{ url: string; options: CdxQueryOptions }>; fetched: string[] } {
   const queries: Array<{ url: string; options: CdxQueryOptions }> = [];
+  const fetched: string[] = [];
   return {
     queries,
+    fetched,
     async cdxQuery(url: string, options: CdxQueryOptions) {
       queries.push({ url, options });
       return opts.captures ?? [];
     },
     async fetchCapture(timestamp: string) {
+      fetched.push(timestamp);
       const r = opts.byTimestamp?.[timestamp];
       if (!r) throw new Error(`no capture ${timestamp}`);
       return r;
@@ -695,6 +698,31 @@ describe("sitemapMatch", () => {
 describe("snapshotPin", () => {
   const original = "https://docs.acme.dev/guide/getting-started";
   const linkedAt = new Date("2020-03-01T00:00:00Z");
+  const goodPage: CaptureResponse = {
+    status: 200,
+    headers: { "content-type": "text/html" },
+    body: "<html><head><title>Getting started</title></head><body><h1>Getting started</h1><p>Install the widget and run it.</p></body></html>",
+  };
+  const parkedPage: CaptureResponse = {
+    status: 200,
+    headers: { "content-type": "text/html" },
+    body: `<html data-adblockkey="x"><head><title>Diese Website steht zum Verkauf!</title>
+      <script src="//www.google.com/adsense/domains/caf.js"></script></head><body><div id="ads"></div></body></html>`,
+  };
+  const spamPage: CaptureResponse = {
+    status: 200,
+    headers: { "content-type": "text/html" },
+    body: `<html><head><title>Online casino bonus</title></head><body><p>Online casino, free spins, poker,
+      roulette, blackjack and slots. Claim your casino bonus and free spins now. Poker and roulette jackpot.</p></body></html>`,
+  };
+  const vampireFinding = (): Finding =>
+    makeFinding({
+      verdict: "vampire",
+      reasonCode: "parked",
+      confidence: 0.9,
+      evidence: { rdapRegistrationDate: new Date("2022-06-01T00:00:00Z") },
+    });
+  const caps = (...timestamps: string[]): CdxCapture[] => timestamps.map((timestamp) => ({ timestamp, status: 200, url: original }));
 
   it("pins a ghost to the 200 capture closest to linkedAt at 0.90, auto-apply", async () => {
     const wayback = makeFakeWayback({ captures: [{ timestamp: "20200215120000", status: 200, url: original }] });
@@ -759,7 +787,10 @@ describe("snapshotPin", () => {
 
   it("pins a vampire to the last capture before the domain changed hands", async () => {
     const registered = new Date("2022-06-01T00:00:00Z");
-    const wayback = makeFakeWayback({ captures: [{ timestamp: "20220401000000", status: 200, url: original }] });
+    const wayback = makeFakeWayback({
+      captures: [{ timestamp: "20220401000000", status: 200, url: original }],
+      byTimestamp: { "20220401000000": goodPage },
+    });
     const finding = makeFinding({
       verdict: "vampire",
       reasonCode: "domain-reregistered",
@@ -779,7 +810,10 @@ describe("snapshotPin", () => {
   it("pins a vampire to linkedAt when the registration date is older than the link", async () => {
     // Registered 2005, linked 2015, parked since 2020.
     const linked = new Date("2015-05-01T00:00:00Z");
-    const wayback = makeFakeWayback({ captures: [{ timestamp: "20150420000000", status: 200, url: original }] });
+    const wayback = makeFakeWayback({
+      captures: [{ timestamp: "20150420000000", status: 200, url: original }],
+      byTimestamp: { "20150420000000": goodPage },
+    });
     const finding = makeFinding({
       verdict: "vampire",
       reasonCode: "parked",
@@ -794,7 +828,10 @@ describe("snapshotPin", () => {
 
   it("pins a vampire to the registration date when it is after linkedAt", async () => {
     const registered = new Date("2022-06-01T00:00:00Z");
-    const wayback = makeFakeWayback({ captures: [{ timestamp: "20220401000000", status: 200, url: original }] });
+    const wayback = makeFakeWayback({
+      captures: [{ timestamp: "20220401000000", status: 200, url: original }],
+      byTimestamp: { "20220401000000": goodPage },
+    });
     const finding = makeFinding({
       verdict: "vampire",
       reasonCode: "domain-reregistered",
@@ -828,5 +865,82 @@ describe("snapshotPin", () => {
     });
     const c = await snapshotPin(ctxFor(finding, fakeVerifier({}), makePorts()));
     expect(c).toEqual({ url: "", confidence: 0.6, source: "unlink", autoApply: true });
+  });
+
+  it("skips a parked capture before the takeover and pins an older good one", async () => {
+    const wayback = makeFakeWayback({
+      captures: caps("20220501000000", "20210101000000"),
+      byTimestamp: { "20220501000000": parkedPage, "20210101000000": goodPage },
+    });
+    const c = await snapshotPin(ctxFor(vampireFinding(), fakeVerifier({}), makePorts({ wayback })));
+    expect(c).toEqual({
+      url: `https://web.archive.org/web/20210101000000/${original}`,
+      confidence: 0.9,
+      source: "snapshot-pin",
+      autoApply: true,
+    });
+    expect(wayback.fetched).toEqual(["20220501000000", "20210101000000"]);
+  });
+
+  it("skips a capture that the hijack detection calls spam", async () => {
+    const wayback = makeFakeWayback({
+      captures: caps("20220501000000", "20210101000000"),
+      byTimestamp: { "20220501000000": spamPage, "20210101000000": goodPage },
+    });
+    const c = await snapshotPin(ctxFor(vampireFinding(), fakeVerifier({}), makePorts({ wayback })));
+    expect(c?.url).toBe(`https://web.archive.org/web/20210101000000/${original}`);
+  });
+
+  it("reads at most three captures for one finding, then unlinks", async () => {
+    const wayback = makeFakeWayback({
+      captures: caps("20220501000000", "20220401000000", "20220301000000", "20220201000000"),
+      byTimestamp: {
+        "20220501000000": parkedPage,
+        "20220401000000": parkedPage,
+        "20220301000000": parkedPage,
+        "20220201000000": goodPage,
+      },
+    });
+    const c = await snapshotPin(ctxFor(vampireFinding(), fakeVerifier({}), makePorts({ wayback })));
+    expect(c).toEqual({ url: "", confidence: 0.9, source: "unlink", autoApply: true });
+    expect(wayback.fetched).toEqual(["20220501000000", "20220401000000", "20220301000000"]);
+  });
+
+  it("unlinks when every capture before the takeover is parked", async () => {
+    const wayback = makeFakeWayback({
+      captures: caps("20220501000000", "20210101000000"),
+      byTimestamp: { "20220501000000": parkedPage, "20210101000000": parkedPage },
+    });
+    const c = await snapshotPin(ctxFor(vampireFinding(), fakeVerifier({}), makePorts({ wayback })));
+    expect(c).toEqual({ url: "", confidence: 0.9, source: "unlink", autoApply: true });
+  });
+
+  it("unlinks when the archive cannot read the capture", async () => {
+    const wayback = makeFakeWayback({ captures: caps("20220501000000") });
+    const c = await snapshotPin(ctxFor(vampireFinding(), fakeVerifier({}), makePorts({ wayback })));
+    expect(c).toEqual({ url: "", confidence: 0.9, source: "unlink", autoApply: true });
+  });
+
+  it("keeps the seance capture of a hijacked page without reading it again", async () => {
+    const wayback = makeFakeWayback({ captures: caps("20220501000000") });
+    const finding = makeFinding({
+      verdict: "vampire",
+      reasonCode: "page-hijacked",
+      confidence: 0.9,
+      evidence: {
+        seance: {
+          snapshotTimestamp: "20200301000000",
+          snapshotUrl: `https://web.archive.org/web/20200301000000id_/${original}`,
+          drift: 0.9,
+          liveText: "",
+          archiveText: "",
+          wordDiff: "",
+        },
+      },
+    });
+    const c = await snapshotPin(ctxFor(finding, fakeVerifier({}), makePorts({ wayback })));
+    expect(c?.url).toBe(`https://web.archive.org/web/20200301000000/${original}`);
+    expect(wayback.fetched).toEqual([]);
+    expect(wayback.queries).toEqual([]);
   });
 });
