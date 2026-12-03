@@ -13,11 +13,14 @@
  *   - Resolves DNS for hostname-based URLs and filters every resolved address
  *     through `checkIp`.
  *   - Follows up to `maxHops` (default 10) redirects, re-running the guard
- *     on each Location URL before connecting.
- *   - Returns the final `HttpResponse` and the full redirect chain.
+ *     on each Location URL before connecting, and discards each hop's body.
+ *     With `followRedirects: false` it returns the first 3xx unfollowed.
+ *   - Returns the final `HttpResponse`, the redirect chain and `finalUrl`.
+ *   - Throws `SsrfError` with a `code` naming the reason for a refusal.
  */
 
 import { BlockList, isIPv4, isIPv6 } from "node:net";
+import { bareHostname, icannRegistrableDomain } from "../domain.js";
 import type { HttpRequestOptions, HttpResponse } from "../ports/http.js";
 import type { Ports } from "../ports/index.js";
 
@@ -96,6 +99,31 @@ function buildBlockList(): BlockList {
   bl.addSubnet("::ffff:240.0.0.0", 100, "ipv6");    // 240/4 reserved
   bl.addAddress("::ffff:255.255.255.255", "ipv6");  // limited broadcast mapped
 
+  // ── Special-purpose ranges that are not globally reachable ───────────────
+  //
+  // IPv4 (RFC 6890 registry) with their IPv4-mapped forms.
+  const specialV4: Array<[string, number]> = [
+    ["192.0.0.0", 24],    // IETF protocol assignments
+    ["192.0.2.0", 24],    // TEST-NET-1 documentation
+    ["198.18.0.0", 15],   // benchmarking
+    ["198.51.100.0", 24], // TEST-NET-2 documentation
+    ["203.0.113.0", 24],  // TEST-NET-3 documentation
+    ["192.88.99.0", 24],  // deprecated 6to4 relay anycast
+  ];
+  for (const [net, prefix] of specialV4) {
+    bl.addSubnet(net, prefix, "ipv4");
+    bl.addSubnet(`::ffff:${net}`, 96 + prefix, "ipv6");
+  }
+
+  // IPv6
+  bl.addSubnet("fec0::", 10, "ipv6");      // deprecated site-local
+  bl.addSubnet("2001::", 32, "ipv6");      // Teredo (embeds an IPv4 address)
+  bl.addSubnet("2001:db8::", 32, "ipv6");  // documentation
+  bl.addSubnet("100::", 64, "ipv6");       // discard-only
+  bl.addSubnet("64:ff9b:1::", 48, "ipv6"); // local-use NAT64 (RFC 8215)
+  bl.addSubnet("::", 96, "ipv6");          // IPv4-compatible (deprecated), includes :: and ::1
+  bl.addSubnet("::ffff:0:0:0", 96, "ipv6"); // IPv4-translated (RFC 2765 SIIT)
+
   return bl;
 }
 
@@ -172,12 +200,48 @@ function parseHostname(parsedUrl: URL): { isLiteral: true; ip: string } | { isLi
   return { isLiteral: false };
 }
 
+// ── Scheduler key ─────────────────────────────────────────────────────────────
+
+const WAYBACK_HOST = "web.archive.org";
+
+/**
+ * The Scheduler key for a hostname: its registrable domain (ICANN suffixes
+ * only, so `alice.github.io` and `bob.github.io` share `github.io`), which
+ * keeps the per-host limit across subdomains of one operator.
+ * `web.archive.org` keeps its full name so the Wayback slot applies.
+ * IP literals (with or without IPv6 brackets) and names with no registrable
+ * domain are keyed by themselves.
+ */
+export function schedulerKey(hostname: string): string {
+  const h = bareHostname(hostname);
+  if (h === WAYBACK_HOST) return WAYBACK_HOST;
+  if (isIPv4(h) || isIPv6(h)) return h;
+  return icannRegistrableDomain(h);
+}
+
 // ── guardedFetch ──────────────────────────────────────────────────────────────
 
+/** Why the guard refused a URL. Callers branch on this instead of the message. */
+export type SsrfErrorCode =
+  | "blocked-ip" // IP literal or resolved address in a blocked range
+  | "reserved-name" // RFC 2606/6761 reserved hostname
+  | "bad-scheme" // not http or https
+  | "invalid-url" // URL or redirect Location does not parse
+  | "dns-nxdomain" // the name does not exist
+  | "dns-nodata" // the name exists but has no A/AAAA records
+  | "dns-error"; // resolver failure (SERVFAIL, timeout, ...)
+
 export class SsrfError extends Error {
-  constructor(message: string) {
+  readonly code: SsrfErrorCode;
+
+  /**
+   * @param code Defaults to `blocked-ip` for callers that pass a message only.
+   *             Messages for `blocked-ip` start with `SSRF:`.
+   */
+  constructor(message: string, code: SsrfErrorCode = "blocked-ip") {
     super(message);
     this.name = "SsrfError";
+    this.code = code;
   }
 }
 
@@ -190,25 +254,70 @@ export class TooManyRedirectsError extends Error {
 
 export interface GuardedFetchResult {
   response: HttpResponse;
+  /** Followed hops only: each 3xx URL and its status, in order. */
   redirectChain: Array<{ url: string; status: number }>;
+  /** URL of `response`: the input URL, or the last redirect target followed. */
+  finalUrl: string;
+}
+
+export interface GuardedFetchOptions {
+  /** Maximum redirect hops before throwing TooManyRedirectsError. Default 10. */
+  maxHops?: number;
+  /**
+   * When false, a 3xx response is returned as is (its body unread) instead of
+   * being followed. Default true.
+   */
+  followRedirects?: boolean;
+}
+
+const DEFAULT_MAX_HOPS = 10;
+
+/**
+ * A response that can release its connection without reading the body.
+ * The production HttpClient returns these; other clients may not.
+ */
+export type DiscardableResponse = HttpResponse & { discard(): void };
+
+function isDiscardable(response: HttpResponse): response is DiscardableResponse {
+  return typeof (response as Partial<DiscardableResponse>).discard === "function";
+}
+
+/** Releases an unread response body; responses without discard() are left alone. */
+function release(response: HttpResponse): void {
+  if (!isDiscardable(response)) return;
+  try {
+    response.discard();
+  } catch {
+    // Releasing is best effort; the request timeout still bounds the socket.
+  }
 }
 
 /**
  * The single entry point for all outbound HTTP in packages/core.
  *
+ * DNS lookups run outside the Scheduler: they take neither a host permit nor
+ * the Wayback slot. Each HTTP request runs through the Scheduler keyed by
+ * `schedulerKey(hostname)`. Bodies of followed redirect hops are discarded
+ * at once so their sockets close.
+ *
  * @param url         The URL to fetch (must be http or https).
  * @param options     HTTP options excluding `approvedIps` (we fill that in).
  * @param ports       At minimum `http` and `dns` ports.
- * @param scheduler   Concurrency scheduler — wraps each network call.
- * @param maxHops     Maximum redirect hops before throwing (default 10).
+ * @param scheduler   Concurrency scheduler — wraps each HTTP request.
+ * @param maxHopsOrOptions  Maximum redirect hops (default 10), or GuardedFetchOptions.
  */
 export async function guardedFetch(
   url: string,
   options: Omit<HttpRequestOptions, "approvedIps">,
   ports: Pick<Ports, "http" | "dns">,
   scheduler: SchedulerLike,
-  maxHops = 10,
+  maxHopsOrOptions: number | GuardedFetchOptions = DEFAULT_MAX_HOPS,
 ): Promise<GuardedFetchResult> {
+  const opts: GuardedFetchOptions =
+    typeof maxHopsOrOptions === "number" ? { maxHops: maxHopsOrOptions } : maxHopsOrOptions;
+  const maxHops = opts.maxHops ?? DEFAULT_MAX_HOPS;
+  const followRedirects = opts.followRedirects ?? true;
+
   const redirectChain: Array<{ url: string; status: number }> = [];
   let currentUrl = url;
   let hopCount = 0;
@@ -219,12 +328,13 @@ export async function guardedFetch(
     try {
       parsedUrl = new URL(currentUrl);
     } catch {
-      throw new SsrfError(`Invalid URL: ${currentUrl}`);
+      throw new SsrfError(`Invalid URL: ${currentUrl}`, "invalid-url");
     }
 
     if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
       throw new SsrfError(
         `Scheme "${parsedUrl.protocol}" is not http or https`,
+        "bad-scheme",
       );
     }
 
@@ -232,6 +342,7 @@ export async function guardedFetch(
     if (isReservedName(parsedUrl.hostname)) {
       throw new SsrfError(
         `Hostname "${parsedUrl.hostname}" is a reserved name`,
+        "reserved-name",
       );
     }
 
@@ -244,23 +355,23 @@ export async function guardedFetch(
       if (!checkIp(hostInfo.ip)) {
         throw new SsrfError(
           `SSRF: IP literal ${hostInfo.ip} is in a blocked range`,
+          "blocked-ip",
         );
       }
       approvedIps = [hostInfo.ip];
     } else {
-      // DNS resolution
-      const dnsResult = await scheduler.run(parsedUrl.hostname, () =>
-        ports.dns.resolve(parsedUrl.hostname),
-      );
+      // DNS resolution, outside the Scheduler (no host permit, no Wayback slot).
+      const dnsResult = await ports.dns.resolve(parsedUrl.hostname);
 
       if (dnsResult.status === "nxdomain") {
-        throw new SsrfError(`DNS NXDOMAIN for ${parsedUrl.hostname}`);
+        throw new SsrfError(`DNS NXDOMAIN for ${parsedUrl.hostname}`, "dns-nxdomain");
       }
       if (dnsResult.status === "nodata" || dnsResult.status === "error") {
         throw new SsrfError(
           `DNS error for ${parsedUrl.hostname}: ${
             dnsResult.status === "error" ? dnsResult.message : "nodata"
           }`,
+          dnsResult.status === "error" ? "dns-error" : "dns-nodata",
         );
       }
 
@@ -269,29 +380,34 @@ export async function guardedFetch(
       if (blocked.length > 0) {
         throw new SsrfError(
           `SSRF: hostname ${parsedUrl.hostname} resolved to blocked IP(s): ${blocked.join(", ")}`,
+          "blocked-ip",
         );
       }
       if (dnsResult.addresses.length === 0) {
         throw new SsrfError(
           `DNS returned no addresses for ${parsedUrl.hostname}`,
+          "dns-nodata",
         );
       }
       approvedIps = dnsResult.addresses;
     }
 
-    // ── 4. HTTP fetch (through scheduler) ─────────────────────────────────
-    const etld1 = parsedUrl.hostname; // scheduler key (Task 7 will normalise to eTLD+1)
-    const response = await scheduler.run(etld1, () =>
-      ports.http.fetch(currentUrl, { ...options, approvedIps }),
+    // ── 4. HTTP fetch (through scheduler, keyed by registrable domain) ─────
+    const fetchUrl = currentUrl;
+    const response = await scheduler.run(schedulerKey(parsedUrl.hostname), () =>
+      ports.http.fetch(fetchUrl, { ...options, approvedIps }),
     );
 
     // ── 5. Redirect handling ───────────────────────────────────────────────
-    if (response.status >= 300 && response.status < 400) {
+    if (followRedirects && response.status >= 300 && response.status < 400) {
       const location = response.headers["location"] ?? response.headers["Location"];
       if (!location) {
         // No Location header — treat as final response.
-        return { response, redirectChain };
+        return { response, redirectChain, finalUrl: currentUrl };
       }
+
+      // The hop's body is never read; release its socket now.
+      release(response);
 
       // Record the current URL and its status in the chain before following the redirect.
       redirectChain.push({ url: currentUrl, status: response.status });
@@ -306,7 +422,7 @@ export async function guardedFetch(
       try {
         nextUrl = new URL(location, currentUrl).toString();
       } catch {
-        throw new SsrfError(`Invalid redirect Location: ${location}`);
+        throw new SsrfError(`Invalid redirect Location: ${location}`, "invalid-url");
       }
 
       currentUrl = nextUrl;
@@ -314,6 +430,6 @@ export async function guardedFetch(
     }
 
     // ── 6. Final response ─────────────────────────────────────────────────
-    return { response, redirectChain };
+    return { response, redirectChain, finalUrl: currentUrl };
   }
 }

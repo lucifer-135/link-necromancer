@@ -4,6 +4,7 @@
  */
 
 import type { Verdict, ReasonCode } from "./verdicts.js";
+import type { ExecutionKind } from "./exec/types.js";
 
 // ── Byte-range helper ─────────────────────────────────────────────────────────
 
@@ -23,12 +24,18 @@ export type OccurrenceKind =
   | "bare-url" // regex match in any text file
   | "html-href" // <a href>, <link href>
   | "html-src" // <img src>, <script src>, <source src>
-  | "pkg-field"; // package.json homepage / repository.url / bugs.url / funding
+  | "pkg-field" // package.json homepage / repository.url / bugs.url / funding
+  | "code-command" // URL in a shell command that runs or installs code (code block or inline code)
+  | "workflow-uses"; // GitHub Actions `uses:` in .github/workflows/*.{yml,yaml}
 
 // ── Occurrence ────────────────────────────────────────────────────────────────
 
 export interface Occurrence {
-  /** Parsed, percent-decoded URL (may differ from rawUrl for escaped/entity-encoded forms). */
+  /**
+   * URL as parsed from the source syntax: Markdown backslash escapes and HTML
+   * character references are resolved, so it may differ from rawUrl.
+   * Percent-encoding is never decoded; it is kept exactly as written.
+   */
   url: string;
   /** URL exactly as written in the source file. */
   rawUrl: string;
@@ -57,6 +64,12 @@ export interface Occurrence {
   linkText: string;
   /** From BlameProvider; undefined when unavailable. */
   linkedAt: Date | undefined;
+  /**
+   * Set when people execute or install what the URL points at (a `curl | sh`
+   * command, `git clone`, a package install, `<script src>`, a workflow
+   * `uses:`). Undefined for ordinary links. Such occurrences are never auto-fixed.
+   */
+  execution?: ExecutionKind;
 }
 
 // ── Evidence ──────────────────────────────────────────────────────────────────
@@ -74,6 +87,23 @@ export interface SeanceEvidence {
   archiveText: string;
   /** Unified diff produced by the `diff` package. */
   wordDiff: string;
+  /** Title of the live page: sanitised, at most 300 characters; null when it has none. */
+  liveTitle?: string | null;
+  /** Title of the archived capture: sanitised, at most 300 characters; null when it has none. */
+  archiveTitle?: string | null;
+}
+
+/** Drift measured against the `links.lock` fingerprint instead of a Wayback capture. */
+export interface ReferenceEvidence {
+  source: "links.lock";
+  /** YYYY-MM-DD the fingerprint was recorded. */
+  recordedAt: string;
+  /** 1 − estimated Jaccard between the live page and the fingerprint. */
+  drift: number;
+  /** Title stored in the lock entry. */
+  titleThen: string | null;
+  /** Title of the live page. */
+  titleNow: string | null;
 }
 
 export interface Evidence {
@@ -91,6 +121,16 @@ export interface Evidence {
   softProbeStatus?: number;
   /** Jaccard similarity between page and probe. */
   softProbeSimilarity?: number;
+  /** Set with vampire/namespace-available: the GitHub owner name no longer exists. */
+  githubOwner?: { name: string; status: "missing" };
+  /**
+   * Wayback history check for a dead link: `captured` when any capture exists,
+   * `never-captured` when the query returned none. Unset when the check did
+   * not run or failed.
+   */
+  archiveHistory?: "captured" | "never-captured";
+  /** Drift against `links.lock`, when the lock had a fingerprint for this URL. */
+  reference?: ReferenceEvidence;
 }
 
 // ── Verdict candidate ─────────────────────────────────────────────────────────
@@ -145,6 +185,11 @@ export interface Finding {
    * Carried forward so applySeance can re-resolve domain-reregistered after drift is known.
    */
   reRegistrationSignal: boolean;
+  /**
+   * Sorted, unique execution kinds across the occurrences; empty or absent
+   * when no occurrence runs code. Formatters list these findings first.
+   */
+  runsCode?: ExecutionKind[];
 }
 
 // ── Scan result ───────────────────────────────────────────────────────────────
@@ -171,4 +216,19 @@ export interface PatchSummary {
   patchedFiles: string[];
   /** Fixes below minConfidence or pointing at vampire domains. */
   skippedFixes: number;
+  /** One entry per URL replacement written (or, in a dry run, that would be). */
+  applied?: AppliedFix[];
+}
+
+/** A fix the patcher applied to one occurrence. */
+export interface AppliedFix {
+  /** POSIX-relative path from the scan root. */
+  file: string;
+  line: number;
+  oldUrl: string;
+  newUrl: string;
+  source: FixSource;
+  confidence: number;
+  verdict: Verdict;
+  reasonCode: ReasonCode;
 }

@@ -16,6 +16,12 @@ export interface TreeEntry {
   url: string;
 }
 
+/**
+ * Whether a GitHub user or organisation name is taken:
+ * `exists` (200), `missing` (404), `unknown` (anything else, or a failed call).
+ */
+export type GitHubOwnerStatus = "exists" | "missing" | "unknown";
+
 export interface GitHubClient {
   /** Returns blame ranges for a file using the GitHub GraphQL API. */
   graphqlBlame(
@@ -36,4 +42,11 @@ export interface GitHubClient {
     owner: string,
     repo: string,
   ): Promise<{ owner: string; repo: string }>;
+
+  /**
+   * REST `GET /users/{owner}`: 200 → `exists`, 404 → `missing`, anything else
+   * (403, 429, 5xx, network failure, a name GitHub cannot have) → `unknown`.
+   * Never throws.
+   */
+  ownerStatus(owner: string): Promise<GitHubOwnerStatus>;
 }

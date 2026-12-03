@@ -16,6 +16,8 @@ export type ReasonCode =
   | "domain-reregistered"
   | "parked"
   | "hostile-redirect"
+  /** GitHub owner name no longer exists; always unverified, confidence 0.6. */
+  | "namespace-available"
   // ghost
   | "http-404"
   | "http-410"
@@ -74,3 +76,45 @@ export const VERDICT_PRECEDENCE: readonly Verdict[] = [
 export function compareVerdicts(a: Verdict, b: Verdict): number {
   return VERDICT_PRECEDENCE.indexOf(a) - VERDICT_PRECEDENCE.indexOf(b);
 }
+
+/** The verdict each reason code belongs to (verdict table in verdict-rules.md). */
+export const REASON_CODE_VERDICT: Readonly<Record<ReasonCode, Verdict>> = Object.freeze({
+  "domain-available": "vampire",
+  "domain-reregistered": "vampire",
+  parked: "vampire",
+  "hostile-redirect": "vampire",
+  "namespace-available": "vampire",
+  "http-404": "ghost",
+  "http-410": "ghost",
+  "dns-nxdomain": "ghost",
+  "connection-refused": "ghost",
+  "soft-404": "zombie",
+  "redirect-to-root": "zombie",
+  "content-drift": "zombie",
+  "fragment-missing": "zombie",
+  "permanent-redirect": "wanderer",
+  "https-upgrade": "wanderer",
+  ok: "alive",
+  "http-403": "unknown",
+  "http-429": "unknown",
+  "http-999": "unknown",
+  "http-5xx": "unknown",
+  timeout: "unknown",
+  "tls-error": "unknown",
+  skipped: "unknown",
+});
+
+/**
+ * Reason-code priority inside the vampire verdict, highest first.
+ * namespace-available is the weakest signal and always comes last.
+ */
+export const VAMPIRE_REASON_ORDER: readonly ReasonCode[] = Object.freeze([
+  "domain-available",
+  "parked",
+  "hostile-redirect",
+  "domain-reregistered",
+  "namespace-available",
+] as const);
+
+/** Fixed confidence of vampire/namespace-available; such findings are always unverified. */
+export const NAMESPACE_AVAILABLE_CONFIDENCE = 0.6;
