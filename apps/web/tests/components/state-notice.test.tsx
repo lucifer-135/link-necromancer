@@ -26,6 +26,16 @@ describe("StateNotice", () => {
     expect(f).toContain("Clear filters");
   });
 
+  it("all-checked: a calm sentence with the real numbers, never the word partial", () => {
+    const html = render({ kind: "all-checked", checked: 583, compared: 25 });
+    expect(html).toContain("All 583 links were checked.");
+    expect(html).toContain("25 were compared with the archive; open any other link to compare it.");
+    expect(html.toLowerCase()).not.toContain("partial");
+    expect(render({ kind: "all-checked", checked: 1, compared: 1 })).toContain("The link was checked.");
+    expect(render({ kind: "all-checked", checked: 3, compared: 1 })).toContain("1 was compared with the archive;");
+    expect(render({ kind: "all-checked", checked: 1200, compared: 0 })).toContain("All 1,200 links were checked.");
+  });
+
   it("partial: every cause with its count, including an invalid lock", () => {
     const html = render({
       kind: "partial",

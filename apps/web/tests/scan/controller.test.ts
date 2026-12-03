@@ -20,12 +20,15 @@ function planOf(n: number): PlanResponse {
 
 type CheckScript = (body: CheckRequest, call: number) => CheckEvent[] | Error;
 
-function findingEvent(key: string, status = 404): CheckEvent {
+function findingEvent(key: string, status = 404, zombie = false): CheckEvent {
   const url = key.slice(0, -1);
+  const f = zombie
+    ? finding({ canonicalUrl: url, verdict: "zombie", reasonCode: "soft-404", confidence: 0.75, evidence: { httpStatus: 200 } })
+    : finding({ canonicalUrl: url, verdict: status === 200 ? "alive" : "ghost", reasonCode: status === 200 ? "ok" : "http-404", evidence: { httpStatus: status } });
   return {
     type: "finding",
     key,
-    finding: wire(finding({ canonicalUrl: url, verdict: status === 200 ? "alive" : "ghost", reasonCode: status === 200 ? "ok" : "http-404", evidence: { httpStatus: status } })),
+    finding: wire(f),
     checkedAt: "2026-01-10T08:00:00.000Z",
   };
 }
@@ -282,6 +285,8 @@ class GatedApi implements ScanApi {
   deciding = 0;
   maxDeciding = 0;
   recallGates: { query: RecallQuery; release(): void }[] = [];
+  /** Keys decided as zombies (200, soft-404) instead of by `status`. */
+  zombies = new Set<string>();
 
   constructor(
     readonly planResponse: PlanResponse,
@@ -339,6 +344,7 @@ class GatedApi implements ScanApi {
     this.maxDeciding = Math.max(this.maxDeciding, this.deciding);
     const allDecided = () => this.deciding--;
     const status = this.status;
+    const zombies = this.zombies;
     return (async function* () {
       try {
         for (let i = 0; i < body.targets.length; i++) {
@@ -346,7 +352,7 @@ class GatedApi implements ScanApi {
           const t = body.targets[i];
           decided(t.url);
           if (i === body.targets.length - 1) allDecided();
-          yield findingEvent(t.key, status(t.key));
+          yield findingEvent(t.key, status(t.key), zombies.has(t.key));
         }
         while (!ending) await new Promise<void>((r) => (wake = r));
         yield { type: "done" } as CheckEvent;
@@ -626,6 +632,35 @@ describe("concurrent checks and recalls", () => {
     const order = api.calls.filter((c) => c.kind === "recall").map((c) => c.query?.key);
     expect(order[0]).toBe(keyOfUrl(5, 6));
     expect(order.length).toBe(6);
+  });
+
+  it("keeps places for a zombie decided after 30 ghosts: ghosts use at most 10 recalls while checks run", async () => {
+    const api = new GatedApi(manyHosts(31, 31), () => 404, true);
+    const zombie = keyOfUrl(30, 31);
+    api.zombies.add(zombie);
+    const h = harness(api);
+    const done = runScan(h.ctx);
+    await flush();
+    expect(api.batches.map((b) => b.body.targets.length)).toEqual([20, 11]);
+    api.batches[0].release();
+    api.batches[1].release(10);
+    const recalls = () => api.calls.filter((c) => c.kind === "recall").map((c) => c.query?.key);
+    for (let i = 0; i < 40; i++) {
+      for (const g of api.recallGates.splice(0)) g.release();
+      await flush(2);
+    }
+    expect(recalls().length).toBe(10);
+    expect(recalls()).not.toContain(zombie);
+    expect(h.state().selected).toBe(keyOfUrl(0, 31));
+    api.batches[1].release();
+    await flush();
+    expect(recalls().at(-1)).toBe(zombie);
+    expect(api.calls.find((c) => c.query?.key === zombie)?.query?.want).toBe("both");
+    await drain(api, done);
+    expect(recalls().length).toBe(25);
+    expect(new Set(recalls()).size).toBe(25);
+    expect(h.state().autoRecalls).toBe(25);
+    expect(h.state().selected).toBe(keyOfUrl(0, 31));
   });
 });
 

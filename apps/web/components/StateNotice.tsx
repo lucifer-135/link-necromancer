@@ -1,6 +1,8 @@
 /**
  * Every page state in plain words, with the action that fits
- * (Requirements 12.4, 12.5, 13.4, 13.6, 14.1–14.7, 19.3). Notices are not live
+ * (Requirements 12.4, 12.5, 13.4, 13.6, 14.1–14.7, 19.3). A scan whose only
+ * open point is links not compared with the archive is not partial: it gets
+ * the calm "all-checked" notice. Notices are not live
  * regions; the scan screen announces changes through its one live region.
  */
 
@@ -20,6 +22,8 @@ export type Notice =
   | { kind: "all-alive"; count: number }
   | { kind: "filtered-empty" }
   | { kind: "partial"; causes: { cause: PartialCause; count: number }[] }
+  /** Every link checked; the only open point is links not compared with the archive. */
+  | { kind: "all-checked"; checked: number; compared: number }
   | { kind: "error"; code: string; message: string; kept: number; actions: NoticeAction[] }
   | { kind: "rate-limited"; limit: "scans" | "requests" | "github"; retryAfterS: number; actions: NoticeAction[] }
   | { kind: "cancelled"; checked: number; total: number; canResume: boolean }
@@ -98,6 +102,17 @@ export function causeText(cause: PartialCause, count: number): string {
   }
 }
 
+/** "All 583 links were checked." */
+export function allCheckedTitle(checked: number): string {
+  return checked === 1 ? "The link was checked." : `All ${links(checked)} were checked.`;
+}
+
+/** "25 were compared with the archive; open any other link to compare it." */
+export function comparedText(compared: number): string {
+  if (compared === 0) return "None was compared with the archive yet; open a link to compare it.";
+  return `${n(compared)} ${was(compared)} compared with the archive; open any other link to compare it.`;
+}
+
 const LIMIT_TEXT = {
   scans: "This server allows 3 scans per visitor every 10 minutes.",
   requests: "This server limits how many links one visitor can check every 10 minutes.",
@@ -174,6 +189,12 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
       );
     case "filtered-empty":
       return <Frame title="No links match these filters." actions={<Button label="Clear filters" onClick={h.onClearFilters} />} />;
+    case "all-checked":
+      return (
+        <Frame title={allCheckedTitle(notice.checked)}>
+          <p className="text-sm text-muted">{comparedText(notice.compared)}</p>
+        </Frame>
+      );
     case "partial":
       return (
         <Frame title="This result is partial">

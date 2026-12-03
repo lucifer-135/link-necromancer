@@ -11,6 +11,7 @@ import {
   filtersToQuery,
   ledgerRows,
   partialCauses,
+  isPartial,
   progress,
   toggleCounter,
   type LedgerRow,
@@ -215,5 +216,17 @@ describe("partialCauses and comparisonFor", () => {
     expect(comparisonFor(s, keyFor(0))?.then).toEqual({ kind: "missing", why: "over-budget" });
     expect(partialCauses(s)).toContainEqual({ cause: "recall-over-budget", count: 1 });
     expect(comparisonFor(s, "missing")).toBeUndefined();
+  });
+
+  it("does not call a scan partial when the only open point is links not compared with the archive", () => {
+    let s = build(
+      Array.from({ length: 2 }, () => ({ state: "decided" as const, verdict: "ghost" as Verdict, confidence: 1, runsCode: false, file: 0 })),
+    );
+    s = scanReducer(s, { type: "recall-queued", keys: [keyFor(1)] });
+    s = scanReducer(s, { type: "phase", phase: "done" });
+    expect(partialCauses(s).map((c) => c.cause)).toEqual(["recall-over-budget"]);
+    expect(isPartial(s)).toBe(false);
+    s = scanReducer(s, { type: "cancelled" });
+    expect(isPartial(s)).toBe(true);
   });
 });

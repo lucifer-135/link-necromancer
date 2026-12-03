@@ -2,7 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Verdict } from "@link-necromancer/core/pure";
 import type { PlanTarget } from "../../lib/api-types";
-import { nextRecall, pickRecalls, recallMode } from "../../lib/scan/recall-queue";
+import { LIMITS } from "../../lib/config";
+import { acceptWhileChecking, nextRecall, pickRecalls, recallMode } from "../../lib/scan/recall-queue";
 import { LEDGER_ORDER } from "../../lib/scan/selectors";
 import type { Entry, RecallState } from "../../lib/scan/state";
 import { finding, occurrence, target } from "../helpers/scan-data";
@@ -67,8 +68,11 @@ describe("pickRecalls", () => {
         expect(picked.length).toBe(Math.min(budget, eligible.length));
         const sortKey = (k: string) => {
           const e = entries.get(k);
+          const v = e?.finding.verdict ?? "alive";
+          const tier = v !== "ghost" && (v === "zombie" || e?.finding.reRegistrationSignal) ? 0 : v === "vampire" ? 1 : v === "ghost" ? 2 : 3;
           return [
-            LEDGER_ORDER.indexOf(e?.finding.verdict ?? "alive"),
+            tier,
+            LEDGER_ORDER.indexOf(v),
             e?.finding.occurrences.some((o) => o.execution) ? 0 : 1,
             e?.finding.reRegistrationSignal ? 0 : 1,
             byKey.get(k)?.linkedAt ?? "",
@@ -105,6 +109,65 @@ describe("pickRecalls", () => {
     expect(pickRecalls(entries, targets, 25)).toEqual([keys[4], keys[2], keys[1], keys[0]]);
     expect(pickRecalls(entries, targets, 1)).toEqual([keys[4]]);
     expect(pickRecalls(entries, targets, 25, (e) => e.finding.verdict === "ghost")).toEqual([keys[2], keys[1], keys[0]]);
+  });
+
+  it("puts zombies and re-registration signals before vampires and ghosts, and the rest last", () => {
+    const at = (i: number) => `https://${"abcdefg"[i]}.example/#`;
+    const targets = [2015, 2016, 2017, 2018, 2019, 2020, 2021].map((y, i) => target({ key: at(i), linkedAt: `${y}-01-01T00:00:00.000Z` }));
+    const entries = new Map([
+      [at(0), entry(at(0), { verdict: "alive" })],
+      [at(1), entry(at(1))],
+      [at(2), entry(at(2), { verdict: "vampire" })],
+      [at(3), entry(at(3), { verdict: "zombie" })],
+      [at(4), entry(at(4), { verdict: "alive", rereg: true })],
+      [at(5), entry(at(5), { rereg: true })],
+      [at(6), entry(at(6), { verdict: "wanderer" })],
+    ]);
+    expect(pickRecalls(entries, targets, 25)).toEqual([at(3), at(4), at(2), at(5), at(1), at(6), at(0)]);
+  });
+});
+
+describe("acceptWhileChecking", () => {
+  it("takes zombies, re-registration signals, vampires and ghosts, ghosts only until they used 10 recalls", () => {
+    expect(LIMITS.recallGhostsWhileChecking).toBe(10);
+    const k = "https://a.example/#";
+    const verdicts: Verdict[] = ["vampire", "ghost", "zombie", "wanderer", "unknown", "alive"];
+    const open = verdicts.filter((v) => acceptWhileChecking(9)(entry(k, { verdict: v })));
+    expect(open).toEqual(["vampire", "ghost", "zombie"]);
+    expect(verdicts.filter((v) => acceptWhileChecking(10)(entry(k, { verdict: v })))).toEqual(["vampire", "zombie"]);
+    expect(acceptWhileChecking(10)(entry(k, { verdict: "alive", rereg: true }))).toBe(true);
+    expect(acceptWhileChecking(10)(entry(k, { verdict: "ghost", rereg: true }))).toBe(false);
+  });
+
+  it("with 30 ghosts decided first and one zombie decided last, the zombie still gets a place", () => {
+    const keys = Array.from({ length: 31 }, (_, i) => `https://g${i}.example/#`);
+    const targets = keys.map((key, i) => target({ key, linkedAt: new Date(Date.UTC(2018, 0, 1 + i)).toISOString() }));
+    const entries = new Map<string, Entry>();
+    let used = 0;
+    let ghosts = 0;
+    const picked: string[] = [];
+    const take = () => {
+      for (;;) {
+        const [key] = pickRecalls(entries, targets, LIMITS.recallAuto - used > 0 ? 1 : 0, acceptWhileChecking(ghosts));
+        if (key === undefined) return;
+        const e = entries.get(key);
+        if (!e) return;
+        used++;
+        if (e.finding.verdict === "ghost") ghosts++;
+        picked.push(key);
+        entries.set(key, { ...e, recall: { status: "failed" } });
+      }
+    };
+    for (const key of keys.slice(0, 30)) {
+      entries.set(key, entry(key));
+      take();
+    }
+    expect(picked.length).toBe(10);
+    entries.set(keys[30], entry(keys[30], { verdict: "zombie" }));
+    take();
+    expect(picked.at(-1)).toBe(keys[30]);
+    expect(LIMITS.recallAuto - used).toBe(14);
+    expect(pickRecalls(entries, targets, LIMITS.recallAuto - used)).toEqual(keys.slice(10, 24));
   });
 });
 

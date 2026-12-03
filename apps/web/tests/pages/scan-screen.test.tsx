@@ -87,9 +87,25 @@ describe("ScanScreenView", () => {
     expect(ledger).toBeLessThan(comparison);
   });
 
+  it("on a phone puts the header buttons below the repository name, which breaks at the slash and hyphens, not inside words", () => {
+    const html = render(props(withGhost()));
+    const h1 = /<h1 class="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(h1).toContain("break-words");
+    expect(h1).not.toContain("anywhere");
+    expect(html).toMatch(/<div class="[^"]*\bbasis-full\b[^"]*\bsm:basis-0\b[^"]*"><a href="\/"/);
+    expect(html).toMatch(/<div class="[^"]*\bml-auto\b[^"]*"><button[^>]*>Cancel scan/);
+  });
+
+  it("keeps the Filters button beside the verdict chips without covering one", () => {
+    const html = render(props(withGhost()));
+    const group = /<div role="group" aria-label="Show only" class="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(group).toContain("-ml-4");
+    expect(group).not.toMatch(/(^|\s)-mx-4(\s|$)/);
+  });
+
   it("names the repository and the commit in the header, as text", () => {
     const html = render(props(withGhost()));
-    expect(html).toMatch(/<h1[^>]*>octocat\/haunted-docs<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>octocat\/<wbr\/>haunted-docs<\/h1>/);
     expect(html).toContain(PLAN.repo.commitSha.slice(0, 7));
     expect(html).toContain('href="/"');
   });
@@ -217,7 +233,7 @@ describe("scan page /scan/<owner>/<repo>", () => {
     vi.stubEnv("NECRO_SERVER_SECRET", "s".repeat(48));
     vi.stubEnv("GITHUB_TOKEN", "ghp_scanPageToken");
     const html = await page("octocat", "Hello-World", { v: "ghost" });
-    expect(html).toMatch(/<h1[^>]*>octocat\/Hello-World<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>octocat\/<wbr\/>Hello-World<\/h1>/);
     expect(html).toContain(">Skip to comparison</a>");
     expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Ghost/);
     expect(html).not.toContain("ghp_scanPageToken");
@@ -266,6 +282,36 @@ describe("noticesFor", () => {
     const alive = finding({ verdict: "alive", reasonCode: "ok", confidence: 1, evidence: { httpStatus: 200 } });
     const s = reduce([{ type: "plan-ready", plan: plan({}, [occA]) }, { type: "finding", key: KEY_A, finding: alive, checkedAt: "x", provenance: live }, { type: "phase", phase: "done" }]);
     expect(noticesFor({ ...base, state: s })).toContainEqual({ kind: "all-alive", count: 1 });
+  });
+
+  it("says calmly that every link was checked when the only open point is links not compared", () => {
+    const recalled = reduce([
+      { type: "plan-ready", plan: PLAN },
+      { type: "finding", key: KEY_A, finding: finding(), checkedAt: "x", provenance: live },
+      { type: "finding", key: KEY_B, finding: finding({ canonicalUrl: "https://b.example.com/x" }), checkedAt: "x", provenance: live },
+      { type: "recall-queued", keys: [KEY_A] },
+      { type: "recall-started", key: KEY_A, auto: true },
+      { type: "recall-done", key: KEY_A, response: { key: KEY_A, want: "then", archive: { status: "ok" } }, provenance: live },
+    ]);
+    expect(kinds(noticesFor({ ...base, state: recalled }))).not.toContain("all-checked");
+    const done = scanReducer(recalled, { type: "phase", phase: "done" });
+    const n = noticesFor({ ...base, state: done });
+    expect(n).toContainEqual({ kind: "all-checked", checked: 2, compared: 1 });
+    expect(kinds(n)).not.toContain("partial");
+    const html = render(props(done, { notices: n }));
+    expect(html).toContain("All 2 links were checked.");
+    expect(html).not.toContain("This result is partial");
+
+    const gap = scanReducer(done, { type: "unchecked", key: "https://c.example/#", reason: "request-failed" });
+    const withGap = noticesFor({ ...base, state: gap });
+    expect(kinds(withGap)).not.toContain("all-checked");
+    expect(withGap.find((x) => x.kind === "partial")).toEqual({
+      kind: "partial",
+      causes: [
+        { cause: "unchecked-request-failed", count: 1 },
+        { cause: "recall-over-budget", count: 1 },
+      ],
+    });
   });
 
   it("lists partial causes with counts, without repeating the cancellation", () => {

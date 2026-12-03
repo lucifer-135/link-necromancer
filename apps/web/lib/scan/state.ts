@@ -78,6 +78,8 @@ export interface ScanState {
   recallPlanned: boolean;
   /** Recalls started from the automatic budget (25 per scan), not counting the user's selections. */
   autoRecalls: number;
+  /** Of `autoRecalls`, those that went to ghosts (at most 10 while checks run, `recall-queue.ts`). */
+  autoGhostRecalls: number;
 }
 
 export type ScanEvent =
@@ -111,6 +113,7 @@ export function initialScanState(): ScanState {
     fixLog: new Map(),
     recallPlanned: false,
     autoRecalls: 0,
+    autoGhostRecalls: 0,
   };
 }
 
@@ -157,9 +160,26 @@ function applyRecall(entry: Entry, response: RecallResponse, provenance: Provena
  */
 function followTop(s: ScanState): ScanState {
   if (s.selectedBy === "user") return s;
+  // A row that rose to vampire after its comparison stays on screen until the user chooses.
+  if (s.selected !== undefined && isRisenVampire(s.entries.get(s.selected))) return s;
   const top = rowsOf(s).sort(compareRows)[0];
   if (!top || top.status !== "decided" || top.verdict === "alive" || top.key === s.selected) return s;
   return { ...s, selected: top.key, autoSelected: true, selectedBy: "auto" };
+}
+
+function isRisenVampire(e: Entry | undefined): boolean {
+  return e !== undefined && e.finding.verdict === "vampire" && e.previousVerdict !== undefined && e.previousVerdict !== "vampire";
+}
+
+/** True when the recall of `key` just turned its verdict into vampire. */
+function risenToVampire(before: ScanState, after: ScanState, key: string): boolean {
+  return before.entries.get(key)?.finding.verdict !== "vampire" && isRisenVampire(after.entries.get(key));
+}
+
+/** Shows the row whose verdict rose to vampire, unless the user chose a row. */
+function showRisen(s: ScanState, key: string): ScanState {
+  if (s.selectedBy === "user" || s.selected === key) return s;
+  return { ...s, selected: key, autoSelected: true, selectedBy: "auto" };
 }
 
 /** With every decided finding alive, selects the oldest linked one so a comparison shows. */
@@ -274,10 +294,14 @@ export function scanReducer(s: ScanState, e: ScanEvent): ScanState {
     }
     case "recall-started": {
       const next = setRecall(s, e.key, { status: "running" }, (r) => r.status !== "running");
-      return e.auto && next !== s ? { ...next, autoRecalls: next.autoRecalls + 1 } : next;
+      if (!e.auto || next === s) return next;
+      const ghost = next.entries.get(e.key)?.finding.verdict === "ghost";
+      return { ...next, autoRecalls: next.autoRecalls + 1, autoGhostRecalls: next.autoGhostRecalls + (ghost ? 1 : 0) };
     }
-    case "recall-done":
-      return followTop(updateEntry(s, e.key, (x) => applyRecall(x, e.response, e.provenance)));
+    case "recall-done": {
+      const next = updateEntry(s, e.key, (x) => applyRecall(x, e.response, e.provenance));
+      return risenToVampire(s, next, e.key) ? showRisen(next, e.key) : followTop(next);
+    }
     case "recall-failed":
       return setRecall(s, e.key, { status: "failed" }, (r) => r.status !== "done");
     case "selected":

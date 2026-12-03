@@ -230,6 +230,70 @@ describe("scanReducer", () => {
     expect(s.selected).toBe(keyFor(1));
   });
 
+  function risingScan(): ScanState {
+    const hijackable = finding({
+      canonicalUrl: urlFor(1),
+      verdict: "zombie",
+      reasonCode: "soft-404",
+      confidence: 0.75,
+      evidence: { httpStatus: 200 },
+      reRegistrationSignal: true,
+      candidates: [{ verdict: "zombie", reasonCode: "soft-404", confidence: 0.75 }],
+    });
+    return run(
+      [
+        { type: "finding", key: keyFor(0), finding: findingFor(0, "vampire", 0.95), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live },
+        { type: "finding", key: keyFor(1), finding: hijackable, checkedAt: "2026-01-10T00:00:00.000Z", provenance: live },
+      ],
+      ready(2),
+    );
+  }
+  const rise = (s: ScanState) =>
+    scanReducer(s, { type: "recall-done", key: keyFor(1), response: recallBoth(keyFor(1), seanceEvidence({ drift: 0.9 })), provenance: live });
+
+  it("shows a row whose verdict rose to vampire after a comparison, and keeps it while findings arrive", () => {
+    let s = risingScan();
+    expect(s.selected).toBe(keyFor(0));
+    s = rise(s);
+    expect(s.entries.get(keyFor(1))?.finding.verdict).toBe("vampire");
+    expect(s.entries.get(keyFor(1))?.previousVerdict).toBe("zombie");
+    expect(s.selected).toBe(keyFor(1));
+    expect(s.selectedBy).toBe("auto");
+    s = scanReducer(s, { type: "finding", key: keyFor(0), finding: findingFor(0, "vampire", 0.99), checkedAt: "2026-01-10T00:00:05.000Z", provenance: live });
+    expect(s.selected).toBe(keyFor(1));
+  });
+
+  it("never takes away a row the user chose when a verdict rises to vampire", () => {
+    let s = scanReducer(risingScan(), { type: "selected", key: keyFor(0) });
+    s = rise(s);
+    expect(s.entries.get(keyFor(1))?.finding.verdict).toBe("vampire");
+    expect(s.selected).toBe(keyFor(0));
+    expect(s.selectedBy).toBe("user");
+  });
+
+  it("counts the automatic recalls that went to ghosts", () => {
+    let s = run(
+      [
+        { type: "finding", key: keyFor(0), finding: findingFor(0, "ghost"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live },
+        { type: "finding", key: keyFor(1), finding: findingFor(1, "zombie"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live },
+        { type: "finding", key: keyFor(2), finding: findingFor(2, "ghost"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live },
+      ],
+      ready(3),
+    );
+    expect(s.autoGhostRecalls).toBe(0);
+    s = run(
+      [
+        { type: "recall-started", key: keyFor(0), auto: true },
+        { type: "recall-started", key: keyFor(0), auto: true },
+        { type: "recall-started", key: keyFor(1), auto: true },
+        { type: "recall-started", key: keyFor(2) },
+      ],
+      s,
+    );
+    expect(s.autoRecalls).toBe(2);
+    expect(s.autoGhostRecalls).toBe(1);
+  });
+
   it("a recall that did not run leaves the finding unchanged", () => {
     let s = run([{ type: "finding", key: keyFor(0), finding: findingFor(0, "alive"), checkedAt: "2026-01-10T00:00:00.000Z", provenance: live }], ready(1));
     const failed = run([{ type: "recall-started", key: keyFor(0) }, { type: "recall-failed", key: keyFor(0) }], s);

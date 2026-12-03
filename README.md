@@ -2,7 +2,7 @@
 
 Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.
 
-![The then-and-now web app. On the left, the archived copy of the page from the day it was linked: an article about preparing for system design interviews. On the right, the same address today: an advert for a betting site. Above them, the verdict vampire with the reason page hijacked.](docs/images/then-and-now.png)
+![The then-and-now web app. On the left, the archived copy of the page from 11 August 2018 (the link was added on 20 September 2017): an article about preparing for system design interviews. On the right, the same address today: an advert for a betting site. Above them, the verdict vampire with the reason page hijacked.](docs/images/then-and-now.png)
 
 *The landing page of the then-and-now web app. A very popular interview guide on GitHub links to an article about system design interviews, and the same address is now an offshore betting site. The capture date and commit are added together with the picture.*
 

@@ -309,10 +309,21 @@ export function partialCauses(s: ScanState): { cause: PartialCause; count: numbe
   return out;
 }
 
-/** True when the scan did not decide every target (exports are then partial). */
+/**
+ * True when the scan left a real gap: a target not decided, a file not read,
+ * a cap or an invalid lock, or a cancellation (exports are then partial).
+ * Links that were checked but not compared with the archive are no gap.
+ */
 export function isPartial(s: ScanState): boolean {
   const p = progress(s);
-  return p.unchecked > 0 || p.pending > 0 || s.phase === "cancelled" || partialCauses(s).length > 0;
+  return p.unchecked > 0 || p.pending > 0 || s.phase === "cancelled" || partialCauses(s).some((c) => c.cause !== "recall-over-budget");
+}
+
+/** Decided links whose archive comparison came back (not "archive unavailable"). */
+export function comparedCount(s: ScanState): number {
+  let n = 0;
+  for (const e of s.entries.values()) if (e.recall.status === "done" && e.recall.response.reason !== "archive-unavailable") n++;
+  return n;
 }
 
 /** Live-region text for a selection change: "Showing: Vampire, README.md line 14". */

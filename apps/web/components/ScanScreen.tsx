@@ -19,6 +19,7 @@ import { openRequestLimit, recallNow, resumeScan, runScan, selectionChanged, typ
 import { createDemoHooks, toSavedData, validateSavedScan, type SavedScan } from "../lib/scan/demo";
 import {
   comparisonFor,
+  comparedCount,
   counters,
   filesWithFindings,
   filtersFromQuery,
@@ -146,7 +147,9 @@ export function noticesFor(i: NoticeInput): Notice[] {
 
   if (s.phase !== "planning") {
     const causes = partialCauses(s).filter((c) => c.cause !== "cancelled");
-    if (causes.length > 0) out.push({ kind: "partial", causes });
+    // Links checked but not compared are no gap: with nothing else open, say so calmly.
+    if (causes.length > 0 && isPartial(s)) out.push({ kind: "partial", causes });
+    else if (s.phase === "done" && causes.length > 0) out.push({ kind: "all-checked", checked: p.decided, compared: comparedCount(s) });
   }
   return out;
 }
@@ -213,15 +216,18 @@ export function ScanScreenView(props: ScanScreenViewProps) {
 
       <header className="border-b border-rule bg-ground">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 pb-3 md:px-8">
-          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
+          {/* Below 640 px the name takes the whole line and the buttons go below it, at the right. */}
+          <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 gap-y-1 sm:basis-0 sm:flex-1">
             <a href="/" className="text-sm font-semibold text-ink underline decoration-rule underline-offset-2 hover:decoration-ink">
               Link Necromancer
             </a>
             <span aria-hidden="true" className="text-muted">
               ·
             </span>
-            <h1 className="min-w-0 text-xl [overflow-wrap:anywhere] text-ink">
-              {props.owner}/{props.repo}
+            {/* Breaks after the slash and at hyphens; inside a word only when the word alone is wider than the line. */}
+            <h1 className="min-w-0 text-xl break-words text-ink">
+              {props.owner}/<wbr />
+              {props.repo}
             </h1>
             {plan ? (
               <span className="font-mono text-sm text-muted">
@@ -231,7 +237,7 @@ export function ScanScreenView(props: ScanScreenViewProps) {
               </span>
             ) : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {isRunning(state) ? (
               <button type="button" onClick={props.onCancel} className={BUTTON}>
                 Cancel scan

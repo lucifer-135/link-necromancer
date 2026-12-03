@@ -17,6 +17,8 @@ export const LIMITS = {
   batchSize: 20,
   perHostPerBatch: 4,
   recallAuto: 25,
+  /** Automatic recalls ghosts may take while checks run, so places remain for zombies decided later. */
+  recallGhostsWhileChecking: 10,
   planDeadlineMs: 150_000,
   checkDeadlineMs: 120_000,
   fixDeadlineMs: 200_000,

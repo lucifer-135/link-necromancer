@@ -11,9 +11,11 @@
  *   A pending row the user selects moves to the front of the queue; when
  *   every batch slot is busy it goes out alone as one extra request.
  *   Time-limited targets are re-batched once at the end.
- * - Recalls: one automatic recall at a time, the most severe finding first
- *   (dead verdicts while checks run, the rest of the budget of 25 once they
- *   end), plus one lane for the row on screen. The row on screen is always
+ * - Recalls: one automatic recall at a time (order in `recall-queue.ts`:
+ *   zombies and re-registration signals, vampires, then ghosts; while checks
+ *   run ghosts take at most 10 of the budget of 25, and once they end the
+ *   rest of the budget goes in the same order), plus one lane for the row on
+ *   screen. The row on screen is always
  *   recalled first, whoever chose it: a row the page chose goes in the
  *   automatic lane when it is free, else in the second lane; a row the user
  *   chose goes in the second lane, outside the budget.
@@ -25,13 +27,12 @@
  * before every send, so nothing is sent once the scan is cancelled.
  */
 
-import type { Verdict } from "@link-necromancer/core/pure";
 import type { CheckEvent, PlanResponse, PlanTarget, RecallResponse } from "../api-types";
 import type { Provenance } from "../compare/comparison";
 import { LIMITS } from "../config";
 import { decodeFinding } from "../wire";
 import { ApiError, type ScanApi } from "./api-client";
-import { nextRecall, pickRecalls, recallMode } from "./recall-queue";
+import { acceptWhileChecking, nextRecall, pickRecalls, recallMode } from "./recall-queue";
 import type { ScanEvent, ScanState } from "./state";
 
 /** Hooks the demo scan uses to fall back on the saved result (Requirement 13). */
@@ -73,7 +74,6 @@ export function openRequestLimit(protocol: string | undefined): number {
 }
 
 const LIVE: Provenance = { source: "live" };
-const DEAD: ReadonlySet<Verdict> = new Set<Verdict>(["vampire", "ghost", "zombie"]);
 
 class Stop extends Error {}
 
@@ -420,7 +420,8 @@ class Run {
     const busy = (k: string) => k === this.shownRunning || k === this.autoRunning;
     if (this.pass !== "done") {
       if (s.autoRecalls >= LIMITS.recallAuto) return undefined;
-      return pickRecalls(s.entries, this.plan.targets, 1, (e) => DEAD.has(e.finding.verdict) && !busy(e.key))[0];
+      const accept = acceptWhileChecking(s.autoGhostRecalls);
+      return pickRecalls(s.entries, this.plan.targets, 1, (e) => accept(e) && !busy(e.key))[0];
     }
     const order = (this.recallOrder ?? []).filter((k) => !busy(k));
     return nextRecall(order, undefined, s.entries, this.eligible);
@@ -432,11 +433,12 @@ class Run {
     return nextRecall([], key, this.ctx.getState().entries, this.eligible) === key;
   }
 
-  /** Whether a recall of the row on screen counts against the automatic budget of 25. */
+  /** Whether a recall of the row on screen counts against the automatic budget of 25 (and the ghosts' 10 while checks run). */
   private budgeted(key: string, s: ScanState): boolean {
     if (s.selectedBy === "user") return false;
     if (this.pass === "done") return (this.recallOrder ?? []).includes(key);
-    return s.autoRecalls < LIMITS.recallAuto;
+    const entry = s.entries.get(key);
+    return s.autoRecalls < LIMITS.recallAuto && entry !== undefined && (entry.finding.verdict !== "ghost" || acceptWhileChecking(s.autoGhostRecalls)(entry));
   }
 
   private startRecall(key: string, lane: "auto" | "shown", auto: boolean): void {

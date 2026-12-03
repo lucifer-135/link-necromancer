@@ -33,11 +33,12 @@ export interface CounterBarProps {
 export function CounterBar({ counts, active, onToggle, label = "Show only" }: CounterBarProps) {
   // Unchecked only appears once a target is unchecked (or while its filter is on), so the row fits at 1280 px.
   const keys = COUNTER_KEYS.filter((k) => k !== "unchecked" || counts.unchecked > 0 || active.includes(k));
+  // Below 640 px the chips run to the screen's left edge but stop at the right edge of their own box, so the Filters button beside them never covers one.
   return (
     <div
       role="group"
       aria-label={label}
-      className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto scrollbar-none px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+      className="-ml-4 flex snap-x snap-mandatory scroll-pl-4 gap-2 overflow-x-auto scrollbar-none pl-4 sm:ml-0 sm:flex-wrap sm:overflow-visible sm:pl-0"
     >
       {keys.map((k) => {
         const pressed = active.includes(k);
