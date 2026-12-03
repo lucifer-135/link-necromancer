@@ -97,11 +97,14 @@ export interface LockFile { lockfileVersion: 1; links: Map<string, LockEntry> }
 export interface LockObservation {
   canonicalUrl: string;
   linkedAt: Date | null;
-  ok: boolean;                  // final 200, text/html or text/plain, verdict not unknown
+  ok: boolean;                  // final 200, text/html or text/plain, verdict alive or wanderer (R1.4)
   finalUrl: string | null;
   title: string | null;
   fingerprint: Fingerprint | null;
   snapshot: LockSnapshot | null | 'not-queried';
+  verdict?: Verdict;            // verdict of the check; absent when no check ran
+  reasonCode?: ReasonCode;
+  notVerified?: boolean;        // answered 200 but not recorded under R1.4 (R1.9)
 }
 export type LockProblem =
   | { kind: 'missing'; canonicalUrl: string; occurrences: Array<{ file: string; line: number }> }
@@ -160,11 +163,11 @@ export function checkLock(lock: LockFile | null, bytes: Uint8Array | null,
 ```typescript
 export function observePage(target: { canonicalUrl: string; linkedAt: Date | null },
   ports: Ports, runtime: Required<Pick<Runtime, 'cache' | 'scheduler'>> & { signal?: AbortSignal },
-  opts: { archive: boolean; timeoutMs: number }): Promise<LockObservation>;
+  opts: { archive: boolean; timeoutMs: number; seance?: SeanceConfig; acceptContentDrift?: boolean }): Promise<LockObservation>;
 ```
 
-1. It runs core `checkUrls([{ url, linkedAt }], { seance: { enabled: false } }, ports, runtime)` to get the verdict, the final hop and the redirect chain (C11).
-2. If the result is `ok` (R1.4), it reads the buffered body via a cached `guardedFetch` of the final URL, extracts main text with `seance/readability.ts`, and computes `sketchText`. The title is Readability's title (or `<title>`) with control and bidi characters removed, whitespace collapsed, and the length capped at 300.
+1. It runs the core classifier (`createClassifier`: Steps 1–8, then Phase C) on the URL with `linkedAt`, so the re-registration check applies. With `opts.archive` and a known `linkedAt` it also runs the séance for a final 200 HTML page; `opts.seance` supplies `driftThreshold`. A séance that does not run (no archive access, no date, or an archive failure) leaves the other checks to decide, so an unverified re-registration stays `vampire`. No History_Check runs. The observation carries the verdict and reason code.
+2. The result is `ok` (R1.4) only for `alive` or `wanderer`; with `acceptContentDrift` (`--update <url>`, R4.5) also for `zombie/content-drift` when no other dead candidate is present. A 200 answer that is not `ok` sets `notVerified` and leaves the page fields null. When `ok`, it reads the checked body (or one `guardedFetch` of the final URL), extracts main text with `seance/readability.ts`, and computes `sketchText`. The title is Readability's title (or `<title>`) with control and bidi characters removed, whitespace collapsed, and the length capped at 300.
 3. If `opts.archive` is set, it calls `wayback.cdxQuery(url, { statusFilter: [200], nearDate: linkedAt, sort: 'closest', limit: 1 })`, or `{ statusFilter: [200], sort: 'newest', limit: 1 }` when `linkedAt` is null, through the `web.archive.org` slot. On error the snapshot is `'not-queried'`, and `mergeLock` treats that as "leave as is".
 
 ### Scan with a lock (C7)
@@ -192,8 +195,8 @@ flowchart LR
 `--check` and `--update` are mutually exclusive (UsageError, exit 2). Flow: config → `selectFiles` → `extractUrls` per file → group by canonical URL, dropping Statically_Skipped URLs → then:
 
 - `--check`: read the lock bytes (missing → `null`), `parseLock`, `checkLock`. Exit 1 when there are problems, else 0. No network.
-- default: `observePage` for URLs with no entry or with null fields, then `mergeLock`, `serializeLock`, and an atomic write (`writeReport`). The file is not rewritten when its bytes are unchanged.
-- `--update [url]`: `observePage` for the targets, then `updateLock` and an atomic write. Exit 1 when `failed` is non-empty.
+- default: `observePage` for URLs with no entry or with null fields (with `archive` whenever a page may be recorded, unless `--no-archive`), then `mergeLock`, `serializeLock`, and an atomic write (`writeReport`). The file is not rewritten when its bytes are unchanged. Each `notVerified` page that needed recording is named on stderr with its verdict and reason (R1.9).
+- `--update [url]`: `observePage` for the targets (`acceptContentDrift` only when a URL is named), then `updateLock` and an atomic write. Exit 1 when `failed` is non-empty.
 
 `scan`, `fix` and `check` load `links.lock` from the scan root when it is present, and pass a `LockReference`. A `LockError` exits 2 (R6.5).
 
@@ -281,10 +284,14 @@ export function sampleUrls(slug: string, urls: readonly string[], max = 100): st
 export interface RepoResult {             // stored in .census/results/<sha256(slug)>.json; never published
   slug: string; status: 'ok' | 'failed'; failure?: 'clone' | 'timeout' | 'scan';
   uniqueUrls: number; checked: number; findings: Array<{ verdict: Verdict; reasonCode: ReasonCode;
-    runsCode: ExecutionKind[]; archiveHistory?: 'captured' | 'never-captured'; canonicalUrl: string }>;
+    runsCode: ExecutionKind[]; archiveHistory?: 'captured' | 'never-captured';
+    ownerLookupFailed?: true;   // GitHub 404/410 whose owner lookup failed (rate limit, 5xx, network): namespace-available not decided
+    canonicalUrl: string }>;
 }
 export function loadDone(dir: string, digest: string, engine: string): Set<string>;
 export function saveResult(dir: string, digest: string, engine: string, r: RepoResult): Promise<void>; // tmp + rename
+// engine = core version, plus '+<last commit of packages/core>' when git can name it, plus '.dirty' when
+// packages/core has uncommitted changes; results count only for the same engine string
 
 // aggregate.ts / publish.ts
 export interface CensusTotals { /* numbers only; see below */ }
@@ -294,6 +301,8 @@ export function publish(totals: CensusTotals, meta: { date: string; engine: stri
 
 The scan uses a fixed census config with no repository config read (R11.3), the Markdown/MDX/HTML/`package.json`/workflow file set, `seance.enabled: true` (for the History_Check only), and `NecroConfig.concurrency` defaults. Shallow clones have no history, so `linkedAt` is null and séance drift and re-registration do not run. This is stated in the limits. `BlameProvider.getLinkedAt` returns `null`.
 
+A few repositories run at once (3 by default, `--concurrency` up to 8), all through one `Scheduler`. `census run` passes `GITHUB_TOKEN` from the environment to `createNodePorts` when it is set, and an empty token otherwise (GitHub then allows 60 owner lookups an hour, and the run says so). The token goes to the GitHub client only; clones never get it, and it is never printed, stored or written to a result. Core's findings do not mark a GitHub 404 whose owner lookup failed, so the census wraps `ports.github.ownerStatus` per repository and sets `ownerLookupFailed` on such findings.
+
 Published `out/census.json` (sorted keys, 2-space indent, LF, written by `publish.ts`):
 
 ```
@@ -302,7 +311,7 @@ Published `out/census.json` (sorted keys, 2-space indent, LF, written by `publis
   methodology: { maxUrlsPerRepo: 100, sampling: "lowest SHA-256 of repo and URL", driftMeasured: false, historyChecked: true },
   totals: { uniqueUrlsSeen, checked, dead, byVerdict: {vampire, ghost, zombie, wanderer, alive, unknown},
             byReason: {<ReasonCode>: n}, runsCode: { checked, dead, byKind: {<ExecutionKind>: n} },
-            neverCaptured, reposWithDead, reposWithVampire },
+            neverCaptured, ownerLookupFailed, reposWithDead, reposWithVampire },
   limits: [ fixed strings ] }
 ```
 
@@ -345,6 +354,7 @@ When only the lock covers a page, the "then" side has a title, dates and a drift
 | Lock missing | Scan: Wayback séance. `--check`: exit 1, all URLs missing |
 | Lock not canonical | `--check` exit 1 `not-canonical`. `necro lock` rewrites it canonically |
 | Page unknown or non-200 during `necro lock` | Entry kept or created with nulls; no error |
+| Page answers 200 but is not verified (R1.4) during `necro lock` | Entry kept or created with null page fields, so scans use the Wayback séance; URL, verdict and reason named on stderr; exit 0 |
 | Same during `--update` | Previous values kept, URL named, exit 1 |
 | CDX error while locking | Snapshot left as is |
 | Owner lookup fails | No `namespace-available` candidate |

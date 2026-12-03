@@ -96,8 +96,9 @@ export function mergeLock(
  * Re-observe and replace (R4.4–R4.6). An `ok` observation replaces the
  * page fields and sets `recordedAt` to `today`. The blame date is replaced
  * only when the observation has one, and a `'not-queried'` snapshot keeps
- * the previous snapshot. An observation that is not `ok` keeps the previous
- * values and its URL is listed in `failed` (sorted, unique).
+ * the previous snapshot. An observation that is not `ok` (including a page
+ * observePage did not verify as the one linked) keeps the previous values
+ * and its URL is listed in `failed` (sorted, unique).
  */
 export function updateLock(
   lock: LockFile,

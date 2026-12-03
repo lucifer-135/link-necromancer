@@ -263,6 +263,171 @@ describe("observePage", () => {
   });
 });
 
+describe("observePage only trusts a page verified as the one linked", () => {
+  const LINKED = new Date("2021-03-04T10:22:31.000Z");
+  const OTHER_WORDS = Array.from({ length: 80 }, (_, i) => `otherword${i}`).join(" ");
+  const NOW_PAGE = `<!doctype html><html><head><title>Shop</title></head><body><main><h1>Shop</h1><p>${OTHER_WORDS}</p></main></body></html>`;
+  const capture: CdxCapture = { timestamp: "20210305080012", status: 200, url: GUIDE };
+
+  /** Ports whose Wayback answers every CDX query with `capture` and returns `archiveBody`. */
+  function archived(archiveBody: string, overrides: Partial<Ports> = {}): Ports {
+    const p = ports(async () => [capture]);
+    return {
+      ...p,
+      wayback: {
+        cdxQuery: p.wayback.cdxQuery,
+        async fetchCapture() {
+          return { status: 200, headers: html.headers, body: archiveBody };
+        },
+      },
+      ...overrides,
+    };
+  }
+
+  function serve(body: string): void {
+    agent.get(ORIGIN).intercept({ path: "/guide", method: "GET" }).reply(200, body, html).persist();
+  }
+
+  const reRegistered: Partial<Ports> = {
+    rdap: {
+      lookup: async () => ({
+        status: "registered",
+        registrationDate: new Date("2023-01-01T00:00:00Z"),
+        expirationDate: null,
+        nameservers: [],
+      }),
+    },
+  };
+
+  it("does not record a page that drifted since its link date, and says why", async () => {
+    serve(NOW_PAGE);
+    probe404();
+    const obs = await observePage({ canonicalUrl: GUIDE, linkedAt: LINKED }, archived(PAGE), runtime(), {
+      archive: true,
+      timeoutMs: 5_000,
+    });
+    expect(obs).toMatchObject({
+      ok: false,
+      notVerified: true,
+      verdict: "zombie",
+      reasonCode: "content-drift",
+      finalUrl: null,
+      title: null,
+      fingerprint: null,
+    });
+    expect(obs.snapshot).toEqual({ timestamp: capture.timestamp, url: `https://web.archive.org/web/${capture.timestamp}/${GUIDE}` });
+    expect(JSON.stringify(obs)).not.toContain("otherword");
+  });
+
+  it("records the same page when it matches its snapshot", async () => {
+    serve(PAGE);
+    probe404();
+    const obs = await observePage({ canonicalUrl: GUIDE, linkedAt: LINKED }, archived(PAGE), runtime(), {
+      archive: true,
+      timeoutMs: 5_000,
+    });
+    expect(obs).toMatchObject({ ok: true, verdict: "alive", reasonCode: "ok", title: "Install guide now" });
+    expect(obs.notVerified).toBeFalsy();
+    expect(obs.fingerprint).not.toBeNull();
+  });
+
+  it("with acceptContentDrift records a drifted page as it is now", async () => {
+    serve(NOW_PAGE);
+    probe404();
+    const obs = await observePage({ canonicalUrl: GUIDE, linkedAt: LINKED }, archived(PAGE), runtime(), {
+      archive: true,
+      timeoutMs: 5_000,
+      acceptContentDrift: true,
+    });
+    expect(obs).toMatchObject({ ok: true, verdict: "zombie", reasonCode: "content-drift", title: "Shop" });
+    expect(estimateJaccard(obs.fingerprint!, sketchText(extractMainText(NOW_PAGE)))).toBe(1);
+  });
+
+  it("without archive access the other checks decide, and no séance runs", async () => {
+    serve(NOW_PAGE);
+    probe404();
+    const obs = await observePage({ canonicalUrl: GUIDE, linkedAt: LINKED }, archived(PAGE), runtime(), {
+      archive: false,
+      timeoutMs: 5_000,
+    });
+    expect(obs).toMatchObject({ ok: true, verdict: "alive" });
+    expect(cdxCalls).toEqual([]);
+  });
+
+  it("an archive failure does not block recording", async () => {
+    serve(NOW_PAGE);
+    probe404();
+    for (const err of [new RateLimitedError(5), new Error("CDX query failed: HTTP 503")]) {
+      cdxCalls = [];
+      const p = ports(async () => Promise.reject(err));
+      const obs = await observePage({ canonicalUrl: GUIDE, linkedAt: LINKED }, p, runtime(), {
+        archive: true,
+        timeoutMs: 5_000,
+      });
+      expect(obs).toMatchObject({ ok: true, verdict: "alive", snapshot: "not-queried" });
+      expect(cdxCalls.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("does not record a soft-404 page", async () => {
+    serve(PAGE);
+    agent
+      .get(ORIGIN)
+      .intercept({ path: (p: string) => p !== "/guide", method: "GET" })
+      .reply(200, PAGE, html)
+      .persist();
+    const obs = await observePage({ canonicalUrl: GUIDE, linkedAt: null }, ports(), runtime(), {
+      archive: false,
+      timeoutMs: 5_000,
+      acceptContentDrift: true,
+    });
+    expect(obs).toMatchObject({ ok: false, notVerified: true, verdict: "zombie", reasonCode: "soft-404", fingerprint: null });
+  });
+
+  it("does not record an unverified re-registration, even with acceptContentDrift", async () => {
+    serve(PAGE);
+    probe404();
+    for (const archive of [false, true]) {
+      const p = archive ? ports(async () => Promise.reject(new Error("down"))) : ports();
+      const obs = await observePage(
+        { canonicalUrl: GUIDE, linkedAt: LINKED },
+        { ...p, ...reRegistered },
+        runtime(),
+        { archive, timeoutMs: 5_000, acceptContentDrift: true },
+      );
+      expect(obs, `archive ${archive}`).toMatchObject({
+        ok: false,
+        notVerified: true,
+        verdict: "vampire",
+        reasonCode: "domain-reregistered",
+        fingerprint: null,
+      });
+    }
+  });
+
+  it("records a re-registered domain whose page matches its snapshot", async () => {
+    serve(PAGE);
+    probe404();
+    const obs = await observePage(
+      { canonicalUrl: GUIDE, linkedAt: LINKED },
+      archived(PAGE, reRegistered),
+      runtime(),
+      { archive: true, timeoutMs: 5_000 },
+    );
+    expect(obs).toMatchObject({ ok: true, verdict: "alive" });
+  });
+
+  it("a 404 is not ok and not flagged as an unverified page", async () => {
+    agent.get(ORIGIN).intercept({ path: "/gone", method: "GET" }).reply(404, "gone", html).persist();
+    const obs = await observePage({ canonicalUrl: `${ORIGIN}/gone`, linkedAt: null }, ports(), runtime(), {
+      archive: false,
+      timeoutMs: 5_000,
+    });
+    expect(obs).toMatchObject({ ok: false, verdict: "ghost", reasonCode: "http-404" });
+    expect(obs.notVerified).toBeFalsy();
+  });
+});
+
 describe("createLockReference", () => {
   const entry: LockEntry = {
     linkedAt: null,

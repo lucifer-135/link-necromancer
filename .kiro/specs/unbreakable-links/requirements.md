@@ -25,11 +25,12 @@ Hypertext was first designed in the 1960s, in Project Xanadu, with links that ne
 1. WHEN `necro lock [paths]` runs, THE CLI SHALL write the Lock_File with one Lock_Entry per canonical URL found in the Selection that is not Statically_Skipped.
 2. THE Lock_Entry SHALL hold `linkedAt` (earliest blame date of its occurrences), `finalUrl`, `title`, `fingerprint`, `recordedAt` (UTC date the fingerprint was taken) and `snapshot` (the Wayback capture with status 200 closest to `linkedAt`, or the newest when `linkedAt` is unknown). Each field SHALL be `null` when its value is not available.
 3. THE CLI SHALL NOT store page text in the Lock_File. The only page-derived strings stored SHALL be `finalUrl` and `title` (at most 300 characters).
-4. IF a page's final status is not 200, its content type is not `text/html` or `text/plain`, or its verdict is `unknown`, THEN THE CLI SHALL set `finalUrl`, `title`, `fingerprint` and `recordedAt` to `null`.
+4. IF a page's final status is not 200, its content type is not `text/html` or `text/plain`, or its verdict is not `alive` or `wanderer`, THEN THE CLI SHALL set `finalUrl`, `title`, `fingerprint` and `recordedAt` to `null`. The verdict SHALL come from a check that uses the link's `linkedAt` and, unless `--no-archive` is given and when `linkedAt` is known, the archive séance. Without archive access, a date or a séance result (an archive failure never blocks recording), the other checks SHALL decide, and an unverified re-registration SHALL NOT be recorded.
 5. WHEN a Lock_Entry already exists, THE CLI SHALL keep every non-null field unchanged and SHALL fill a `null` field only when a value is now available.
 6. WHEN `necro lock` runs with no `paths`, THE CLI SHALL remove Lock_Entries whose URL no longer occurs in the Selection. WHEN `paths` are given, THE CLI SHALL only add and fill entries.
 7. WHERE `--no-archive` is given, THE CLI SHALL make no Wayback request and SHALL leave `snapshot` as it is (or `null` for new entries).
 8. THE CLI SHALL make every page and Wayback request through core's `guardedFetch` and `Scheduler`, so the SSRF guard and the politeness targets in `tech.md` apply.
+9. WHEN a page answers 200 but is not recorded under R1.4, THE CLI SHALL name the URL, its verdict and its reason code on stderr. For `zombie/content-drift` it SHALL add that `necro lock --update <url>` records the page as it is now after a person has looked at it.
 
 ## Requirement 2: Deterministic lock format
 
@@ -58,9 +59,9 @@ Hypertext was first designed in the 1960s, in Project Xanadu, with links that ne
 1. WHEN `necro lock --check [paths]` runs, THE CLI SHALL exit 1 if any URL in the Selection that is not Statically_Skipped has no Lock_Entry, if (with no `paths`) any Lock_Entry is unused, or if the file differs from its canonical serialization. It SHALL list each problem, and exit 0 otherwise.
 2. `--check` SHALL make no network request and write no file.
 3. IF `links.lock` does not exist, THEN `--check` SHALL exit 1 and report every URL as missing.
-4. WHEN `necro lock --update` runs without a URL, THE CLI SHALL re-observe every entry in the Selection and replace all its fields, setting `recordedAt` to the current UTC date.
-5. WHEN `necro lock --update <url>` runs, THE CLI SHALL re-observe only the entry whose key equals the canonical form of `<url>`. IF no such entry exists and the URL does not occur in the Selection, THEN THE CLI SHALL exit 2.
-6. IF a re-observation under `--update` gives a non-200 or `unknown` result, THEN THE CLI SHALL keep that entry's previous values, name the URL on stderr, and exit 1.
+4. WHEN `necro lock --update` runs without a URL, THE CLI SHALL re-observe every entry in the Selection under the rule of R1.4 and replace all its fields, setting `recordedAt` to the current UTC date.
+5. WHEN `necro lock --update <url>` runs, THE CLI SHALL re-observe only the entry whose key equals the canonical form of `<url>`. IF no such entry exists and the URL does not occur in the Selection, THEN THE CLI SHALL exit 2. Naming the URL accepts the page as it is now: a page whose only problem is `zombie/content-drift` SHALL be recorded. A `vampire` verdict, `soft-404` and `redirect-to-root` SHALL still be refused.
+6. IF a re-observation under `--update` gives a non-200 or `unknown` result, or a page that is not recorded under R1.4 and R4.5, THEN THE CLI SHALL keep that entry's previous values, name the URL (with its verdict and reason code when the page answered 200) on stderr, and exit 1.
 
 ## Requirement 5: Pull requests cannot hide drift
 
@@ -132,8 +133,9 @@ Hypertext was first designed in the 1960s, in Project Xanadu, with links that ne
 2. THE Census SHALL clone each repository over HTTPS with no token or credential helper, shallow, without submodules, tags or LFS content, and SHALL build the clone URL from the validated slug.
 3. THE Census SHALL never run anything from a cloned repository: no install, script, hook, build or repository config, including its `necromancer.config.json`.
 4. THE Census SHALL check at most 100 unique canonical URLs per repository, chosen by ascending SHA-256 of `<slug>\n<canonicalUrl>`.
-5. THE Census SHALL process one repository at a time with one shared `Scheduler` and the politeness targets in `tech.md`.
+5. THE Census SHALL process a few repositories at a time (3 by default, at most 8), all sharing one `Scheduler`, so the global and per-host limits and the politeness targets in `tech.md` hold across the whole run.
 6. WHEN interrupted and restarted, THE Census SHALL skip repositories whose results are already stored for the same input digest and engine version.
+   The engine version is the core version plus the last commit that changed `packages/core` when git can name it (marked dirty when `packages/core` has uncommitted changes), so results from before a core fix are never mixed with later ones.
 7. THE Census SHALL delete each clone after scanning it, skip files over 1 MiB, and read at most 2000 files per repository.
 8. IF a clone or scan fails, THEN THE Census SHALL record the repository as failed and continue.
 
