@@ -36,7 +36,7 @@ sequenceDiagram
 ```
 apps/web/
   package.json  next.config.ts  tsconfig.json  vitest.config.ts  postcss.config.mjs
-  middleware.ts                 CSP nonce and security headers
+  proxy.ts                      CSP nonce and security headers (Next.js 16 name for middleware)
   instrumentation.ts            startup warning when scans are off
   app/
     layout.tsx  globals.css  theme.css (Tailwind @theme tokens)  fonts.ts (next/font/local)
@@ -254,7 +254,7 @@ Residual risk: rate limits are per instance, so the effective limit grows with w
 - `lib/ports/api-fetch.ts` is the `fetch` given to Octokit and `createGitHubClient`: it throws unless the URL starts with `https://api.github.com/`, applies a 20 s timeout, and records `x-ratelimit-remaining` and `x-ratelimit-reset` per resource (`core`, `graphql`).
 - Rendering is React text nodes only. ESLint `no-restricted-syntax` bans `dangerouslySetInnerHTML` and assignments to `innerHTML`/`outerHTML` in `apps/web`. `safeHref(url, { verdict, hostile })` returns a string only for parsed `http:`/`https:` URLs and `null` for a `vampire` verdict or a hostile final host; components then render text plus "Copy".
 - The now side never shows text of a `parked` or `hostile-redirect` page; `buildComparison` drops `liveText` for those reasons.
-- `middleware.ts` sets the CSP from Requirement 11.6 with a per-request nonce, plus `Referrer-Policy`, `X-Content-Type-Options`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()`. Fonts are self-hosted, so `font-src 'self'`.
+- `proxy.ts` sets the CSP from Requirement 11.6 with a per-request nonce, plus `Referrer-Policy`, `X-Content-Type-Options`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()`. Fonts are self-hosted, so `font-src 'self'`.
 
 ## Then-and-now model (`lib/compare/`)
 

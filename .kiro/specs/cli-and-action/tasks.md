@@ -20,7 +20,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - C10 is done: tasks 2–8 were implemented in `packages/core/src/node/` and are imported from `@link-necromancer/core/node`. Task 19 (the Action mirror) is dropped. No surface keeps its own copy of these helpers.
   - Requirements: none (tracking only)
 
-- [ ] 1. Scaffold `packages/cli` and `packages/action`
+- [x] 1. Scaffold `packages/cli` and `packages/action`
   - Tests first: `packages/cli/tests/smoke.test.ts` imports `src/main.ts`. `packages/action/tests/action-yml.test.ts` asserts `action.yml` declares the inputs and outputs from R9.5 and R9.6 with their defaults, `runs.using: node24` and `runs.main`; it uses string matching, since no YAML parser is approved.
   - Create `packages/cli/{package.json,tsconfig.json,vitest.config.ts}`, `src/bin.ts` and `src/main.ts` stubs. `package.json` has name `@link-necromancer/cli`, `bin.necro`, and depends on `@link-necromancer/core` via `workspace:*`.
   - Create `packages/action/{package.json,tsconfig.json,vitest.config.ts,action.yml}` and a `src/main.ts` stub. The package depends on `@link-necromancer/core` and `@octokit/rest`.
@@ -85,7 +85,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `selectFiles` and `resolveInside`, plus `isInside`, `checkPathInput`, `resolveTarget` and `readContained` for the MCP server.
   - Requirements: 1.2, 1.3, 1.4, 1.5, 11.5
 
-- [ ] 9. Argument parsing (`packages/cli/src/args.ts`)
+- [x] 9. Argument parsing (`packages/cli/src/args.ts`)
   - Tests (`tests/args.test.ts`):
     - Each command with every flag, and that `pretty` is the default format.
     - `UsageError` for: an unknown flag, `--fail-on wanderer`, `--format patch`, `--min-confidence 1.5` or `abc`, `--linked-at 2020-13-01`, a missing URL for `check`, and `--no-baseline` on `check`.
@@ -93,7 +93,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `parseCommand` with `node:util` `parseArgs({ strict: true, allowPositionals: true })`.
   - Requirements: 1.6, 1.8, 1.9, 3.2, 4.2
 
-- [ ] 10. Pretty formatter (`packages/cli/src/pretty.ts`)
+- [x] 10. Pretty formatter (`packages/cli/src/pretty.ts`)
   - Tests (`tests/pretty.test.ts`):
     - Property 13 for `sanitizeTerminal`.
     - Vampire group first, `alive` hidden, `unknown` in a "could not decide" group.
@@ -104,12 +104,12 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `sanitizeTerminal`, `formatPretty`, `formatCheck` using `util.styleText`.
   - Requirements: 4.1, 7.1, 7.2, 7.3, 7.4
 
-- [ ] 11. Report writer (`packages/cli/src/output.ts`)
+- [x] 11. Report writer (`packages/cli/src/output.ts`)
   - Tests (`tests/output.test.ts`): stdout by default; a file target is written via a temp file then renamed, leaving no partial file when the write fails; an existing file is replaced.
   - Implement `writeReport`.
   - Requirements: 1.7
 
-- [ ] 12. Shared command preparation (`packages/cli/src/commands/prepare.ts`) (C1, C2)
+- [x] 12. Shared command preparation (`packages/cli/src/commands/prepare.ts`) (C1, C2)
   - Tests (`tests/commands/prepare.test.ts`):
     - Uses core mock ports.
     - The config file is loaded from root, and flags override config values.
@@ -120,12 +120,12 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `prepare` and `CommandContext` construction.
   - Requirements: 1.1, 1.2, 1.8, 1.11, 1.12, 2.1, 5.3, 5.4, 6.4
 
-- [ ] 13. `scan` command (`packages/cli/src/commands/scan.ts`)
+- [x] 13. `scan` command (`packages/cli/src/commands/scan.ts`)
   - Tests (`tests/commands/scan.test.ts`): each format goes through `formatReport` or `formatPretty`; `--output` writes a file without colour; the hidden count goes to stderr; exit 1 or 0 follows `shouldFail` on the visible findings.
   - Implement `scanCommand`.
   - Requirements: 1.6, 1.7, 1.10, 5.4
 
-- [ ] 14. `fix` command (`packages/cli/src/commands/fix.ts`) (C1, C5, C6)
+- [x] 14. `fix` command (`packages/cli/src/commands/fix.ts`) (C1, C5, C6)
   - Tests (`tests/commands/fix.test.ts`):
     - `resurrect` is called only for actionable findings with empty `fixes`.
     - `--dry-run` writes no file (checked by hashing the tree before and after) and prints the patch, or prints nothing when there are no fixes.
@@ -136,7 +136,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `fixCommand`.
   - Requirements: 3.1, 3.2, 3.3, 3.4, 3.5
 
-- [ ] 15. `check` command (`packages/cli/src/commands/check.ts`) (C7)
+- [x] 15. `check` command (`packages/cli/src/commands/check.ts`) (C7)
   - Tests (`tests/commands/check.test.ts`):
     - `checkUrls` receives `linkedAt`.
     - `resurrect` is skipped for `alive` and `unknown`.
@@ -145,7 +145,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `checkCommand`.
   - Requirements: 4.1, 4.2, 4.3
 
-- [ ] 16. `baseline` command (`packages/cli/src/commands/baseline.ts`)
+- [x] 16. `baseline` command (`packages/cli/src/commands/baseline.ts`)
   - Tests (`tests/commands/baseline.test.ts`):
     - Writes `.necromancer/baseline.json`, creating the directory if needed.
     - The output is byte-identical across two runs with shuffled findings.
@@ -154,7 +154,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `baselineCommand`.
   - Requirements: 5.1, 5.2, 5.3
 
-- [ ] 17. Entry point (`packages/cli/src/main.ts`, `packages/cli/src/bin.ts`)
+- [x] 17. Entry point (`packages/cli/src/main.ts`, `packages/cli/src/bin.ts`)
   - Tests (`tests/main.test.ts`):
     - Property 1 with generated findings and `failOn` values.
     - `UsageError`, `NecroError` and `RepoError` give exit 2 with a sanitised message.
@@ -169,7 +169,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
     - A test on `examples/haunted-docs/` with fixture-backed mock ports once core task 20 exists.
   - Requirements: 8.6, 15.1, 15.2
 
-- [ ] 20. Workflow commands (`packages/action/src/runner/commands.ts`)
+- [x] 20. Workflow commands (`packages/action/src/runner/commands.ts`)
   - Tests (`tests/runner/commands.test.ts`):
     - Properties 7 and 8; property 8 uses a heredoc reader written in the test.
     - An invalid output name throws.
@@ -180,7 +180,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `escapeData`, `escapeProperty`, `createRunner`.
   - Requirements: 9.4, 9.6, 9.7
 
-- [ ] 21. Action context (`packages/action/src/runner/context.ts`)
+- [x] 21. Action context (`packages/action/src/runner/context.ts`)
   - Tests (`tests/runner/context.test.ts`):
     - Input defaults, and the `INPUT_FAIL-ON` name form.
     - Invalid `mode` or `fail-on`, and `config` or `sarif-file` set to `../x` or `/etc/x`, give `ActionInputError`.
@@ -191,7 +191,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `readContext`.
   - Requirements: 9.5, 10.1, 11.3, 11.4, 13.1
 
-- [ ] 22. Sanitizer (`packages/action/src/render/sanitize.ts`)
+- [x] 22. Sanitizer (`packages/action/src/render/sanitize.ts`)
   - Tests (`tests/render/sanitize.test.ts`):
     - Property 6, parsing with `unified` + `remark-parse` + `remark-gfm` (dev dependencies).
     - Fixed cases: `@octocat`, `#1`, `https://evil.example/`, `<img src=x>`, `` ` `` runs, `|`, U+202E, and the marker strings.
@@ -200,7 +200,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `code`, `cell`, `confidence`, `fitBody`.
   - Requirements: 12.1, 12.2, 12.3, 12.4, 12.5
 
-- [ ] 23. GitHub API wrapper (`packages/action/src/github/api.ts`)
+- [x] 23. GitHub API wrapper (`packages/action/src/github/api.ts`)
   - Tests (`tests/github/api.test.ts`), using `MockAgent` with `disableNetConnect()`:
     - `baseUrl` comes from `GITHUB_API_URL`.
     - `identity()` falls back to `github-actions[bot]` on 403.
@@ -211,7 +211,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `createApi` and `PermissionError`.
   - Requirements: 11.2, 11.5, 13.9
 
-- [ ] 24. PR comment renderer (`packages/action/src/render/pr-comment.ts`)
+- [x] 24. PR comment renderer (`packages/action/src/render/pr-comment.ts`)
   - Tests (`tests/render/pr-comment.test.ts`):
     - The marker is on the first line.
     - Counts by verdict, and table columns verdict, location, URL, reason, confidence, suggested fix.
@@ -222,7 +222,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement the renderer.
   - Requirements: 10.5, 10.6, 12.1, 12.4
 
-- [ ] 25. Resurrection body renderer (`packages/action/src/render/resurrection-body.ts`) (C4)
+- [x] 25. Resurrection body renderer (`packages/action/src/render/resurrection-body.ts`) (C4)
   - Tests (`tests/render/resurrection-body.test.ts`):
     - The evidence table columns from R13.6.
     - The review list puts vampires first, then suggestions that were not applied.
@@ -231,7 +231,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement the renderer.
   - Requirements: 13.5, 13.6, 12.1, 12.4
 
-- [ ] 26. Summary comment upsert (`packages/action/src/github/comment.ts`)
+- [x] 26. Summary comment upsert (`packages/action/src/github/comment.ts`)
   - Tests (`tests/github/comment.test.ts`):
     - Property 11 over a sequence of runs.
     - A marker comment written by another user is ignored and a new one is created.
@@ -240,7 +240,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `upsertSummaryComment`.
   - Requirements: 10.5
 
-- [ ] 27. Resurrection publisher (`packages/action/src/github/resurrection.ts`)
+- [x] 27. Resurrection publisher (`packages/action/src/github/resurrection.ts`)
   - Tests (`tests/github/resurrection.test.ts`), using `MockAgent`:
     - The call order blob → tree → commit → ref → PR.
     - The commit message has the title and trailer.
@@ -251,7 +251,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `publishResurrection`.
   - Requirements: 13.3, 13.4, 13.5, 13.9
 
-- [ ] 28. Mode helpers (`packages/action/src/modes/shared.ts`) (C1, C2, C3)
+- [x] 28. Mode helpers (`packages/action/src/modes/shared.ts`) (C1, C2, C3)
   - Tests (`tests/modes/shared.test.ts`):
     - `loadTrustedConfig` reads from the working tree or via `git cat-file blob <sha>:<path>` from a temp repo, and returns defaults when the file is missing at that commit.
     - The baseline is loaded the same way.
@@ -260,7 +260,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement the helpers.
   - Requirements: 6.5, 11.1, 11.5
 
-- [ ] 29. `pr` mode (`packages/action/src/modes/pr.ts`)
+- [x] 29. `pr` mode (`packages/action/src/modes/pr.ts`)
   - Tests (`tests/modes/pr.test.ts`):
     - Base selection for a merge `HEAD` versus a head checkout.
     - `MISSING_COMMIT` gives exit 2 with the `fetch-depth` hint.
@@ -274,7 +274,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `runPrMode`.
   - Requirements: 10.1–10.7, 11.1, 11.2
 
-- [ ] 30. `patrol` mode (`packages/action/src/modes/patrol.ts`) (C1, C4)
+- [x] 30. `patrol` mode (`packages/action/src/modes/patrol.ts`) (C1, C4)
   - Tests (`tests/modes/patrol.test.ts`):
     - A ref other than the default branch gives exit 2.
     - Fixes applied lead to `publishResurrection` with the `patchedFiles` contents and modes, and `resurrection-pr` is set.
@@ -285,7 +285,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `runPatrolMode`.
   - Requirements: 13.1–13.9
 
-- [ ] 31. Action entry point (`packages/action/src/main.ts`)
+- [x] 31. Action entry point (`packages/action/src/main.ts`)
   - Tests (`tests/main.test.ts`):
     - `::add-mask::<token>` is the first stdout line.
     - Outputs `sarif-file`, `findings`, `failed` and `resurrection-pr` are set.
@@ -295,7 +295,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `main()` and the top-level `process.exitCode` assignment.
   - Requirements: 9.4, 9.6, 9.7, 9.8
 
-- [ ] 32. Action integration tests (`packages/action/tests/integration/action.test.ts`)
+- [x] 32. Action integration tests (`packages/action/tests/integration/action.test.ts`)
   - Tests: run `main()` end to end against temp repos (merge-commit checkout, hostile file and branch names) with `MockAgent` and core mock ports, for `pr` same-repo, `pr` fork, and `patrol`. Assert no `pwned` file, no unexpected network call, and that the `GITHUB_OUTPUT` contents parse.
   - Requirements: 8.6, 11.3, 15.1, 15.2
 
@@ -306,7 +306,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement `build.mjs`, including `THIRD_PARTY_LICENSES.txt`. Add `!packages/action/dist/` to `.gitignore` and `packages/action/dist/** linguist-generated=true` to `.gitattributes`. Commit the built `dist/`.
   - Requirements: 9.1, 9.2, 9.3
 
-- [ ] 34. Documentation (`packages/cli/README.md`, `packages/action/README.md`)
+- [x] 34. Documentation (`packages/cli/README.md`, `packages/action/README.md`)
   - The CLI README covers commands, flags, exit codes, config keys and defaults, the baseline workflow and `--changed-since`.
   - The Action README covers:
     - The `uses: <owner>/<repo>/packages/action@v1` reference, inputs and outputs.

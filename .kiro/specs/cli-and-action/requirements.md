@@ -47,7 +47,7 @@ Neither surface classifies links. Verdicts, confidence, fixes, patching, SARIF/J
 8. WHEN `--no-seance` is given, THE CLI SHALL call core with `seance.enabled = false`.
 9. WHEN `--fail-on vampire|ghost|zombie|none` is given, THE CLI SHALL use it as `failOn`, overriding the config; IF the value is anything else, THEN THE CLI SHALL exit with code 2.
 10. THE CLI SHALL exit with code 1 WHEN core `shouldFail(Visible_Findings, config)` returns true, code 0 WHEN it returns false, and code 2 on any argument, config, git, file system or `NecroError` failure. THE CLI SHALL NOT apply a confidence threshold of its own.
-11. THE CLI SHALL pass a `DiskCache` rooted at `<Scan_Root>/.necromancer/cache/` to core.
+11. THE CLI SHALL pass core a `DiskCache` rooted at the user cache folder named `link-necromancer` (`%LOCALAPPDATA%` on Windows, `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere) and SHALL NOT read or write `<Scan_Root>/.necromancer/cache/`. IF that folder would lie inside Scan_Root, or cannot be created, THEN THE CLI SHALL pass an `InMemoryCache` and say so once on stderr.
 12. WHERE the `GITHUB_TOKEN` environment variable is set, THE CLI SHALL pass it to the core GitHub port and SHALL NOT print it.
 
 ### Requirement 2: `--changed-since`
@@ -158,6 +158,7 @@ Neither surface classifies links. Verdicts, confidence, fixes, patching, SARIF/J
 5. THE Action SHALL keep exactly one Summary_Comment per pull request: it SHALL find an existing comment that starts with the hidden marker and is authored by Identity and update it, or create one. WHEN there are no Visible_Findings and no Summary_Comment exists, THE Action SHALL NOT create one; WHEN one exists, THE Action SHALL update it to an all-clear message.
 6. THE Action SHALL emit `::error` annotations for `vampire` findings and `::warning` annotations for `ghost` and `zombie` findings with file and line, at most 10 per level, and SHALL state any remainder in the Summary_Comment.
 7. THE Action SHALL exit with code 1 WHEN core `shouldFail(Visible_Findings, config)` returns true, where `failOn` comes from the `fail-on` input, then the config read from Base_Commit, then the core default.
+8. BEFORE writing the SARIF, the annotations and the Summary_Comment, THE Action SHALL search for fixes with core `resurrect()` for Visible_Findings with verdict `vampire`, `ghost`, `zombie` or `wanderer` and empty `fixes`: at most 25 findings, code-running and `vampire` findings first, in parallel through the shared scheduler, with a total limit of 90 seconds. THE Summary_Comment SHALL show `none found` only for a finding whose search finished without a candidate and `not searched` for every other finding without fixes. A slow or failing search SHALL NOT fail the run.
 
 ### Requirement 11: Untrusted pull requests
 
@@ -190,7 +191,7 @@ Neither surface classifies links. Verdicts, confidence, fixes, patching, SARIF/J
 #### Acceptance Criteria
 
 1. IF `mode` is `patrol` and `GITHUB_EVENT_NAME` is not `schedule` or `workflow_dispatch`, or `GITHUB_REF` is not the default branch, THEN THE Action SHALL exit with code 2.
-2. WHEN `mode` is `patrol`, THE Action SHALL scan all Candidate_Files, filter by the Baseline_File in the working tree, get fix candidates from core as in Requirement 3.1, and call core `applyFixes(..., dryRun = false)` with the configured `fix` settings.
+2. WHEN `mode` is `patrol`, THE Action SHALL scan all Candidate_Files, filter by the Baseline_File in the working tree, get fix candidates from core as in Requirement 3.1, running the searches in parallel through the shared scheduler, and call core `applyFixes(..., dryRun = false)` with the configured `fix` settings.
 3. WHEN at least one fix is applied, THE Action SHALL create one commit whose parent is `HEAD`, containing only the files in `PatchSummary.patchedFiles` with their existing file modes, through the GitHub Git Data API, with message `Resurrection: N links restored` and the trailer `Link-Necromancer: patrol`, and SHALL point Resurrection_Branch at it.
 4. IF Resurrection_Branch exists and holds any commit ahead of the default branch without the `Link-Necromancer: patrol` trailer, THEN THE Action SHALL NOT update the branch and SHALL log a `::warning::`.
 5. THE Action SHALL open or update exactly one Resurrection_PR titled `Resurrection: N links restored`, where N is the number of occurrences patched.

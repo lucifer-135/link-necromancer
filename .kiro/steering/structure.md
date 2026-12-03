@@ -57,7 +57,7 @@ link-necromancer/
 
 **`packages/cli`** owns:
 - The `necro` binary and its subcommands (`scan`, `fix`, `check`, `baseline`, `lock`).
-- Pretty terminal formatter, disk cache (`.necromancer/cache/`), config loading (`necromancer.config.json`).
+- Pretty terminal formatter, disk cache (in the user cache folder `link-necromancer`, never inside the scanned repository), config loading (`necromancer.config.json`).
 
 **`packages/action`** owns:
 - The Action entry point, `action.yml` and the committed bundle in `dist/`.
@@ -81,4 +81,4 @@ link-necromancer/
 - `packages/core` has no dependency on any other package in this repo.
 - `packages/cli`, `packages/action`, `packages/mcp`, `apps/web`, `tools/census` and `tools/accuracy` depend on `packages/core` only; they do not depend on each other.
 - Shared types live in `packages/core` and are imported by all other packages.
-- `.necromancer/cache/` and `tools/census/.census/` are gitignored. `.kiro/` is never gitignored.
+- `tools/census/.census/` is gitignored. The CLI never reads or writes `.necromancer/cache/`; its result cache lives in the user cache folder. `.kiro/` is never gitignored.

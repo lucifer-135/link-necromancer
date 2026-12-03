@@ -442,6 +442,7 @@ export interface SeanceEvidence {
 export interface Evidence {
   httpStatus?:          number;
   redirectChain?:       Array<{ url: string; status: number }>;
+  finalUrl?:            string;     // set after any redirect: the last URL that answered, credentials removed
   dnsResult?:           'resolved' | 'nxdomain';
   rdapRegistrationDate?: Date;
   ssrfRejected?:        boolean;
@@ -520,8 +521,9 @@ export interface ScanResult {
 
 ```typescript
 export interface SeanceResult {
-  ran:       boolean;        // false when CDX returned no suitable capture
+  ran:       boolean;        // false when the séance did not compare two pages
   evidence?: SeanceEvidence;
+  reason?:   SeanceNotRunReason; // only when ran is false: 'archive-unavailable' | 'no-capture' | 'page-too-short' | 'disabled'; never affects the verdict
 }
 ```
 
@@ -531,6 +533,7 @@ export interface SeanceResult {
 export interface PatchSummary {
   patchedFiles:  string[];   // files that were actually modified
   skippedFixes:  number;     // fixes below minConfidence or pointing at vampire domains
+  applied?:      AppliedFix[]; // one entry per URL replacement written (or, in a dry run, that would be)
 }
 ```
 
@@ -709,7 +712,7 @@ export function applyFixes(
   findings: Finding[],
   config:   FixConfig,
   dryRun:   boolean,
-  io?:      PatchIo,          // default nodeFileIo(process.cwd())
+  ioOrOptions?: PatchIo | ApplyFixesOptions, // { rootDir?, io? }; default nodeFileIo(process.cwd())
 ): Promise<PatchSummary>;
 
 /**
@@ -1210,7 +1213,7 @@ interface Resurrector {
 ```typescript
 interface Patcher {
   applyPatch(fileBytes: Buffer, range: PatchRange, rawUrl: string, newUrl: string): Buffer;
-  applyFixes(findings: Finding[], config: FixConfig, dryRun: boolean): Promise<PatchSummary>;
+  applyFixes(findings: Finding[], config: FixConfig, dryRun: boolean, ioOrOptions?: PatchIo | ApplyFixesOptions): Promise<PatchSummary>;
 }
 ```
 
@@ -1362,6 +1365,7 @@ For unlink (vampire fallback), the patcher replaces the bytes at `nodeRange` wit
 | `http-404` | 1.0 | authoritative |
 | `http-410` | 1.0 | authoritative |
 | `dns-nxdomain` | 0.95 | domain exists, DNS broken |
+| `dns-nxdomain` (nameserver fallback) | 0.9 | no RDAP answer; nameservers show the registrable domain is registered |
 | `connection-refused` | 0.8 | |
 | `soft-404` | 0.85 | Jaccard ≥ 0.9 |
 | `redirect-to-root` | 0.75 | |

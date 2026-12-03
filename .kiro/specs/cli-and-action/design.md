@@ -176,7 +176,7 @@ export interface CliDeps {
   stdout: NodeJS.WritableStream & { isTTY?: boolean };
   stderr: NodeJS.WritableStream;
   ports?: Ports;                  // default: core/node createNodePorts({ githubToken: env.GITHUB_TOKEN, git }) (C2)
-  cache?: Cache;                  // default: core DiskCache at <cwd>/.necromancer/cache (C2)
+  cache?: Cache;                  // default: core DiskCache in the user cache folder <base>/link-necromancer, never inside the repository; InMemoryCache with one stderr notice when that is not possible (C2)
   git?: Git | null;               // default: createGit(cwd) when isWorkTree, else null
 }
 export function run(argv: readonly string[], deps: CliDeps): Promise<ExitCode>;
@@ -362,6 +362,7 @@ sequenceDiagram
   M->>G: changedLines(base, HEAD)
   M->>C: scan(changed ∩ Candidate_Files, config, ports+blame, {}, lineFilter)
   M->>M: applyBaseline
+  M->>C: resurrect, in parallel through the shared scheduler, for at most 25 vampire/ghost/zombie/wanderer findings with empty fixes (code-running and vampire first), 90 s total; unfinished or failed searches are "not searched"
   M->>C: formatReport(visible, 'sarif') → sarif-file
   M->>M: annotations (≤10 error, ≤10 warning)
   M->>A: upsertSummaryComment (PermissionError or fork → step summary + warning)
@@ -370,12 +371,14 @@ sequenceDiagram
 
 The Action reads trusted config and baseline as data from Base_Commit. Neither is ever executed. This is a second line of defence, not a guarantee. A `pull_request` run uses the workflow file from the merge commit, so a pull request that edits the workflow controls its own run (with a read-only token and no secrets when it comes from a fork). The README therefore recommends requiring approval for fork workflow runs and adding CODEOWNERS entries for `.github/workflows/` and the config file. The Action never runs `npm`, `pnpm`, hooks or scripts from the checkout. When `isFork` is true, the Action skips the comment call entirely, because a fork token is read-only. It writes the same body to the step summary instead and logs a warning. Blame in a shallow clone returns `null` for boundary lines, so the re-registration check and séance simply do not run for those lines.
 
+The Suggested fix column says `none found` only for a finding whose fix search finished without a candidate. A finding that was not searched (over the limit of 25, cut off by the 90-second limit, or whose search threw) says `not searched`, and the comment states how many. A slow or failing search never fails the run.
+
 ### `patrol` mode
 
 ```mermaid
 flowchart LR
   V["validate event + GITHUB_REF == refs/heads/default"] --> S["scan all Candidate_Files (config + baseline from working tree)"]
-  S --> R["resurrect where fixes empty"] --> P["applyFixes(dryRun=false) → PatchSummary"]
+  S --> R["resurrect where fixes empty, all in parallel through the shared scheduler"] --> P["applyFixes(dryRun=false) → PatchSummary"]
   P --> Q{applied > 0}
   Q -- yes --> U["publishResurrection: title 'Resurrection: N links restored'"]
   Q -- no --> E["update open PR body if any; review list → step summary"]

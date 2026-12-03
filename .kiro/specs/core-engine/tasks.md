@@ -63,7 +63,7 @@
   - Unit tests: global concurrency limit enforced; per-host limit enforced independently; `WaybackSlot` enforces 2 s gap between consecutive calls; exponential backoff fires on `RateLimitedError`; singleton is shared across two `Scheduler` instances
   - Requirements: 12.1, 12.2, 12.3, 12.12, 8.12
 
-- [ ] 8. Cache implementations (`src/cache/`)
+- [x] 8. Cache implementations (`src/cache/`)
   - Define `Cache` interface with `get<T>`, `set<T>`, and `has` methods
   - Implement `InMemoryCache` with TTL-based expiry, scoped to one scan run
   - Implement `DiskCache` backed by `.necromancer/cache/`; filenames are `sha256(key).json`; entries store `{ value, expiresAt }`; `Date` objects in cached values are serialised as ISO 8601 strings and revived on read by the cache layer; RDAP and DNS `error` results are never cached; writes are atomic (`.tmp` then `fs.rename`; on Windows retry up to 3 times on `EBUSY`/`EPERM`)
@@ -71,7 +71,7 @@
   - Unit tests: TTL expiry; `DiskCache` atomic write; `Date` revival; error results not cached; CDX key variation by options
   - Requirements: 12.4, 12.5, 12.6, 12.9, 12.10
 
-- [ ] 8b. Production port implementations (`src/ports/http-impl.ts`, `src/ports/dns-impl.ts`, `src/ports/rdap-impl.ts`, `src/ports/wayback-impl.ts`, `src/ports/github-impl.ts`)
+- [x] 8b. Production port implementations (`src/ports/http-impl.ts`, `src/ports/dns-impl.ts`, `src/ports/rdap-impl.ts`, `src/ports/wayback-impl.ts`, `src/ports/github-impl.ts`)
   - **`http-impl.ts`**: Build an `undici` `Agent` once per process with a `connect` option whose `lookup` callback reads from a shared `Map<hostname, string[]>` (hostname → approvedIps) that `guardedFetch` populates before each hop; the callback throws if the hostname is absent (SSRF guard never bypassed); set `autoSelectFamily: true` so both IPv4 and IPv6 work; keep the original `scheme + host + port` as the connection origin so `Host`, SNI, and certificate validation stay correct; expose a `setApprovedIps(hostname, ips)` function that callers (i.e. `guardedFetch`) call before each hop; tests inject a `MockAgent` as the `undici` dispatcher instead of the real `Agent`
   - **`dns-impl.ts`**: Implement `DnsResolver` using `dns.promises.Resolver` (c-ares, not `dns.lookup`) so that `NXDOMAIN` and `NODATA` are distinguishable on all platforms including Windows; resolve A and AAAA records for `resolve(hostname)`, returning the union into one `addresses` array; resolve NS records for `resolveNs(domain)`; map `ENOTFOUND` to `nxdomain`, empty record set to `nodata`, all other errors to `error`
   - **`rdap-impl.ts`**: Route all RDAP lookups through `guardedFetch` (inheriting SSRF protection); look up the RDAP bootstrap registry (IANA JSON) to find the correct RDAP server for the eTLD+1; send `GET <rdapServer>/domain/<eTLD+1>` with a 10 s timeout; map authoritative HTTP 404 → `notFound`; map a successful response with `events[action=registration].eventDate` → `registered` with parsed `registrationDate`; map missing IANA entry for the TLD → `unsupportedTld`; map 429 / 5xx / timeout → `error`
@@ -79,7 +79,7 @@
   - **`github-impl.ts`**: Implement `GitHubClient` using `@octokit/rest` (REST) and `@octokit/graphql` (GraphQL); `graphqlBlame` uses the GraphQL blame query to return `BlameRange[]`; `repoTree` uses `GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1` to return `TreeEntry[]`; `resolveRename` follows the REST redirect from `GET /repos/{owner}/{repo}` and returns the new `{owner, repo}` from the response URL; all three accept an optional `GITHUB_TOKEN` passed at construction time
   - Requirements: 5.20 (approved-IPs connection callback), 4.1 (SSRF guard on all outbound), 4.16 (approved IPs never re-resolved), 7.1–7.3 (RDAP lookup), 8.2–8.3 (CDX query and raw capture), 8.12 (Wayback politeness), 12.1 (concurrency via scheduler)
 
-- [ ] 9. URL extractor (`src/extract/`)
+- [x] 9. URL extractor (`src/extract/`)
   - Implement `extractUrls(content: Buffer, filePath: string, blame: BlameProvider, config: NecroConfig): Promise<Occurrence[]>` dispatching to file-type handlers based on file extension
   - `markdown.ts`: parse with `unified` + `remark-gfm`; extract inline links, reference definitions, images, autolinks, and bare URLs; compute `byteRange` and `nodeRange` using the BOM-aware byte-offset helper from the normalizer
   - `html.ts`: parse with `rehype` + `parse5`; extract `href`/`src` on `<a>`, `<img>`, `<link>`, `<script>`, `<source>`; derive byte positions from `parse5` `sourceCodeLocationInfo`; record `openTagEnd` for `<a>` elements
@@ -90,7 +90,7 @@
   - Unit tests: each file type returns correct `byteRange`, `nodeRange`, `kind`, `rawUrl`, `linkText`; `ignoreUrls` suppresses output; non-http schemes produce `unknown/skipped`; Buffer input preserves byte offsets for files with BOM and multi-byte characters
   - Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 14.11
 
-- [ ] 10. HTTP checking, status dispatch, and retry logic (`src/check/http-check.ts`)
+- [x] 10. HTTP checking, status dispatch, and retry logic (`src/check/http-check.ts`)
   - Implement the main HTTP GET step: set `User-Agent`, 10 s timeout via `AbortSignal`, buffer body up to 2 MB, track full redirect chain via `guardedFetch`
   - Implement retry logic: on 403, 429, 999, 5xx, or timeout retry up to 2 times with exponential backoff; honour `Retry-After` capped at 30 s; backoff sleeps outside any Scheduler permit
   - Implement redirect chain classification: `wanderer/permanent-redirect` (all 301/308, same eTLD+1, final 200), `wanderer/https-upgrade` (http→https same host, final 200), `zombie/redirect-to-root` (any code, final path `/`, original path deeper), cross-domain redirect (run parked check, produce `vampire/hostile-redirect` or `wanderer` candidate), 302/307 chains never produce `wanderer`, mixed chains judged by final status only, chain ending in 404/410 produces `ghost`
@@ -99,7 +99,7 @@
   - **Property-based test (fast-check)**: injecting any of {403, 429, 999, 500–599, timeout} always produces `unknown` and never `ghost` or `vampire` (R14.7)
   - Requirements: 5.1–5.20, 14.7
 
-- [ ] 11. Soft-404, parked, and fragment checks (`src/check/soft-404.ts`, `src/check/parked.ts`, `src/check/fragment.ts`, `src/seance/shingle.ts`)
+- [x] 11. Soft-404, parked, and fragment checks (`src/check/soft-404.ts`, `src/check/parked.ts`, `src/check/fragment.ts`, `src/seance/shingle.ts`)
   - `shingle.ts`: implement `shingleJaccard(a: string, b: string, k?: number): number` with 5-word shingles and `J(empty, empty) = 1`; tokenise to lowercase words; **property-based tests (fast-check)**: symmetry (`J(a,b) === J(b,a)`), range (`0 ≤ J ≤ 1`), identity (`J(x,x) === 1`, including empty string) (R6.4, R14.10)
   - `soft-404.ts`: append a random 20-character alphanumeric segment to scheme+host, fetch via `guardedFetch`, extract main text from both pages, compute `shingleJaccard`; if probe returns 200 and similarity ≥ 0.9 flag as `zombie/soft-404` confidence 0.85
   - `parked.ts`: call `dns.resolveNs(etld1)`, compare against known parking nameserver list (Sedo, Bodis, ParkingCrew, Above, Afternic, Dan); scan buffered body for parking signatures ("this domain is for sale"); if either matches flag as `vampire/parked` confidence 0.9
@@ -107,7 +107,7 @@
   - Unit tests: soft-404 fires only when probe returns 200 AND similarity ≥ 0.9; parked fires on matching NS or body signature; fragment check accepts all three GitHub id forms; fragment check produces separate Findings per distinct fragment
   - Requirements: 6.1, 6.2, 6.3, 6.4, 7.7
 
-- [ ] 12. DNS/RDAP branch and re-registration check (`src/check/dns-rdap.ts`, `src/check/re-registration.ts`)
+- [x] 12. DNS/RDAP branch and re-registration check (`src/check/dns-rdap.ts`, `src/check/re-registration.ts`)
   - `dns-rdap.ts`: on NXDOMAIN, call `RdapClient.lookup(etld1)`; `notFound` → `vampire/domain-available` confidence 0.95; `registered` → `ghost/dns-nxdomain` confidence 0.95; `unsupportedTld` or `error` → `unknown/skipped`; on DNS `error` or `nodata` → `unknown/skipped` (stop, do not proceed to RDAP)
   - `re-registration.ts`: runs only when `linkedAt` is known and RDAP returns `registered` with non-null `registrationDate`; compare `registrationDate` against `linkedAt`; when registration is after linkedAt, record a `reRegistrationSignal` on the finding for Phase C resolution; do not resolve to final verdict here (resolution happens in `applySeance` / Phase C)
   - Implement Phase C resolution table: re-registration + drift ≥ 0.8 → `vampire/domain-reregistered` confidence 0.9 (verified); re-registration + drift < 0.8 + no parked → remove vampire candidate (URL may still be `zombie/content-drift`); re-registration + séance not run + no parked → `vampire/domain-reregistered` confidence 0.6 `unverified: true`; parked check always wins over `domain-reregistered` by reason-code precedence
@@ -115,7 +115,7 @@
   - Unit tests: each DNS/RDAP branch produces the correct verdict; re-registration with and without séance produces correct confidence and `unverified` flag; `applySeance` correctly upgrades/downgrades verdict after drift is known; `registrationDate: null` skips the check
   - Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 9.1–9.7, 1.9, 14.13
 
-- [ ] 13. Séance: CDX query, raw capture fetch, and drift computation (`src/seance/`)
+- [x] 13. Séance: CDX query, raw capture fetch, and drift computation (`src/seance/`)
   - `cdx.ts`: implement CDX query helpers building the CDX Server API URL with correct query parameters (`statusFilter`, `nearDate`, `windowDays`, `before`, `after`, `sort`, `limit`); parse response rows into `CdxCapture[]`
   - `readability.ts`: extract main text from an HTML string using `linkedom` + `@mozilla/readability`; return plain text suitable for shingling
   - `index.ts`: implement `runSeance(url, linkedAt, ports, config, runtime)`: query CDX for 200 captures near `linkedAt` within 365 days; select closest capture; if none, return `{ ran: false }`; fetch raw capture via `id_` URL; extract text from live page (from buffered body) and archived capture; compute `shingleJaccard`; compute confidence `= 0.5 + 0.5 * drift * closeness`; store both texts and word diff (using `diff` package) in `SeanceEvidence`; flag `zombie/content-drift` if drift ≥ `driftThreshold` and no higher-precedence verdict applies; route all Wayback requests through Scheduler with `host = 'web.archive.org'`
@@ -124,7 +124,7 @@
   - Unit tests (all offline via mock ports): CDX no-capture → `ran: false`; drift below threshold → no content-drift finding; drift at threshold → `zombie/content-drift`; confidence formula verified at boundary values; Wayback 429 triggers backoff via `WaybackSlot`; budget cap correctly limits séance runs and sets `skippedSeanceCount`; `before` CDX option filters captures
   - Requirements: 8.1–8.13, 7.4, 7.5, 12.3
 
-- [ ] 14. Full classifier pipeline with precedence resolution (`src/check/index.ts`)
+- [x] 14. Full classifier pipeline with precedence resolution (`src/check/index.ts`)
   - Implement `classifyUrl(canonicalUrl, occurrences, ports, config, runtime)` orchestrating Steps 1–10 of the classification pipeline
   - Steps 1–2: scheme check and reserved-name check → `unknown/skipped`
   - Step 3: SSRF guard pre-connection; on DNS `error`/`nodata` → `unknown/skipped`; collect `approvedIps`
@@ -139,7 +139,7 @@
   - Integration tests (all offline): one test per verdict/reason-code combination using mock ports; deduplication — two occurrences normalising to the same canonical URL share one Finding; `lineFilter` restricts checked occurrences
   - Requirements: 1.9, 1.10, 5.1–5.20, 6.1–6.4, 7.1–7.8, 14.6, 14.7, 14.8, 14.15
 
-- [ ] 15. Resurrection sources and fix ranking (`src/resurrect/`)
+- [x] 15. Resurrection sources and fix ranking (`src/resurrect/`)
   - `live-redirect.ts`: attempt GET on original URL; if 301/308 to live destination on same registrable domain, propose `FixCandidate` confidence 0.98 `autoApply: true`
   - `archived-redirect.ts`: query CDX for 3xx captures newest-first; read `Location` from raw capture response via `fetchCapture`; verify target is live and not `vampire`; propose confidence 0.90 `autoApply: true`
   - `github-rename.ts`: call `GitHubClient.resolveRename`; if renamed URL is live propose confidence 0.90 `autoApply: true`
@@ -150,7 +150,7 @@
   - Unit tests (offline): each source returns the correct candidate and confidence; pipeline stops at first verified winner and keeps others as alternatives; `vampire` target rejected; `pinDrift: false` suppresses snapshot-pin for `zombie/content-drift`; unlink proposed for vampire when no capture exists
   - Requirements: 10.1–10.13
 
-- [ ] 16. Patcher (`src/patch/`)
+- [x] 16. Patcher (`src/patch/`)
   - `index.ts`: implement `applyFixes(findings, config, dryRun)`: for each finding's best eligible `FixCandidate`, validate confidence ≥ `fix.minConfidence`, validate target domain is not `vampire`, skip `bare-url` occurrences; replace bytes at `byteRange` with new URL bytes; verify bytes at `byteRange` equal `rawUrl` before patching (abort if mismatch); if bytes already equal new URL, skip (idempotence); shift subsequent ranges by length delta; collect patched files into `PatchSummary`
   - `robust-links.ts`: for HTML snapshot-pin fixes, inject `data-originalurl`, `data-versiondate`, `data-versionurl` attributes inside the opening tag at `openTagEnd`
   - Implement `fix.style` modes: `replace` replaces URL bytes only; `annotate` on Markdown appends ` ([archived](<snapshot>))` after `nodeRange.end`
@@ -160,7 +160,7 @@
   - Unit tests: each `fix.style` mode; unlink for Markdown and HTML; robust-links attribute injection; CRLF and BOM preservation; confidence guard; vampire-domain guard; bare-url skip
   - Requirements: 11.1–11.13, 14.10
 
-- [ ] 17. Report formatters (`src/report/`)
+- [x] 17. Report formatters (`src/report/`)
   - `json.ts`: serialise `Finding[]` to JSON including POSIX paths, all evidence fields, `fixes`, `occurrences`, `fragment`, `unverified`, `candidates`
   - `sarif.ts`: emit SARIF 2.1.0; one `result` per occurrence (not per finding); each with `physicalLocation` using POSIX path and line; all occurrences share `ruleId`; `relatedLocations` groups all occurrences; rule IDs follow `NECRO-<VERDICT>-<REASON-CODE>` upper-case pattern; `unverified` appears as a property bag entry on the result
   - `markdown.ts`: group by verdict; list vampire findings first; each entry shows POSIX path, URL, reason code, confidence; mark `unverified` findings clearly
@@ -169,7 +169,7 @@
   - Unit tests: JSON output round-trips through `JSON.parse`; SARIF validates rule-ID pattern; Markdown groups correctly and lists vampires first; patch formatter throws on absent `fileContents`; `unverified` appears in all four formats; `shouldFail` returns false for `failOn: 'none'` and correctly applies severity order
   - Requirements: 13.1–13.7, 1.2, 14.14
 
-- [ ] 18. Public API and `scan()` orchestration (`src/index.ts`)
+- [x] 18. Public API and `scan()` orchestration (`src/index.ts`)
   - Implement `scan(files, config, ports, runtime?, lineFilter?)` orchestrating the three-phase scan: Phase A (run Steps 1–8 for all URLs via Scheduler concurrently), Phase B (séance budget allocation), Phase C (séance + final verdict resolution via `applySeance`); apply `lineFilter` to restrict occurrences; return `ScanResult` with `findings`, `skippedSeanceCount`, `durationMs`
   - Implement `extractUrls`, `checkUrl`, `checkUrls` (shared Scheduler+Cache across batch), `runSeance`, `applySeance`, `resurrect`, `applyFixes`, `formatReport`, `shouldFail` as top-level exports matching the public API signatures in the design
   - Re-export all shared types from `src/index.ts`
@@ -178,7 +178,7 @@
   - Unit tests: `checkUrls` shares the same cache (second call returns cached result without network); `scan` respects `lineFilter`; `formatReport` with `format: 'patch'` and absent `fileContents` throws `NecroError`; config validation rejects invalid values
   - Requirements: 12.1, 12.2, 8.9, 8.10, 14.12, 14.13, 14.14, 14.15, 13.4, 13.7
 
-- [ ] 19. Offline integration tests with fixtures (`fixtures/`, `packages/core/tests/integration/`)
+- [x] 19. Offline integration tests with fixtures (`fixtures/`, `packages/core/tests/integration/`)
   - Record representative HTTP, CDX, RDAP, and DNS fixture responses under `fixtures/` as JSON files (one file per scenario); name them by scenario (e.g. `ghost-404.json`, `vampire-domain-available.json`, `zombie-soft-404.json`, `wanderer-permanent-redirect.json`, `alive-ok.json`, `unknown-429.json`, `seance-high-drift.json`)
   - Write integration tests that load fixtures, construct `MockAgent` / mock port implementations, run `scan()` or `checkUrl()` end-to-end, and assert the expected verdict, reason code, confidence, and evidence fields for each scenario
   - Cover at minimum: one fixture per verdict (all 6), one per `unknown` reason code (7 codes), séance with high and low drift, re-registration verified and unverified, resurrection live-redirect and snapshot-pin, patch non-interference, `shouldFail` threshold
@@ -187,7 +187,7 @@
   - `domain-available` and `namespace-available` cases exist only in these offline fixtures with mocked ports, on names nobody can register, and each says why in its `note`; no published file may point at a domain or GitHub account name that anyone could register
   - Requirements: 14.6, 14.7, 14.8, 14.9, 14.10
 
-- [ ] 20. `haunted-docs` demo and smoke-test harness (`examples/haunted-docs/`)
+- [x] 20. `haunted-docs` demo and smoke-test harness (`examples/haunted-docs/`)
   - Create demo Markdown/HTML/`package.json` files planting one ordinary link per verdict: a ghost (404), a vampire (a parked domain that someone owns, used as a plain link and never in a command), a zombie, a wanderer (permanent redirect), an alive link, and an unknown (bot-wall)
   - This folder is the source of the demo; the public demo repository that the web app shows is a copy of it, created by the maintainer. Because it is published and scanned live, it holds no `domain-available` or `namespace-available` case and no link to a domain or GitHub account name that anyone could register; those cases live only in the Task 19 fixtures
   - Write an offline smoke test that calls `scan()` on the `haunted-docs` directory using mock ports wired to responses recorded for its links (`fixtures/haunted-docs/`) and asserts each planted link receives the verdict its line promises

@@ -2,12 +2,12 @@
 
 Tasks run in order unless marked parallel. "Depends on" names tasks in other specs that must be done first. Nothing here pushes, deploys, publishes or uploads; those steps belong to the maintainer.
 
-- [ ] 1. Doc path check (parallel with 2)
+- [x] 1. Doc path check (parallel with 2)
   - Tests first: `scripts/check-doc-paths.test.mjs` with temporary Markdown and a temporary git repo: a missing path fails with `file:line: path`; a tracked file, a tracked folder, a `:12` suffix and a `#anchor` pass; URLs, commands with spaces and `<placeholders>` are ignored; a missing Evidence commit fails.
   - Implement `scripts/check-doc-paths.mjs` and `scripts/vitest.config.ts`. Add `"scripts/vitest.config.ts"` to the root `vitest.config.ts` projects, `"check:docs"` to root `package.json`, and a `pnpm check:docs` step to `.github/workflows/ci.yml`.
   - Requirements: 5.1, 5.2
 
-- [ ] 2. Config for this repository (parallel with 1)
+- [x] 2. Config for this repository (parallel with 1)
   - Edit `necromancer.config.json` as in design.md. Confirm with `pnpm necro scan --format json` that no file under the excluded globs is read.
   - Depends on: cli-and-action 7, 13, 17.
   - Requirements: 4.4
@@ -17,19 +17,19 @@ Tasks run in order unless marked parallel. "Depends on" names tasks in other spe
   - Depends on: unbreakable-links 10; release 2.
   - Requirements: 4.3
 
-- [ ] 4. Own Action on this repository
+- [x] 4. Own Action on this repository
   - Write `.github/workflows/links.yml` as in design.md. Check with `packages/action/tests/readme.test.ts` rules: no `${{` inside `run:`, no `pull_request_target`.
   - Depends on: cli-and-action 29, 30, 33; unbreakable-links 11; release 3.
   - Requirements: 4.5
 
-- [ ] 5. Markdown save hook
+- [x] 5. Markdown save hook
   - First, find the saved path field: point the hook at a script that prints its stdin, save `README.md` once in Kiro, and read which field holds the path. Use that field only.
   - Tests first: `scripts/hooks/check-md-links.test.mjs`. Missing build prints the skip notice and exits 0. No path or a path outside the workspace exits 0. A fake CLI that sleeps is killed at 25 s and exits 0. A fake CLI that exits 1 still gives exit 0. No file is written. The hook JSON parses and its matcher accepts `README.md`, `docs/x.md`, `docs\x.md`, `packages/cli/README.md` and rejects `docs/a/x.md`, `.kiro/specs/a/tasks.md`, `x.ts`.
   - Implement `scripts/hooks/check-md-links.mjs` and `.kiro/hooks/check-links-on-md-save.json`. Save `README.md` in Kiro on Windows and on Linux or macOS and confirm the output appears.
   - Depends on: cli-and-action 13, 17.
   - Requirements: 4.2
 
-- [ ] 6. Workspace MCP config
+- [x] 6. Workspace MCP config
   - Write `.kiro/settings/mcp.json` as in design.md. In a Kiro session in this workspace, after `pnpm build`, call `check_link` once and record the result. If the server does not start because Kiro starts MCP servers outside the workspace root, switch to the fallback in design.md and repeat. Confirm the file holds no `ghp_` or `github_pat_` string, no token value and no absolute path.
   - Depends on: mcp-and-power 17, 18.
   - Requirements: 4.1
@@ -39,13 +39,13 @@ Tasks run in order unless marked parallel. "Depends on" names tasks in other spe
   - Depends on: web-graveyard 6.4, 8.1, 8.2.
   - Requirements: 1.2
 
-- [ ] 8. CLI release tarball
+- [x] 8. CLI release tarball
   - Tests first: `scripts/pack-cli.test.mjs` runs `pnpm pack:cli`, then checks the tarball's `package.json` has no `dependencies`, no `scripts` and no `workspace:` string. It copies the tarball to a new empty folder under `os.tmpdir()`, outside the repository, and runs `npx --yes <absolute tarball path> check https://example.invalid/` there with `npm_config_offline=true`; it expects a finding line with `unknown/skipped`.
   - Implement `scripts/pack-cli.mjs` and root script `"pack:cli"` as in design.md. Nothing is uploaded.
   - Depends on: cli-and-action 15, 17.
   - Requirements: 1.3
 
-- [ ] 9. Accuracy script
+- [x] 9. Accuracy script
   - Tests first: `tools/accuracy/tests/` with mock ports: the rates come out right for a small hand-made list and result set; an entry with a malformed `expected` value is rejected.
   - Implement the private workspace package `@link-necromancer/accuracy` in `tools/accuracy/` as in design.md. The maintainer writes and confirms `links.json` by hand and runs the script once.
   - Depends on: core-engine 18, 19.
