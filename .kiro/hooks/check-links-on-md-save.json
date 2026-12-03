@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check links in a saved Markdown file",
+      "trigger": "PostFileSave",
+      "description": "Runs the built necro CLI on the saved README or docs Markdown file. Never fails the save.",
+      "matcher": "(^|[\\\\/])(README\\.md|docs[\\\\/][^\\\\/]+\\.md)$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/check-md-links.mjs",
+        "timeout": 30
+      }
+    }
+  ]
+}

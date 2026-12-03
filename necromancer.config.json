@@ -1,5 +1,4 @@
 {
-  "$schema": "./necromancer.schema.json",
   "failOn": "vampire",
   "failOnMinConfidence": 0.8,
   "concurrency": {
@@ -15,5 +14,16 @@
     "minConfidence": 0.9,
     "style": "replace"
   },
-  "ignoreUrls": []
+  "ignoreUrls": [],
+  "exclude": [
+    "**/node_modules/**",
+    "**/.git/**",
+    ".necromancer/**",
+    "fixtures/**",
+    "examples/**",
+    "apps/web/demo/**",
+    "**/tests/**",
+    ".kiro/specs/**",
+    "tools/accuracy/links.json"
+  ]
 }
