@@ -35,6 +35,8 @@
   --color-paper: #FFFFFF;
   --color-paper-ink: #14121A;
   --color-paper-muted: #5B5866;
+  /* Passages no longer on the archived page, as marked on paper */
+  --color-paper-gone-bg: #F4EAD5;
   --color-link: #0000EE;
 
   /* Verdicts: each colour is used only for its own verdict */
@@ -92,13 +94,37 @@
   }
 }
 
-/* Then-side text that is no longer on the page: warm, fading, dashed underline */
+/*
+ * Colours of marked passages. The dark side uses the warm tokens; on paper
+ * (.on-paper, the archived side of a comparison) the same marks use paper
+ * tokens, so the fade runs from the page's ink to its muted colour.
+ */
+:root {
+  --run-from: var(--color-then);
+  --run-to: var(--color-gone);
+  --run-bg: var(--color-gone-bg);
+  --run-line: var(--color-rule);
+}
+
+.on-paper {
+  --run-from: var(--color-paper-ink);
+  --run-to: var(--color-paper-muted);
+  --run-bg: var(--color-paper-gone-bg);
+  --run-line: var(--color-paper-muted);
+}
+
+/* On white paper the pale focus ring would vanish */
+.on-paper :focus-visible {
+  outline-color: var(--color-paper-ink);
+}
+
+/* Then-side text that is no longer on the page: fading, dashed underline */
 .run-gone {
-  color: var(--color-gone);
-  background-color: var(--color-gone-bg);
+  color: var(--run-to);
+  background-color: var(--run-bg);
   text-decoration-line: underline;
   text-decoration-style: dashed;
-  text-decoration-color: var(--color-rule);
+  text-decoration-color: var(--run-line);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
@@ -122,6 +148,6 @@
 }
 
 @keyframes fade-to-gone {
-  from { color: var(--color-then); }
-  to { color: var(--color-gone); }
+  from { color: var(--run-from); }
+  to { color: var(--run-to); }
 }

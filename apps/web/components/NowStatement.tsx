@@ -1,6 +1,6 @@
 /**
  * The now side when there is no live text to show: one plain headline saying
- * what took the page's place, and the evidence behind it (design, Now
+ * what took the page's place, in the sans, as on the landing page, and the evidence behind it (design, Now
  * statements). Evidence URLs link out only when `safeHref` allowed it; a
  * vampire or hostile URL is text with a copy button.
  */
@@ -59,9 +59,9 @@ export function EvidenceRows({ lines }: { lines: EvidenceLine[] }) {
 export function NowStatementView({ statement }: { statement: NowStatement }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="max-w-quote font-serif text-lg text-cold [overflow-wrap:anywhere]">{statement.headline}</p>
+      <p className="max-w-quote text-lg text-cold [overflow-wrap:anywhere]">{statement.headline}</p>
       {statement.quote !== undefined ? (
-        <p className="max-w-quote font-serif text-quote text-ink [overflow-wrap:anywhere]">{`“${statement.quote}”`}</p>
+        <p className="max-w-quote text-xl font-semibold text-ink [overflow-wrap:anywhere]">{`“${statement.quote}”`}</p>
       ) : null}
       <EvidenceRows lines={statement.evidence} />
     </div>

@@ -86,6 +86,8 @@ const DESIGN: Record<string, { hex: string; ratios?: number[]; floor?: number }>
 // The white page of the landing wipe: text and links on paper, the browser's own link blue.
 const PAPER: Record<string, { hex: string; ratio?: number; floor?: number }> = {
   paper: { hex: "#FFFFFF" },
+  // Background of passages no longer on the archived page, on paper
+  "paper-gone-bg": { hex: "#F4EAD5" },
   "paper-ink": { hex: "#14121A", ratio: 18.56, floor: 4.5 },
   "paper-muted": { hex: "#5B5866", ratio: 6.92, floor: 4.5 },
   link: { hex: "#0000EE", ratio: 9.4, floor: 4.5 },
@@ -125,6 +127,13 @@ describe("colour tokens", () => {
         expect(Math.abs(ratio - (spec.ratio ?? 0))).toBeLessThan(0.01);
       });
     }
+  });
+
+  it("keeps the text and links of the white page readable on its marked passages, and its focus ring visible", () => {
+    const bg = tokens.get("paper-gone-bg") ?? "";
+    for (const name of ["paper-ink", "paper-muted", "link"]) expect(contrast(tokens.get(name) ?? "", bg), `${name} on paper-gone-bg`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(tokens.get("paper-ink") ?? "", tokens.get("paper") ?? "")).toBeGreaterThanOrEqual(3);
+    expect(contrast(tokens.get("paper-ink") ?? "", bg)).toBeGreaterThanOrEqual(3);
   });
 
   it("drops the default Tailwind palette so only these tokens exist", () => {
@@ -188,13 +197,21 @@ describe("run styles and motion", () => {
     expect(lines.slice(0, 2)).toEqual(['@import "tailwindcss";', '@import "./theme.css";']);
   });
 
+  it("defaults the gone-run colours to the dark ones and switches them on paper", () => {
+    const root = blockAt(css, css.indexOf(":root {")).body;
+    for (const v of ["--run-from: var(--color-then)", "--run-to: var(--color-gone)", "--run-bg: var(--color-gone-bg)", "--run-line: var(--color-rule)"]) expect(root).toContain(v);
+    const paper = blockAt(css, css.indexOf(".on-paper {")).body;
+    for (const v of ["--run-from: var(--color-paper-ink)", "--run-to: var(--color-paper-muted)", "--run-bg: var(--color-paper-gone-bg)", "--run-line: var(--color-paper-muted)"]) expect(paper).toContain(v);
+    expect(blockAt(css, css.indexOf(".on-paper :focus-visible")).body).toContain("outline-color: var(--color-paper-ink)");
+  });
+
   it("styles gone and new runs with colour, background and underline", () => {
     const gone = blockAt(css, css.indexOf(".run-gone")).body;
-    expect(gone).toContain("color: var(--color-gone)");
-    expect(gone).toContain("background-color: var(--color-gone-bg)");
+    expect(gone).toContain("color: var(--run-to)");
+    expect(gone).toContain("background-color: var(--run-bg)");
     expect(gone).toContain("text-decoration-line: underline");
     expect(gone).toContain("text-decoration-style: dashed");
-    expect(gone).toContain("text-decoration-color: var(--color-rule)");
+    expect(gone).toContain("text-decoration-color: var(--run-line)");
 
     const fresh = blockAt(css, css.indexOf(".run-new")).body;
     expect(fresh).toContain("color: var(--color-cold)");
@@ -205,7 +222,7 @@ describe("run styles and motion", () => {
 
   it("fades from then to gone over 500 ms, once", () => {
     const frames = blockAt(css, css.indexOf("@keyframes fade-to-gone")).body;
-    expect(frames.replace(/\s+/g, " ")).toContain("from { color: var(--color-then); } to { color: var(--color-gone); }");
+    expect(frames.replace(/\s+/g, " ")).toContain("from { color: var(--run-from); } to { color: var(--run-to); }");
   });
 
   it("runs the fade only inside prefers-reduced-motion: no-preference", () => {

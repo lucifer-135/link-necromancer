@@ -44,9 +44,9 @@ apps/web/
     scan/[owner]/[repo]/page.tsx
     api/plan/route.ts  api/check/route.ts  api/seance/route.ts   thin wiring only
   components/
-    RepoForm.tsx  ScanScreen.tsx  Ledger.tsx  LedgerRow.tsx  CounterBar.tsx  Filters.tsx  Progress.tsx
+    RepoForm.tsx  ScanScreen.tsx  ScanSteps.tsx  Ledger.tsx  LedgerRow.tsx  CounterBar.tsx  Filters.tsx  Progress.tsx
     Comparison.tsx  TextSide.tsx  NowStatement.tsx  DateLine.tsx  EvidenceList.tsx
-    StateNotice.tsx  ExportMenu.tsx  ActionInstall.tsx  ShortcutHelp.tsx
+    StateNotice.tsx  ExportMenu.tsx  ActionInstall.tsx  ShortcutHelp.tsx  buttons.ts
     icons/VerdictIcon.tsx
   lib/
     config.ts                   WEB_CONFIG, LIMITS
@@ -114,16 +114,18 @@ Each route sets `export const runtime = 'nodejs'` and `export const maxDuration 
 type Missing = 'NECRO_SERVER_SECRET' | 'GITHUB_TOKEN';
 export type ServerConfig =
   | { ok: true; githubToken: string; keys: { token: Buffer; tag: Buffer }; demoRepo: string }
-  | { ok: false; missing: Missing[]; message: string };
+  | { ok: false; missing: Missing[]; message: string; logMessage: string };
+export const SCANS_OFF_MESSAGE = 'Scans are off on this server. You can still open the demo scan.';
 export function loadServerConfig(env: Record<string, string | undefined>): ServerConfig; // memoised per process
 export function deriveKeys(secret: string): { token: Buffer; tag: Buffer };
 ```
 
 - `deriveKeys` uses `node:crypto` `hkdfSync('sha256', secret, 'link-necromancer/web', label, 32)` with label `scan-token/v1` for the token key and `target-tag/v1` for the tag key. Distinct labels mean a tag can never verify as a token.
 - `NECRO_SERVER_SECRET` shorter than 32 characters counts as missing. The README says to generate it with `openssl rand -base64 48`, store it only in Vercel environment variables, and that rotating it ends every open scan (tokens live 30 min).
-- `message` is `Scans are off: this server has no <names joined by " or "> set. See apps/web/README.md.` It names variables, never values.
+- `message` is `SCANS_OFF_MESSAGE`, "Scans are off on this server. You can still open the demo scan." It is for visitors and names no variable and no value.
+- `logMessage` is `Scans are off: this server has no <names joined by " or "> set. See apps/web/README.md.` It names variables, never values, and goes to the server log only.
 - The guard returns `503 misconfigured` with `message` on all three routes before any other work. Server components call `loadServerConfig(process.env)` and pass only `{ scansEnabled, message }` to `RepoForm`, which disables "Scan" and shows the message.
-- `instrumentation.ts` `register()` calls `loadServerConfig` once and logs `console.warn(message)` when `ok` is false.
+- `instrumentation.ts` `register()` calls `loadServerConfig` once and logs `console.warn(logMessage)` when `ok` is false.
 
 ## Wire types (`lib/wire.ts`)
 
@@ -493,17 +495,21 @@ Behaviour once the core exports exist (names to be reconciled with that spec; se
 
 ### Principles
 
-The mood comes from the content. On the scan page the old text is warm and steady, the text that replaced it is cold, and text that no longer exists fades once. On the landing page the archived page is a bright white living web page and the same address today is in the dark. Typography carries the design: sans is the tool speaking, serif is only for words a page said. Colour is flat. There are no tombstones, gravestones, graves, candles or cemetery scenery, no glow, neon, gradients, card shadows, floating cards or textures. Every styled element has a function:
+The mood comes from the content. The page as it was is white paper in the serif face, black text and browser-blue links. What is there now is the dark ground in the sans face. The landing page and the scan page say this the same way: on the landing page as the wipe, on the scan page as the then side beside the now side of every comparison. Text that no longer exists fades once. Typography carries the design: sans is the tool speaking, serif is only for words a page said. Colour is flat. There are no tombstones, gravestones, graves, candles or cemetery scenery, no glow, neon, gradients, card shadows, floating cards or textures, no all-caps labels, no italic and no coloured single word in a heading, and no arrow in a button's text. Every styled element has a function:
 
 | Element | Function |
 |---|---|
-| Warm serif text (`then`) | What the page said when it was linked |
-| Fading text (`then` → `gone`, dashed underline) | Text that is no longer on the page |
+| White paper side (`paper`, serif, `on-paper`) | The page as it was when it was linked (comparison) |
+| Dark side (`ground`, sans) | What is there now (comparison) |
+| Fading text (`then` → `gone` on the dark ground, `paper-ink` → `paper-muted` on paper; dashed underline) | Text that is no longer on the page |
 | Cold text on `new-bg` (solid underline) | Text that took its place |
 | Cold headline on the now side | Statement of what replaced a missing page |
 | Date line | Proven moments in the link's life |
-| Verdict icon + word | Verdict |
+| Verdict icon + word, in the verdict colour | Verdict |
+| Large numbers on the vampire, ghost and zombie counters | The verdicts that need action |
+| The one filled `ink` button (Scan on the landing page, Export on the scan page) | The one thing to do on this screen; every other button is an outline |
 | Thin progress bar in the header | Share of targets decided |
+| Steps list with a state word | What a starting scan is doing, from state the page has |
 | White paper layer (landing) | The archived page as it was |
 | Dark layer (landing) | The same address today |
 | Blue handle and date scale (landing) | Where then ends and now begins; the moments it spans |
@@ -545,16 +551,21 @@ WCAG 2.x contrast ratios computed for this spec; `tests/theme.test.ts` recompute
 | `alive` | `#F2C14E` | Alive | 10.76 | 9.99 | 8.78 | 8.86 | 9.44 |
 | `unknown` | `#BBB0CC` | Unknown and unchecked | 8.76 | 8.14 | 7.16 | 7.22 | 7.69 |
 
-The white page of the landing wipe has its own tokens, measured on `paper`:
+The white page (the landing wipe and the then side of every comparison) has its own tokens, measured on `paper`:
 
-| Token | Hex | Use | on `paper` |
-|---|---|---|---|
-| `paper` | `#FFFFFF` | The archived page | — |
-| `paper-ink` | `#14121A` | Its text; the grip's border while focused | 18.56 |
-| `paper-muted` | `#5B5866` | Its archive line and large date | 6.92 |
-| `link` | `#0000EE` | The browser's link blue: links on paper, the wipe handle | 9.40 |
+| Token | Hex | Use | on `paper` | on `paper-gone-bg` |
+|---|---|---|---|---|
+| `paper` | `#FFFFFF` | The archived page | — | — |
+| `paper-gone-bg` | `#F4EAD5` | Background of passages no longer on the archived page | — | — |
+| `paper-ink` | `#14121A` | Its text; the grip's border while focused; the focus outline inside `.on-paper` | 18.56 | 15.54 |
+| `paper-muted` | `#5B5866` | Its archive line, large date, secondary text; the end of the fade on paper | 6.92 | 5.80 |
+| `link` | `#0000EE` | The browser's link blue: links on paper, the wipe handle | 9.40 | 7.87 |
 
-Every foreground token passes 4.5:1 on every surface it is used on, and both ends of the fade pass, so every frame between them passes. Primary buttons use `ground` text on `ink` (15.22). Verdict colours keep their values and are used only for their verdict; `unknown` is a neutral grey-lilac so undecided links never look dead.
+`tests/theme.test.ts` recomputes the `paper-gone-bg` ratios and requires 4.5:1 for text and 3:1 for the focus outline. The pale `focus` outline would vanish on white, so `.on-paper :focus-visible` uses `paper-ink`.
+
+The marked passages take their colours from four custom properties, `--run-from`, `--run-to`, `--run-bg` and `--run-line`. On the dark ground they are `then`, `gone`, `gone-bg` and `rule`; inside `.on-paper` they are `paper-ink`, `paper-muted`, `paper-gone-bg` and `paper-muted`. One `fade-to-gone` keyframe animates from `--run-from` to `--run-to`.
+
+Every foreground token passes 4.5:1 on every surface it is used on, and both ends of the fade pass, so every frame between them passes. The one filled button per screen uses `ground` text on `ink` (15.22); every other button is an outline in `ink` on the surface. Verdict colours keep their values and are used only for their verdict; `unknown` is a neutral grey-lilac so undecided links never look dead.
 
 ### Type scale
 
@@ -578,30 +589,34 @@ Spacing uses Tailwind steps `1 2 3 4 6 8 12 16`. Radius 4 px on controls, 0 on p
 ### Scan screen (≥ 1024 px)
 
 ```
-Link Necromancer · owner/repo @ abc1234                       [Cancel scan] [Export ▾]
-Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Pending 12  [Files ▾]
+Link Necromancer  owner/repo @ abc1234                          [Cancel scan] [Export]
+ 2        5        3                                    [Files]
+Vampire  Ghost    Zombie   Wanderer 4  Unknown 1  Alive 40  Pending 12
 ┌ Ledger 360 px ───────────────┐┌ Comparison ─────────────────────────────────────────────┐
-│▌[icon] Vampire       90%     ││ [icon] Vampire · domain changed hands · 90% · Runs code  │
-│ README.md:14                 ││ README.md line 14 linked this page on 12 March 2019      │
-│ old-docs.example.io/guide    ││ (commit abc1234).                                        │
-│ → web.archive.org/web/2019…  │├ Then · archived 4 Mar 2019 ─────┬ Now · today ──────────┤
-│ [icon] Ghost         98%     ││ warm serif text; passages no    │ text; new passages    │
-│ docs/api.md:3 +2 more        ││ longer there fade, dashed line  │ cold, solid line      │
-│ …                            │├─────────────────────────────────┴───────────────────────┤
-└──────────────────────────────┘│ Linked ────── Last archived ── Domain changed ── Today   │
-                                │ 2019-02-28    2021-06-02       2023-05-10        today   │
-                                │ Evidence (dl) · Fixes (source, confidence, auto-apply)   │
+│▌[icon] Vampire       90%     ││ [icon] Vampire  domain changed hands  90%  Runs code     │
+│ old-docs.example.io/guide    ││ README.md line 14 linked this page on 12 March 2019      │
+│ README.md:14                 ││ (commit abc1234).                                        │
+│ Proposed fix                 ││┌ white paper ────────────────┬ dark ─────────────────────┐│
+│ web.archive.org/web/2019…    │││ Then, archived 4 Mar 2019   │ Now, today                ││
+│                              │││ serif text; passages no     │ sans text; new passages   ││
+│ [icon] Ghost         98%     │││ longer there fade, dashed   │ cold, solid line          ││
+│ old.example.io/gone          ││└─────────────────────────────┴───────────────────────────┘│
+│ docs/api.md:3 +2 more        ││ Linked ────── Last archived ── Domain changed ── Today   │
+└──────────────────────────────┘│ Evidence (dl) and Fixes (source, confidence, auto-apply)  │
                                 └──────────────────────────────────────────────────────────┘
 ```
 
 - DOM and Tab order: skip link, header, counters, filters, ledger, comparison.
-- "Cancel scan" appears once, in the header; the planning notice has no button. The GitHub Action instructions appear once the scan has a result.
-- The File select has a fixed maximum width (`max-w-52`) so long file names never squeeze the verdict filters onto more rows. Counter chips are compact (`px-2.5`, `gap-1.5`), and the Unchecked chip is left out while its count is 0 and its filter is off, so at 1280 px the seven chips (counts up to 1,000) and the File select fit on one row (measured in headless Chrome with the bundled IBM Plex Sans: 930 px of chips in 992 px).
-- With saved data on screen, one notice box carries the saved banner, the reason the live scan stopped (error message, or limit and countdown) and one primary action: "Try live again", or "Scan another repository" for `repo-not-found` and `invalid-repo-url`.
+- "Cancel scan" appears once, in the header. While a scan starts, a steps notice (below) takes its place; it has no button. The GitHub Action instructions appear once the scan has a result.
+- **Steps while a scan starts** (`components/ScanSteps.tsx`, `scanSteps(state)`): the notice "Scanning owner/repo" lists "Read the repository", "Find the links" and "Check the links", each with a state word (`Waiting`, `Working`, `Done`) and a detail, and the seconds since the scan began. It shows while the phase is `planning` or `checking` and shows only state the code has. The plan is one request that reads the files and finds the links, so while it is open the first two steps both say `Working` and the third says `Waiting`; the note says so. When the plan arrives the first two say `Done` with the file count and link count from the plan, and the third says `Working` with "decided of total" until the check pass ends (`Done` in the `recalling` and `done` phases). There is no spinner and no motion.
+- **Counters**: the vampire, ghost and zombie counters set their number large (`text-2xl`, in the verdict colour) above the icon and word; wanderer, unknown, alive, unchecked and pending set a small number (`text-sm`) beside the word. All are `<button aria-pressed>` filters with 44 px height, reached by Tab and toggled with Enter or Space.
+- **One filled button**: the Export button is the only filled button on the scan page (`PRIMARY_BUTTON` in `components/buttons.ts`). Cancel scan, Back to all links, every notice button, Copy and Try again are outlines (`QUIET_BUTTON`). The text of no button carries an arrow.
+- The File select has a fixed maximum width (`max-w-52`) so long file names never squeeze the verdict filters onto more rows. Counter chips are compact (`px-2.5`, `gap-1.5`), and the Unchecked chip is left out while its count is 0 and its filter is off, so at 1280 px the counters and the File select fit on one row (the large chips are 76 px tall).
+- With saved data on screen, one notice box carries the saved banner, the reason the live scan stopped (error message, or limit and countdown) and one quiet action: "Try live again", or "Scan another repository" for `repo-not-found` and `invalid-repo-url`.
 - Now-statement headlines and evidence values wrap long addresses (`overflow-wrap: anywhere`).
-- Ledger rows are `<li><button aria-current>`; the selected row uses `raised` and a 3 px left bar in the verdict colour. Vampire old URLs are text only.
-- Then and now columns scroll independently, each at most 70vh.
-- Comparison landmark: `<section aria-labelledby>` whose heading is the comparison sentence.
+- **Ledger rows** are `<li><button aria-current>` with `py-5` and no border between rows, so the air between rows separates them. The first line holds the verdict icon and word in the verdict colour (`text-base`), "Runs code" with its kind as plain text, and the confidence at the right. The address is below it in monospace at `text-base` in `ink`; the `file:line` below that is monospace `text-sm` in `muted`. The proposed fix or its state follows under a "Proposed fix" label; an `unlink` fix reads "Remove the link, keep its text". The selected row uses `raised` and a 3 px left bar in the verdict colour. Nothing inside a row has a border, radius or fill of its own. Vampire old URLs are text only.
+- **Comparison pair**: the then side sets `bg-paper text-paper-ink on-paper` with the serif for the archived words and `text-link` for its links; the now side sets `bg-ground text-ink` with the sans for everything. Both sides use the landing wipe's padding (`px-5 py-5`, `md:px-10 md:py-9`) and sit in one bordered grid. From 768 px the grid has `md:grid-rows-[minmax(0,1fr)]` and `md:max-h-[70vh]`, so both sides are as high as the taller one and a side with more text scrolls inside that height; each side keeps a tab stop for keyboard scrolling. The side headings are plain `Then` and `Now` with the date in a line under them.
+- Comparison landmark: `<section aria-labelledby>` whose heading is the comparison sentence. No heading holds a styled or coloured word.
 
 ### Phone and tablet (< 1024 px)
 
@@ -615,7 +630,8 @@ Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Pending 12  [File
 [vampire] Link Necromancer                         Open the demo scan   Source on GitHub
 Links die quietly.                      (72 px sans 600, underlined in link-night)
 Link Necromancer shows what the page said when you linked it, and brings it back.
-[ https://github.com/owner/repo            ] [Scan]
+[ https://github.com/owner/repo            ] [Scan]          (Scan is the one filled button)
+Try it on [kirodotdev/Kiro] or the demo scan      (scans off: "Try it on the demo scan" only)
 A popular interview guide on GitHub linked this page on 20 September 2017.
 http://blog.example.com/…                (monospace, plain text)
 ┌ white paper (then) ──────────────┃──────────── dark (now) ───────────────┐
@@ -625,12 +641,16 @@ http://blog.example.com/…                (monospace, plain text)
 └──────────────────────────────────┃───────────────────────────────────────┘
 ──────────────────────────────────┼────────────────────────────────────────
 Linked 20 September 2017   Archived 11 August 2018       Checked 3 December 2026
-What happened to the page   (four rows: 48 px glyph, word, sentence)
+What happened to the page   (four rows: 48 px glyph, word, one plain sentence)
 It writes the repair        (two-line diff, "Nothing else in the file changes.")
 Use it where your links are (command line, GitHub Action, MCP server and Kiro Power)
 [census totals, only when demo/census.json holds a published census]
 footer
 ```
+
+The form line (`components/RepoForm.tsx`): under the field, "Try it on" is followed by one button with the repository `kirodotdev/Kiro` (`TRY_REPO` in `app/page.tsx`) and "or" and one link, "the demo scan", to the saved demo scan. The button sets the field to `https://github.com/kirodotdev/Kiro` (`repoUrlFor`) and starts the scan through `submitRepoUrl`, as "Scan" does. While scans are off the line shows only "Try it on" and the link, and the form shows `SCANS_OFF_MESSAGE` beside the disabled Scan button, which is then an outline. The button and the link are 44 px high. "Scan" is the page's one filled button when scans are on.
+
+The verdict guide (`components/landing/VerdictGuide.tsx`) uses plain sentences that need no status code: Vampire, "Somebody else controls this address now, or could buy it today."; Ghost, "The page is gone."; Zombie, "The address still answers, but the page you linked is not there."; Wanderer, "The page moved to a new address."
 
 `components/landing/TimeWipe.tsx` is the page's one object. The frame (`h-[27rem]` from 768 px, `h-[34rem]` below) holds two absolutely placed layers of the same size: the then layer (`paper`, `paper-ink`, the archived title from the séance's `archiveTitle`, about 60 words through `lib/compare/excerpt.ts`, and "Archived by the Wayback Machine on `<date>`"), and the now layer (`ground`, the now statement's headline in `cold`, the quote of at most 14 words in `text-2xl` sans 600). The CSS variable `--cut` is the share of the frame that shows then; the then layer is clipped with `clip-path: inset(0 calc(100% - var(--cut)) 0 0)` and the now layer with `inset(0 0 0 var(--cut))`. Then text sits in the left half and now text in the right half, so both read with the cut in the middle; the free half of each layer carries its date in `text-display-sm`, `aria-hidden`. Below 768 px the cut runs across (`inset(0 0 calc(100% - var(--cut)) 0)` and `inset(var(--cut) 0 0 0)`), then above now, and the then text is clamped to five lines.
 
@@ -657,14 +677,17 @@ The repair (`components/landing/RepairDiff.tsx`) comes from `featuredRepair`: th
 
 Two motions only: the fade on the scan page and the landing wipe's one handle movement.
 
-The fade: in `TextSide`, `removed` runs get `class="run-gone"` and `added` runs get `class="run-new"` (`cold` on `new-bg`, solid `rule` underline, no animation). Each marked run starts with a visually hidden prefix, "no longer on the page:" or "new:", and the comparison shows a one-line legend ("dashed underline: no longer on the page · solid underline: new"). The CSS lives in `app/theme.css`:
+The fade: in `TextSide`, `removed` runs get `class="run-gone"` and `added` runs get `class="run-new"` (`cold` on `new-bg`, solid `rule` underline, no animation). Each marked run starts with a visually hidden prefix, "no longer on the page:" or "new:", and the comparison shows a one-line legend ("dashed underline: no longer on the page · solid underline: new"). The then side carries `on-paper`, which switches the colours of the removed runs to paper tokens. The CSS lives in `app/theme.css`:
 
 ```css
-.run-gone { color: var(--color-gone); background: var(--color-gone-bg); text-decoration: underline dashed var(--color-rule); }
+:root { --run-from: var(--color-then); --run-to: var(--color-gone); --run-bg: var(--color-gone-bg); --run-line: var(--color-rule); }
+.on-paper { --run-from: var(--color-paper-ink); --run-to: var(--color-paper-muted); --run-bg: var(--color-paper-gone-bg); --run-line: var(--color-paper-muted); }
+.on-paper :focus-visible { outline-color: var(--color-paper-ink); }
+.run-gone { color: var(--run-to); background: var(--run-bg); text-decoration: underline dashed var(--run-line); }
 @media (prefers-reduced-motion: no-preference) {
   .run-gone { animation: fade-to-gone 500ms ease-out 1 both; }
 }
-@keyframes fade-to-gone { from { color: var(--color-then); } to { color: var(--color-gone); } }
+@keyframes fade-to-gone { from { color: var(--run-from); } to { color: var(--run-to); } }
 ```
 
 `Comparison` is keyed by `key + ':' + openCount`, so the fade plays once each time a comparison opens and not when the same comparison re-renders. There are no transitions on rows, panels, sheets, counters or the progress bar. Rows inserted above the viewport rely on `overflow-anchor: auto` so the reading position holds.
@@ -701,7 +724,7 @@ The handle movement (`lib/landing/intro.ts`, driven by `TimeWipe`): 400 ms after
 12. **Lock never invents text**: a comparison whose then side is `lock` renders no run of page text on the then side. Validates 8.1.
 13. **Now statement completeness**: every `ReasonCode` maps to a statement; `showsText` is false for `parked`, `hostile-redirect`, `domain-available`, every ghost code and every unknown code. Validates 5.5, 11.7.
 14. **Token and key integrity**: `verifyToken(signToken(p, k), k)` returns `p` before expiry and `'expired'` after; changing any byte of a token or tag fails; a token signed with keys from one secret fails under another; the token and tag keys differ for every secret. Validates 10.3, 19.1.
-15. **Scans off without a secret**: `loadServerConfig` returns `ok: false` naming exactly the missing variables when `NECRO_SERVER_SECRET` is absent or shorter than 32 characters or `GITHUB_TOKEN` is absent, and its message contains no variable value. Validates 19.2, 19.4.
+15. **Scans off without a secret**: `loadServerConfig` returns `ok: false` naming exactly the missing variables when `NECRO_SERVER_SECRET` is absent or shorter than 32 characters or `GITHUB_TOKEN` is absent, and its `message` contains no variable name or value; only its `logMessage` names the missing variables. Validates 19.2, 19.4.
 16. **Rate limit bound**: the limiter accepts at most N requests per key in any window, and `retryAfterS` is positive when it rejects. Validates 10.1, 10.2.
 17. **Repo URL parsing**: `parseRepoUrl` either throws or returns owner and repo matching the regexes, never accepts another host, and format-then-parse returns the same value. Validates 1.4, 1.5, 2.1.
 18. **Safe href**: `safeHref` returns `null` or a string whose parsed protocol is `http:`/`https:`, and `null` for every `vampire` verdict and hostile final host; a rendered comparison of any `vampire` reason links only to `web.archive.org`. Validates 11.4.
@@ -718,6 +741,7 @@ The handle movement (`lib/landing/intro.ts`, driven by `TimeWipe`): 400 ms after
 - **Route integration tests** call handler factories with real core functions, the core production ports from `createWebPorts` with the `HttpClient` on an `undici` `MockAgent` dispatcher, an injected DNS resolver, and recorded fixtures in `fixtures/web/` (GitHub REST/GraphQL JSON, raw files, RDAP, CDX and capture bodies, link pages). Cases: happy path, private repo, caps, missing blame, commit oids, budget low, bad and expired tokens, bad tag, oversize body, wrong method/content type/origin, rate limit, `misconfigured` with each variable missing, deadlines yield `unchecked` and `fix-timeout`, aborted request stops outbound calls, internal-address link yields `unknown/skipped` with no connection, redirect to `169.254.169.254` rejected, `raw.ts` refuses another host and a host resolving to a private IP, `api-fetch.ts` refuses any host but `api.github.com`, recall `want=then` makes no live request, newest-capture query error gives `unavailable`.
 - **Render tests** use `react-dom/server` `renderToStaticMarkup` for properties 4, 6, 12 and 19, the vampire no-`href` rule, icon accessibility, statement copy, the landing page's featured comparison and the disabled Scan state.
 - **Lint rule test**: a fixture using `dangerouslySetInnerHTML` must fail ESLint.
+- **Layout and contrast in a real browser**: render tests cannot see layout, so the restyle is measured in headless Chrome over the DevTools protocol at 360, 768, 1280 and 1920 px on the landing page and on the scan page (list and open comparison): no horizontal overflow, no interactive element under 44 px outside running text, no overlapping text rectangles once scroll and overflow clipping are applied, text contrast at least 4.5:1 (3:1 for large text), and equal heights of the then and now sides from 768 px. The screenshots are kept in `apps/web/.next/look2/`. `tests/style-rules.test.ts` reads the sources and fails on gradients, shadows, glows, all-caps classes, italic, letter spacing and arrows.
 - **No DOM test environment** is added. Focus and keyboard logic is covered through `lib/ui/focus.ts` and `lib/ui/shortcuts.ts`. Everything else is checked by hand in a real browser with the checklist in `apps/web/README.md`: Tab order, ledger arrows, phone focus return, `/`, `[`, `]`, `?`, screen-reader announcements, the fade playing once and not at all with reduced motion, 320 px, 200% zoom, the five-second test (show the landing page to someone new for five seconds and ask what the tool does), and first-row timing (Requirement 3.9).
 - No test touches the network. `scripts/save-demo.ts` is the only live path and needs `NECRO_LIVE=1`.
 

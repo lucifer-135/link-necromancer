@@ -5,9 +5,18 @@ import { StateNotice, countdown, type Notice } from "../../components/StateNotic
 const render = (n: Notice) => renderToStaticMarkup(<StateNotice notice={n} />);
 
 describe("StateNotice", () => {
-  it("planning: what is read, elapsed time and the minute note; Cancel scan stays in the header only", () => {
-    const html = render({ kind: "planning", repo: "octocat/docs", elapsedS: 12 });
-    expect(html).toContain("Reading the files of octocat/docs and when each link was added");
+  it("steps: what is done, elapsed time and the minute note; Cancel scan stays in the header only", () => {
+    const html = render({
+      kind: "steps",
+      repo: "octocat/docs",
+      elapsedS: 12,
+      steps: [
+        { id: "read", label: "Read the repository", state: "working" },
+        { id: "find", label: "Find the links", state: "working" },
+        { id: "check", label: "Check the links", state: "waiting" },
+      ],
+    });
+    expect(html).toContain("Scanning octocat/docs");
     expect(html).toContain("12 s");
     expect(html).toContain("Large repositories take up to a minute.");
     expect(html).not.toContain("Cancel scan");
@@ -125,9 +134,12 @@ describe("StateNotice", () => {
     expect(render({ kind: "offline" })).toContain("You are offline");
   });
 
-  it("scans off: the server message", () => {
-    const msg = "Scans are off: this server has no NECRO_SERVER_SECRET set. See apps/web/README.md.";
-    expect(render({ kind: "scans-off", message: msg })).toContain(msg);
+  it("scans off: the server message, in one line, without a variable name", () => {
+    const msg = "Scans are off on this server. You can still open the demo scan.";
+    const html = render({ kind: "scans-off", message: msg });
+    expect(html).toContain(msg);
+    expect(html.match(/Scans are off/g)).toHaveLength(1);
+    expect(html).not.toMatch(/NECRO_SERVER_SECRET|GITHUB_TOKEN/);
   });
 
   it("is not a live region; announcements go through the page's one live region", () => {

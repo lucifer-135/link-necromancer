@@ -9,6 +9,8 @@
 import type { ReactNode } from "react";
 import { formatLongDate } from "../lib/compare/now-statement";
 import type { PartialCause } from "../lib/scan/selectors";
+import { QUIET_BUTTON } from "./buttons";
+import { ScanStepList, type ScanStep } from "./ScanSteps";
 
 export type NoticeAction = "retry" | "edit-url" | "show-saved";
 
@@ -17,7 +19,8 @@ export type SavedLive =
   | { kind: "rate-limited"; limit: "scans" | "requests" | "github"; retryAfterS: number };
 
 export type Notice =
-  | { kind: "planning"; repo: string; elapsedS: number }
+  /** A scan is starting: the steps with the state the page has, and the seconds since it began. */
+  | { kind: "steps"; repo: string; elapsedS: number; steps: ScanStep[] }
   | { kind: "empty"; files: number }
   | { kind: "all-alive"; count: number }
   | { kind: "filtered-empty" }
@@ -119,8 +122,6 @@ const LIMIT_TEXT = {
   github: "The server has used up its GitHub allowance for now.",
 } as const;
 
-const BUTTON = "min-h-11 rounded-control border border-rule px-4 text-sm text-ink hover:bg-raised";
-const PRIMARY = "min-h-11 rounded-control bg-ink px-4 text-sm font-semibold text-ground";
 
 /** Why the live scan stopped, inside the saved box: "The live scan stopped: …" or the limit and its countdown. */
 function liveText(live: SavedLive): string {
@@ -128,9 +129,10 @@ function liveText(live: SavedLive): string {
   return `${LIMIT_TEXT[live.limit]} Try again in ${countdown(live.retryAfterS)}.`;
 }
 
-function Button({ label, onClick, primary = false }: { label: string; onClick?: () => void; primary?: boolean }) {
+/** Every notice button is quiet: the scan page's one filled button is Export. */
+function Button({ label, onClick }: { label: string; onClick?: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={primary ? PRIMARY : BUTTON}>
+    <button type="button" onClick={onClick} className={QUIET_BUTTON}>
       {label}
     </button>
   );
@@ -152,9 +154,9 @@ function Actions({ actions, h }: { actions: NoticeAction[]; h: NoticeHandlers })
     <>
       {actions.map((a) =>
         a === "retry" ? (
-          <Button key={a} label="Try again" onClick={h.onRetry} primary />
+          <Button key={a} label="Try again" onClick={h.onRetry} />
         ) : a === "edit-url" ? (
-          <Button key={a} label="Edit the URL" onClick={h.onEditUrl} primary />
+          <Button key={a} label="Edit the URL" onClick={h.onEditUrl} />
         ) : (
           <Button key={a} label="Show saved result" onClick={h.onShowSaved} />
         ),
@@ -165,11 +167,13 @@ function Actions({ actions, h }: { actions: NoticeAction[]; h: NoticeHandlers })
 
 export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandlers) {
   switch (notice.kind) {
-    case "planning":
+    case "steps":
       return (
-        <Frame title={`Reading the files of ${notice.repo} and when each link was added`}>
+        <Frame title={`Scanning ${notice.repo}`}>
+          <ScanStepList steps={notice.steps} />
           <p className="text-sm text-muted">
-            <span className="tabular-nums">{n(notice.elapsedS)} s</span> so far. Large repositories take up to a minute.
+            <span className="tabular-nums">{n(notice.elapsedS)} s</span> so far. One request reads the repository and finds the links. Large
+            repositories take up to a minute.
           </p>
         </Frame>
       );
@@ -221,7 +225,7 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
       return (
         <Frame
           title={`Cancelled: ${n(notice.checked)} of ${links(notice.total)} checked`}
-          actions={notice.canResume ? <Button label="Resume" onClick={h.onResume} primary /> : undefined}
+          actions={notice.canResume ? <Button label="Resume" onClick={h.onResume} /> : undefined}
         >
           <p className="text-sm text-muted">Decided links and comparisons are kept. Exports are marked partial.</p>
         </Frame>
@@ -232,9 +236,9 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
           title={`Saved result from ${formatLongDate(new Date(notice.savedAt))}, commit ${notice.commitSha.slice(0, 7)}. Live data was slow or unavailable.`}
           actions={
             notice.action === "scan-another" ? (
-              <Button label="Scan another repository" onClick={h.onScanAnother} primary />
+              <Button label="Scan another repository" onClick={h.onScanAnother} />
             ) : (
-              <Button label="Try live again" onClick={h.onTryLive} primary />
+              <Button label="Try live again" onClick={h.onTryLive} />
             )
           }
         >
@@ -249,7 +253,7 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
       );
     case "expired":
       return (
-        <Frame title="This scan expired. Start again" actions={<Button label="Start again" onClick={h.onStartAgain} primary />}>
+        <Frame title="This scan expired. Start again" actions={<Button label="Start again" onClick={h.onStartAgain} />}>
           <p className="text-sm text-muted">Starting again counts as a new scan.</p>
         </Frame>
       );
@@ -261,9 +265,7 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
       );
     case "scans-off":
       return (
-        <Frame title="Scans are off">
-          <p className="text-sm text-muted">{notice.message}</p>
-        </Frame>
+        <Frame title={notice.message} />
       );
   }
 }

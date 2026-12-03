@@ -1,7 +1,8 @@
 /**
- * The two sides of a comparison. Then: archived text in the warm serif, with
- * passages no longer on the page faded and dashed; or what links.lock
- * recorded; or why there is no then text. Now: live text with new passages
+ * The two sides of a comparison, set like the landing page. Then: the page as
+ * it was, on white paper in the serif, with passages no longer on the page
+ * faded and dashed; or what links.lock recorded; or why there is no then
+ * text. Now: what is there today, in the dark in the sans, with new passages
  * cold and underlined, or the now statement. Page text is only ever text
  * nodes; each marked run starts with a visually hidden prefix so the change
  * is not carried by colour alone.
@@ -84,8 +85,9 @@ export interface PassageTextProps {
 /** Page text in the quote serif, first `cap` characters, the rest behind "Show all"; or a short excerpt. */
 export function PassageText({ side, text = "", runs, cap = LIMITS.textCap, excerptWords }: PassageTextProps) {
   const all = runs ?? [{ text, change: "same" as const }];
-  const tone = side === "then" ? "text-then" : "text-ink";
-  const className = `max-w-quote whitespace-pre-line font-serif text-quote [overflow-wrap:anywhere] ${tone}`;
+  // The page as it was is set in the serif on paper; what is there now is the tool's sans on the dark.
+  const tone = side === "then" ? "font-serif text-paper-ink" : "text-ink";
+  const className = `max-w-quote whitespace-pre-line text-quote [overflow-wrap:anywhere] ${tone}`;
   if (excerptWords !== undefined) {
     const excerpt = excerptRuns(all, excerptWords);
     return (
@@ -105,7 +107,11 @@ export function PassageText({ side, text = "", runs, cap = LIMITS.textCap, excer
       ))}
       {tail.length > 0 ? (
         <details className="mt-4">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center font-sans text-sm text-ink underline decoration-rule underline-offset-2">
+          <summary
+            className={`inline-flex min-h-11 cursor-pointer items-center font-sans text-sm underline underline-offset-2 ${
+              side === "then" ? "text-link decoration-link" : "text-ink decoration-rule"
+            }`}
+          >
             Show all
           </summary>
           {tail.map((r, i) => (
@@ -117,12 +123,13 @@ export function PassageText({ side, text = "", runs, cap = LIMITS.textCap, excer
   );
 }
 
-function SideHeading({ name, detail }: { name: "Then" | "Now"; detail?: string }) {
+/** "Then" or "Now" as the heading, the date under it as plain text. */
+function SideHeading({ name, detail, paper = false }: { name: "Then" | "Now"; detail?: string; paper?: boolean }) {
   return (
-    <h3 className="text-sm text-muted">
-      <span className="font-semibold text-ink">{name}</span>
-      {detail ? <> · {detail}</> : null}
-    </h3>
+    <div className="flex flex-col gap-1">
+      <h3 className={`text-base font-semibold ${paper ? "text-paper-ink" : "text-ink"}`}>{name}</h3>
+      {detail ? <p className={`text-sm ${paper ? "text-paper-muted" : "text-muted"}`}>{detail}</p> : null}
+    </div>
   );
 }
 
@@ -151,7 +158,7 @@ function LockFacts({ lock, estimate }: { lock: LockView; estimate?: number }) {
     facts.push({
       label: "Snapshot",
       value: (
-        <a href={snapshot} {...EXTERNAL_LINK} className="font-mono underline decoration-rule underline-offset-2 hover:decoration-ink">
+        <a href={snapshot} {...EXTERNAL_LINK} className="font-mono text-link underline decoration-link underline-offset-2 hover:decoration-2">
           {snapshot}
         </a>
       ),
@@ -162,15 +169,15 @@ function LockFacts({ lock, estimate }: { lock: LockView; estimate?: number }) {
         <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
           {facts.map((f) => (
             <div key={f.label} className="contents">
-              <dt className="text-muted">{f.label}</dt>
-              <dd className="min-w-0 text-ink [overflow-wrap:anywhere]">{f.value}</dd>
+              <dt className="text-paper-muted">{f.label}</dt>
+              <dd className="min-w-0 text-paper-ink [overflow-wrap:anywhere]">{f.value}</dd>
             </div>
           ))}
         </dl>
       ) : null}
-      {lock.hasFingerprint ? <p className="text-sm text-ink">links.lock kept a fingerprint of this page, not its text.</p> : null}
+      {lock.hasFingerprint ? <p className="text-sm text-paper-ink">links.lock kept a fingerprint of this page, not its text.</p> : null}
       {estimate !== undefined ? (
-        <p className="text-sm text-ink">About {Math.round(estimate * 100)}% of the text changed (estimate from the fingerprint)</p>
+        <p className="text-sm text-paper-ink">About {Math.round(estimate * 100)}% of the text changed (estimate from the fingerprint)</p>
       ) : null}
     </div>
   );
@@ -180,13 +187,13 @@ function Missing({ why, onRetry }: { why: MissingWhy; onRetry?: () => void }) {
   const copy = MISSING_COPY[why];
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="max-w-quote font-serif text-lg text-ink">{copy.text}</p>
-      {copy.detail ? <p className="max-w-quote text-sm text-muted">{copy.detail}</p> : null}
+      <p className="max-w-quote text-lg text-paper-ink">{copy.text}</p>
+      {copy.detail ? <p className="max-w-quote text-sm text-paper-muted">{copy.detail}</p> : null}
       {why === "archive-unavailable" && onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-2 min-h-11 rounded-control border border-rule px-4 text-sm text-ink hover:bg-raised"
+          className="mt-2 min-h-11 rounded-control border border-paper-muted px-4 text-sm text-paper-ink hover:bg-paper-gone-bg"
         >
           Try again
         </button>
@@ -209,15 +216,19 @@ export function ThenPanel({ then, alignment, onRetry, excerptWords }: ThenPanelP
       const snapshot = archiveHref(then.snapshotUrl);
       return (
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <SideHeading name="Then" detail={`archived ${day(then.capturedAt) ?? then.capturedAt}`} />
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <SideHeading name="Then" detail={`archived ${day(then.capturedAt) ?? then.capturedAt}`} paper />
             {snapshot ? (
-              <a href={snapshot} {...EXTERNAL_LINK} className="text-xs text-muted underline decoration-rule underline-offset-2 hover:text-ink">
+              <a
+                href={snapshot}
+                {...EXTERNAL_LINK}
+                className="inline-flex min-h-11 items-center text-sm text-link underline decoration-link underline-offset-2 hover:decoration-2"
+              >
                 Archived copy<span className="sr-only"> (Wayback Machine, opens in a new tab)</span>
               </a>
             ) : null}
           </div>
-          {alignment?.status === "too-different" ? <p className="text-sm text-muted">{TOO_DIFFERENT_NOTE}</p> : null}
+          {alignment?.status === "too-different" ? <p className="text-sm text-paper-muted">{TOO_DIFFERENT_NOTE}</p> : null}
           <PassageText side="then" text={then.text} runs={alignment?.status === "aligned" ? alignment.then : undefined} excerptWords={excerptWords} />
         </div>
       );
@@ -225,21 +236,21 @@ export function ThenPanel({ then, alignment, onRetry, excerptWords }: ThenPanelP
     case "lock":
       return (
         <div className="flex min-w-0 flex-col gap-4">
-          <SideHeading name="Then" detail="recorded in links.lock" />
+          <SideHeading name="Then" detail="recorded in links.lock" paper />
           <LockFacts lock={then.lock} estimate={then.estimate} />
         </div>
       );
     case "fetching":
       return (
         <div className="flex min-w-0 flex-col gap-4">
-          <SideHeading name="Then" />
-          <p className="text-sm text-muted">{FETCHING_THEN}</p>
+          <SideHeading name="Then" paper />
+          <p className="text-sm text-paper-muted">{FETCHING_THEN}</p>
         </div>
       );
     case "missing":
       return (
         <div className="flex min-w-0 flex-col gap-4">
-          <SideHeading name="Then" />
+          <SideHeading name="Then" paper />
           <Missing why={then.why} onRetry={onRetry} />
         </div>
       );
@@ -259,7 +270,7 @@ function nowDetail(provenance: Provenance, checkedAt: string | undefined): strin
   return `checked ${day(checkedAt || provenance.savedAt) ?? provenance.savedAt}`;
 }
 
-const HEADLINE = "max-w-quote text-sm text-cold [overflow-wrap:anywhere]";
+const HEADLINE = "max-w-quote text-base text-cold [overflow-wrap:anywhere]";
 
 export function NowPanel({ now, alignment, provenance, excerptWords }: NowPanelProps) {
   switch (now.kind) {

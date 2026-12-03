@@ -2,7 +2,8 @@
  * Header counters: one toggle per verdict plus unchecked and pending
  * (Requirement 4.5). Each toggles a ledger filter; `aria-pressed` and a
  * border carry the state, not colour alone. Counters are not live regions.
- * Below 640 px the chips scroll sideways with snap points.
+ * The dead verdicts (vampire, ghost, zombie) show a large number; the others
+ * a small one. Below 640 px the chips scroll sideways with snap points.
  */
 
 import type { CounterKey } from "../lib/scan/selectors";
@@ -11,6 +12,9 @@ import { VERDICT_TEXT } from "./LedgerRow";
 import { VERDICT_WORDS, VerdictIcon } from "./icons/VerdictIcon";
 
 const WORDS: Readonly<Record<CounterKey, string>> = { ...VERDICT_WORDS, unchecked: "Unchecked", pending: "Pending" };
+
+/** The verdicts that need action get a large number. */
+const LARGE: ReadonlySet<CounterKey> = new Set<CounterKey>(["vampire", "ghost", "zombie"]);
 
 function Mark({ k }: { k: CounterKey }) {
   if (k === "pending") return <span className="text-muted">{WORDS[k]}</span>;
@@ -23,6 +27,13 @@ function Mark({ k }: { k: CounterKey }) {
   );
 }
 
+function Count({ k, n }: { k: CounterKey; n: number }) {
+  const verdict = k === "unchecked" ? "unknown" : k === "pending" ? undefined : k;
+  const tone = verdict === undefined ? "text-ink" : LARGE.has(k) ? VERDICT_TEXT[verdict] : "text-ink";
+  return (
+    <span className={`${LARGE.has(k) ? "text-2xl font-semibold" : "text-sm"} tabular-nums ${tone}`}>{n.toLocaleString("en-US")}</span>
+  );
+}
 export interface CounterBarProps {
   counts: Record<CounterKey, number>;
   active: CounterKey[];
@@ -38,7 +49,7 @@ export function CounterBar({ counts, active, onToggle, label = "Show only" }: Co
     <div
       role="group"
       aria-label={label}
-      className="-ml-4 flex snap-x snap-mandatory scroll-pl-4 gap-2 overflow-x-auto scrollbar-none pl-4 sm:ml-0 sm:flex-wrap sm:overflow-visible sm:pl-0"
+      className="-ml-4 flex snap-x snap-mandatory scroll-pl-4 items-center gap-2 overflow-x-auto scrollbar-none pl-4 sm:ml-0 sm:flex-wrap sm:overflow-visible sm:pl-0"
     >
       {keys.map((k) => {
         const pressed = active.includes(k);
@@ -48,12 +59,21 @@ export function CounterBar({ counts, active, onToggle, label = "Show only" }: Co
             type="button"
             aria-pressed={pressed}
             onClick={onToggle ? () => onToggle(k) : undefined}
-            className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-control border px-2.5 text-sm ${
-              pressed ? "border-ink bg-raised font-semibold" : "border-rule hover:bg-raised"
-            }`}
+            className={`inline-flex min-h-11 shrink-0 snap-start rounded-control border px-2.5 text-sm ${
+              LARGE.has(k) ? "flex-col items-start justify-center gap-0.5 py-1.5" : "items-center gap-1.5"
+            } ${pressed ? "border-ink bg-raised font-semibold" : "border-rule hover:bg-raised"}`}
           >
-            <Mark k={k} />
-            <span className="text-ink tabular-nums">{counts[k].toLocaleString("en-US")}</span>
+            {LARGE.has(k) ? (
+              <>
+                <Count k={k} n={counts[k]} />
+                <Mark k={k} />
+              </>
+            ) : (
+              <>
+                <Mark k={k} />
+                <Count k={k} n={counts[k]} />
+              </>
+            )}
           </button>
         );
       })}

@@ -37,6 +37,7 @@ import { canQueue, initialScanState, scanReducer, type ScanEvent, type ScanState
 import { restoreTarget, rowAfterFilter } from "../lib/ui/focus";
 import { isTextField, shortcutFor } from "../lib/ui/shortcuts";
 import { ActionInstall } from "./ActionInstall";
+import { QUIET_BUTTON, STANDALONE_LINK } from "./buttons";
 import { ComparisonView } from "./Comparison";
 import { CounterBar } from "./CounterBar";
 import { ExportMenu } from "./ExportMenu";
@@ -45,6 +46,7 @@ import { VERDICT_WORDS } from "./icons/VerdictIcon";
 import { Ledger } from "./Ledger";
 import { savedLabel } from "./LedgerRow";
 import { LiveRegion, ProgressBar, progressAnnouncement } from "./Progress";
+import { scanSteps } from "./ScanSteps";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { StateNotice, type Notice, type NoticeAction, type NoticeHandlers } from "./StateNotice";
 
@@ -52,7 +54,6 @@ export const FILE_FILTER_ID = "file-filter";
 const COMPARISON_ID = "comparison";
 const COMPARISON_HEADING_ID = "comparison-heading";
 
-const BUTTON = "min-h-11 rounded-control border border-rule px-4 text-sm text-ink hover:bg-raised";
 
 /** `Comparison` is keyed by the finding key and how often it was opened, so the fade plays once per opening. */
 export function comparisonKey(key: string, openCount: number): string {
@@ -120,9 +121,10 @@ export function noticesFor(i: NoticeInput): Notice[] {
     out.push(notice);
   } else if (i.offerSaved && isRunning(s)) out.push({ kind: "offer-saved" });
 
-  if (s.phase === "planning") {
+  // Steps with real state while a scan starts: the plan request, then the check pass.
+  if (s.phase === "planning" || s.phase === "checking") {
     const elapsedS = i.planStartedAt === undefined ? 0 : Math.max(0, Math.floor((i.now - i.planStartedAt) / 1000));
-    out.push({ kind: "planning", repo: `${i.owner}/${i.repo}`, elapsedS });
+    out.push({ kind: "steps", repo: `${i.owner}/${i.repo}`, elapsedS, steps: scanSteps(s) });
   }
 
   const p = progress(s);
@@ -218,12 +220,9 @@ export function ScanScreenView(props: ScanScreenViewProps) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 pb-3 md:px-8">
           {/* Below 640 px the name takes the whole line and the buttons go below it, at the right. */}
           <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 gap-y-1 sm:basis-0 sm:flex-1">
-            <a href="/" className="text-sm font-semibold text-ink underline decoration-rule underline-offset-2 hover:decoration-ink">
+            <a href="/" className={`${STANDALONE_LINK} text-sm font-semibold text-link-night underline decoration-link-night underline-offset-4 hover:decoration-2`}>
               Link Necromancer
             </a>
-            <span aria-hidden="true" className="text-muted">
-              ·
-            </span>
             {/* Breaks after the slash and at hyphens; inside a word only when the word alone is wider than the line. */}
             <h1 className="min-w-0 text-xl break-words text-ink">
               {props.owner}/<wbr />
@@ -239,7 +238,7 @@ export function ScanScreenView(props: ScanScreenViewProps) {
           </div>
           <div className="ml-auto flex items-center gap-2">
             {isRunning(state) ? (
-              <button type="button" onClick={props.onCancel} className={BUTTON}>
+              <button type="button" onClick={props.onCancel} className={QUIET_BUTTON}>
                 Cancel scan
               </button>
             ) : null}
@@ -295,7 +294,7 @@ export function ScanScreenView(props: ScanScreenViewProps) {
         <div id={COMPARISON_ID} tabIndex={-1} className={`${phoneOpen ? "block" : "hidden lg:block"} min-w-0 focus:outline-none`}>
           {phoneOpen ? (
             <div className="border-b border-rule px-4 py-3 lg:hidden">
-              <button type="button" onClick={props.onBack} className={`${BUTTON} lg:hidden`}>
+              <button type="button" onClick={props.onBack} className={`${QUIET_BUTTON} lg:hidden`}>
                 Back to all links
               </button>
             </div>
@@ -480,7 +479,7 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
     return () => abortRef.current?.abort();
   }, [scansEnabled, start, store]);
 
-  const ticking = state.phase === "planning" || state.phase === "rate-limited";
+  const ticking = state.phase === "planning" || state.phase === "checking" || state.phase === "rate-limited";
   useEffect(() => {
     if (!ticking) return;
     setNow(Date.now());

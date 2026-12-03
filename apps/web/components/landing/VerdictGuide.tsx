@@ -1,40 +1,18 @@
 /**
  * "What happened to the page": the four dead-link verdicts, each with its
- * glyph large in its own colour and the plain sentence from the product
- * description (.kiro/steering/product.md).
+ * glyph large in its own colour and one plain sentence a visitor understands
+ * without knowing a status code.
  */
 
-import type { ReactNode } from "react";
 import type { Verdict } from "@link-necromancer/core/pure";
 import { VERDICT_WORDS, VerdictIcon } from "../icons/VerdictIcon";
 
-const VERDICTS: readonly { verdict: Verdict; word: string; colour: string; sentence: ReactNode }[] = [
-  {
-    verdict: "vampire",
-    word: VERDICT_WORDS.vampire,
-    colour: "text-vampire",
-    sentence: "The domain is buyable, changed owner after the link was added, is parked, or redirects to an unrelated or hostile site.",
-  },
-  { verdict: "ghost", word: VERDICT_WORDS.ghost, colour: "text-ghost", sentence: "The resource is gone (404, 410, DNS NXDOMAIN)." },
-  {
-    verdict: "zombie",
-    word: VERDICT_WORDS.zombie,
-    colour: "text-zombie",
-    sentence: (
-      <>
-        The page answers 200 but is dead inside: a soft-404 page, a deep link that now lands on the home page, content that has drifted since
-        the link was added, or a missing <code className="font-mono text-sm">#fragment</code>.
-      </>
-    ),
-  },
-  {
-    verdict: "wanderer",
-    word: VERDICT_WORDS.wanderer,
-    colour: "text-wanderer",
-    sentence: "A permanent redirect or an http-to-https upgrade on the same domain.",
-  },
+const VERDICTS: readonly { verdict: Verdict; word: string; colour: string; sentence: string }[] = [
+  { verdict: "vampire", word: VERDICT_WORDS.vampire, colour: "text-vampire", sentence: "Somebody else controls this address now, or could buy it today." },
+  { verdict: "ghost", word: VERDICT_WORDS.ghost, colour: "text-ghost", sentence: "The page is gone." },
+  { verdict: "zombie", word: VERDICT_WORDS.zombie, colour: "text-zombie", sentence: "The address still answers, but the page you linked is not there." },
+  { verdict: "wanderer", word: VERDICT_WORDS.wanderer, colour: "text-wanderer", sentence: "The page moved to a new address." },
 ];
-
 export function VerdictGuide() {
   return (
     <section aria-labelledby="verdicts-heading" className="flex flex-col gap-6">

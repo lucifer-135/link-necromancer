@@ -504,7 +504,7 @@ describe("POST /api/plan: limits and guards", () => {
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({
       code: "misconfigured",
-      message: "Scans are off: this server has no NECRO_SERVER_SECRET set. See apps/web/README.md.",
+      message: "Scans are off on this server. You can still open the demo scan.",
     });
     expect(h.githubCalls).toEqual([]);
   });

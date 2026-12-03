@@ -18,7 +18,7 @@ pnpm install
 pnpm --filter @link-necromancer/web dev
 ```
 
-Open http://localhost:3000. Without the two secrets below the app still shows the saved comparison, and the Scan button stays off with the message "Scans are off: this server has no NECRO_SERVER_SECRET or GITHUB_TOKEN set. See apps/web/README.md."
+Open http://localhost:3000. Without the two secrets below the app still shows the saved comparison, and the Scan button stays off with the message "Scans are off on this server. You can still open the demo scan." The message names no variable; the server log does.
 
 ## How it works
 
@@ -43,7 +43,7 @@ openssl rand -base64 48
 
 The server derives two keys from it with HKDF-SHA256 (`node:crypto` `hkdfSync('sha256', secret, 'link-necromancer/web', label, 32)`): label `scan-token/v1` for the scan-token key and `target-tag/v1` for the target-tag key. Distinct labels mean a tag can never verify as a token. Scan tokens live 30 minutes, so rotating the secret ends every open scan; visitors start again.
 
-When either secret is missing, the plan, check and séance routes answer `503 misconfigured` with the message above, naming only the missing variable. The server logs one warning at start with the same names and no values.
+When either secret is missing, the plan, check and séance routes answer `503 misconfigured` with the visitor message above, which names no variable. The server logs one warning at start, "Scans are off: this server has no <names> set. See apps/web/README.md.", naming only the missing variables and no values.
 
 ## The saved result
 

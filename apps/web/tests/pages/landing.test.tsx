@@ -148,11 +148,10 @@ describe("landing page /", () => {
     const start = html.indexOf(">What happened to the page</h2>");
     const section = html.slice(start, html.indexOf("</section>", start));
     const sentences = {
-      vampire: "The domain is buyable, changed owner after the link was added, is parked, or redirects to an unrelated or hostile site.",
-      ghost: "The resource is gone (404, 410, DNS NXDOMAIN).",
-      zombie:
-        "The page answers 200 but is dead inside: a soft-404 page, a deep link that now lands on the home page, content that has drifted since the link was added, or a missing #fragment.",
-      wanderer: "A permanent redirect or an http-to-https upgrade on the same domain.",
+      vampire: "Somebody else controls this address now, or could buy it today.",
+      ghost: "The page is gone.",
+      zombie: "The address still answers, but the page you linked is not there.",
+      wanderer: "The page moved to a new address.",
     };
     order(section, ["Vampire", "Ghost", "Zombie", "Wanderer"]);
     for (const [verdict, sentence] of Object.entries(sentences)) {
@@ -219,7 +218,43 @@ describe("landing page /", () => {
     const html = await landing();
     expect(html).toContain(escapeHtml(featuredHeading(link)));
     expect(html).toMatch(/<button type="submit" disabled=""/);
-    expect(html).toContain("Scans are off: this server has no NECRO_SERVER_SECRET or GITHUB_TOKEN set. See apps/web/README.md.");
+    expect(html).toContain("Scans are off on this server. You can still open the demo scan.");
+    expect(html).not.toMatch(/NECRO_SERVER_SECRET|GITHUB_TOKEN/);
+  });
+
+  it("puts Try it on under the field with the Kiro repository and the demo link, and only the demo link when scans are off", async () => {
+    scansOn();
+    const on = await landing();
+    expect(on.indexOf("Try it on")).toBeGreaterThan(on.indexOf("<form"));
+    expect(on.indexOf("Try it on")).toBeLessThan(on.indexOf(">What happened to the page</h2>"));
+    expect(on).toMatch(/Try it on[^<]*<button type="button"[^>]*>kirodotdev\/Kiro<\/button>/);
+    expect(on).toContain(`href="/scan/${saved.plan.repo.owner}/${saved.plan.repo.repo}"`);
+    vi.stubEnv("NECRO_SERVER_SECRET", "");
+    const off = await landing();
+    expect(off).toContain("Try it on");
+    expect(off).not.toContain("kirodotdev/Kiro");
+  });
+
+  it("has one filled button, Scan, when scans are on, and none when they are off", async () => {
+    scansOn();
+    const filled = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => /\bbg-ink\b/.test(b));
+    const on = filled(await landing());
+    expect(on).toHaveLength(1);
+    expect(on[0]).toContain('type="submit"');
+    vi.stubEnv("NECRO_SERVER_SECRET", "");
+    expect(filled(await landing())).toHaveLength(0);
+  });
+
+  it("has no coloured or italic single word in a heading", async () => {
+    const html = await landing();
+    for (const h of html.matchAll(/<h[1-6][^>]*>(.*?)<\/h[1-6]>/g)) expect(h[1], h[0]).not.toMatch(/<(span|em|i|mark|strong|b|a|svg)\b/);
+  });
+
+  it("shows no raw code word in the verdict guide", async () => {
+    const html = await landing();
+    const start = html.indexOf(">What happened to the page</h2>");
+    const section = text(html.slice(start, html.indexOf("</section>", start)));
+    expect(section).not.toMatch(/\b(?:404|410|200|NXDOMAIN|soft-404|fragment|http-to-https)\b/i);
   });
 
   it("enables Scan when the server is configured, and never shows a secret", async () => {

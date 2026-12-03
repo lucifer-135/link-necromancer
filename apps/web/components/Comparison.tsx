@@ -11,6 +11,7 @@ import type { FixesState } from "../lib/scan/state";
 import { CopyButton } from "./ActionInstall";
 import { DateLine } from "./DateLine";
 import { EvidenceList } from "./EvidenceList";
+import { STANDALONE_LINK } from "./buttons";
 import { UNVERIFIED_TEXT, VerdictWord, changedFromText, percent, savedLabel } from "./LedgerRow";
 import { EXTERNAL_LINK } from "./NowStatement";
 import { NowPanel, ThenPanel } from "./TextSide";
@@ -29,15 +30,9 @@ export interface ComparisonViewProps {
   excerptWords?: number;
 }
 
-function Dot() {
-  return (
-    <span aria-hidden="true" className="text-muted">
-      ·
-    </span>
-  );
-}
-
-const SIDE_SCROLL = "lg:max-h-[70vh] lg:overflow-y-auto";
+// Both sides use the landing page's padding. On a wide screen they fill one grid row, so they are
+// as high as the taller of the two; a side taller than 70vh scrolls inside that row.
+const SIDE = "min-w-0 px-5 py-5 md:min-h-0 md:overflow-y-auto md:px-10 md:py-9";
 
 export function ComparisonView({ comparison: c, headingId = "comparison-heading", onRetry, fixState, heading, excerptWords }: ComparisonViewProps) {
   const h = c.header;
@@ -51,24 +46,19 @@ export function ComparisonView({ comparison: c, headingId = "comparison-heading"
   const side = scrolls ? { tabIndex: 0 } : {};
 
   return (
-    <section aria-labelledby={headingId} className="flex min-w-0 flex-col bg-panel">
-      <header className="flex flex-col gap-3 border-b border-rule px-4 py-6 md:px-8">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col bg-ground">
+      <header className="flex flex-col gap-3 px-4 pt-6 md:px-8">
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-base">
           <VerdictWord verdict={h.verdict} />
-          <Dot />
           <span className="text-ink">{h.reason}</span>
-          <Dot />
-          <span className="text-ink tabular-nums">
+          <span className="text-muted tabular-nums">
             {percent(h.confidence)}
             <span className="sr-only"> confidence</span>
           </span>
           {h.runsCode !== undefined ? (
-            <>
-              <Dot />
-              <span className="rounded-control border border-rule px-1 text-xs text-ink">
-                Runs code <span className="font-mono">{h.runsCode}</span>
-              </span>
-            </>
+            <span className="text-ink">
+              Runs code <span className="font-mono">{h.runsCode}</span>
+            </span>
           ) : null}
         </p>
         <h2 id={headingId} tabIndex={-1} className="max-w-quote font-serif text-lg text-ink">
@@ -76,7 +66,11 @@ export function ComparisonView({ comparison: c, headingId = "comparison-heading"
         </h2>
         <p className="flex items-start gap-2 text-sm">
           {h.href !== null ? (
-            <a href={h.href} {...EXTERNAL_LINK} className="min-w-0 font-mono text-ink underline decoration-rule underline-offset-2 [overflow-wrap:anywhere] hover:decoration-ink">
+            <a
+              href={h.href}
+              {...EXTERNAL_LINK}
+              className={`${STANDALONE_LINK} min-w-0 font-mono text-link-night underline decoration-link-night underline-offset-2 [overflow-wrap:anywhere] hover:decoration-2`}
+            >
               {h.url}
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
@@ -96,24 +90,20 @@ export function ComparisonView({ comparison: c, headingId = "comparison-heading"
         ) : null}
       </header>
 
-      {marked ? <p className="px-4 pt-4 text-xs text-muted md:px-8">{LEGEND}</p> : null}
-
-      <div className="grid grid-cols-1 border-b border-rule md:grid-cols-2">
-        <div
-          role="region"
-          aria-label="Then"
-          {...side}
-          className={`min-w-0 border-b border-rule px-4 py-6 md:border-r md:border-b-0 md:px-8 ${scrolls ? SIDE_SCROLL : ""}`}
-        >
-          <ThenPanel then={c.then} alignment={c.alignment} onRetry={onRetry} excerptWords={excerptWords} />
-        </div>
-        <div role="region" aria-label="Now" {...side} className={`min-w-0 px-4 py-6 md:px-8 ${scrolls ? SIDE_SCROLL : ""}`}>
-          <NowPanel now={c.now} alignment={c.alignment} provenance={h.provenance} excerptWords={excerptWords} />
+      <div className="flex flex-col gap-3 px-4 py-6 md:px-8">
+        {marked ? <p className="text-xs text-muted">{LEGEND}</p> : null}
+        <div className="grid grid-cols-1 border border-rule md:max-h-[70vh] md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]">
+          <div role="region" aria-label="Then" {...side} className={`${SIDE} on-paper bg-paper text-paper-ink`}>
+            <ThenPanel then={c.then} alignment={c.alignment} onRetry={onRetry} excerptWords={excerptWords} />
+          </div>
+          <div role="region" aria-label="Now" {...side} className={`${SIDE} bg-ground text-ink`}>
+            <NowPanel now={c.now} alignment={c.alignment} provenance={h.provenance} excerptWords={excerptWords} />
+          </div>
         </div>
       </div>
 
       {c.timeline.length > 0 ? (
-        <div className="border-b border-rule px-4 py-6 md:px-8">
+        <div className="border-b border-rule px-4 pb-6 md:px-8">
           <DateLine groups={c.timeline} />
         </div>
       ) : null}

@@ -9,7 +9,11 @@ type Missing = "NECRO_SERVER_SECRET" | "GITHUB_TOKEN";
 
 export type ServerConfig =
   | { ok: true; githubToken: string; keys: { token: Buffer; tag: Buffer }; demoRepo: string }
-  | { ok: false; missing: Missing[]; message: string };
+  /** `message` is for visitors and names no variable; `logMessage` is for the server log and names the missing ones. */
+  | { ok: false; missing: Missing[]; message: string; logMessage: string };
+
+/** What visitors read, on the pages and in the 503 body, while scans are off. */
+export const SCANS_OFF_MESSAGE = "Scans are off on this server. You can still open the demo scan.";
 
 export const MIN_SECRET_CHARS = 32;
 const HKDF_SALT = "link-necromancer/web";
@@ -28,8 +32,8 @@ let memo: { secret?: string; token?: string; demo?: string; config: ServerConfig
 
 /**
  * Builds the server configuration. The result is memoised for the process and
- * recomputed only when the relevant variables change. The message names the
- * missing variables and never their values.
+ * recomputed only when the relevant variables change. Only `logMessage` names
+ * the missing variables, and neither message holds a value.
  */
 export function loadServerConfig(env: Record<string, string | undefined>): ServerConfig {
   const secret = env.NECRO_SERVER_SECRET;
@@ -47,7 +51,8 @@ export function loadServerConfig(env: Record<string, string | undefined>): Serve
       ? {
           ok: false,
           missing,
-          message: `Scans are off: this server has no ${missing.join(" or ")} set. See apps/web/README.md.`,
+          message: SCANS_OFF_MESSAGE,
+          logMessage: `Scans are off: this server has no ${missing.join(" or ")} set. See apps/web/README.md.`,
         }
       : { ok: true, githubToken: token, keys: deriveKeys(secret), demoRepo: demo ?? "" };
 

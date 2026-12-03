@@ -1,7 +1,7 @@
 import { hkdfSync } from "node:crypto";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { deriveKeys, loadServerConfig } from "../lib/server-config";
+import { SCANS_OFF_MESSAGE, deriveKeys, loadServerConfig } from "../lib/server-config";
 
 const SECRET = "s".repeat(32);
 const TOKEN = "ghp_exampletokenvalue";
@@ -33,6 +33,10 @@ describe("deriveKeys", () => {
 });
 
 describe("loadServerConfig", () => {
+  it("tells visitors that scans are off and the demo scan still opens, without a variable name", () => {
+    expect(SCANS_OFF_MESSAGE).toBe("Scans are off on this server. You can still open the demo scan.");
+  });
+
   it("returns keys, token and demo repo when configured", () => {
     const cfg = loadServerConfig({
       NECRO_SERVER_SECRET: SECRET,
@@ -51,7 +55,8 @@ describe("loadServerConfig", () => {
     expect(cfg).toEqual({
       ok: false,
       missing: ["NECRO_SERVER_SECRET"],
-      message: "Scans are off: this server has no NECRO_SERVER_SECRET set. See apps/web/README.md.",
+      message: SCANS_OFF_MESSAGE,
+      logMessage: "Scans are off: this server has no NECRO_SERVER_SECRET set. See apps/web/README.md.",
     });
   });
 
@@ -60,7 +65,8 @@ describe("loadServerConfig", () => {
     expect(cfg).toEqual({
       ok: false,
       missing: ["GITHUB_TOKEN"],
-      message: "Scans are off: this server has no GITHUB_TOKEN set. See apps/web/README.md.",
+      message: SCANS_OFF_MESSAGE,
+      logMessage: "Scans are off: this server has no GITHUB_TOKEN set. See apps/web/README.md.",
     });
   });
 
@@ -69,7 +75,8 @@ describe("loadServerConfig", () => {
     expect(cfg).toEqual({
       ok: false,
       missing: ["NECRO_SERVER_SECRET", "GITHUB_TOKEN"],
-      message:
+      message: SCANS_OFF_MESSAGE,
+      logMessage:
         "Scans are off: this server has no NECRO_SERVER_SECRET or GITHUB_TOKEN set. See apps/web/README.md.",
     });
   });
@@ -99,10 +106,13 @@ describe("loadServerConfig", () => {
         ];
         expect(cfg.missing).toEqual(expected);
         const template = `Scans are off: this server has no ${expected.join(" or ")} set. See apps/web/README.md.`;
-        expect(cfg.message).toBe(template);
-        // The message is fixed text: no variable value can be part of it.
+        // Visitors read fixed words with no variable name; only the log line names the missing ones.
+        expect(cfg.message).toBe(SCANS_OFF_MESSAGE);
+        expect(cfg.message).not.toMatch(/NECRO_SERVER_SECRET|GITHUB_TOKEN/);
+        expect(cfg.logMessage).toBe(template);
+        // The messages are fixed text: no variable value can be part of them.
         expect(JSON.stringify(cfg)).toBe(
-          JSON.stringify({ ok: false, missing: expected, message: template }),
+          JSON.stringify({ ok: false, missing: expected, message: SCANS_OFF_MESSAGE, logMessage: template }),
         );
       }),
       { numRuns: 300 },

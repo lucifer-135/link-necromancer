@@ -1,8 +1,11 @@
 /**
- * One ledger row: a button that selects the finding. Verdict icon and word,
- * confidence, first file:line, the old link as text, the proposed fix or the
+ * One ledger row: a button that selects the finding. The verdict icon and word
+ * in the verdict colour, the confidence, the old link as text in the body
+ * size, its first file:line in the muted colour, the proposed fix or the
  * state of the fix search, and the Runs code, Unverified, Changed from and
- * Saved labels. Rows never contain links, so no URL here is clickable.
+ * Saved labels. Rows never contain links, so no URL here is clickable, and
+ * nothing inside a row has a box of its own: the selected row is filled with
+ * the raised surface and rows are told apart by the space between them.
  */
 
 import type { KeyboardEvent, MouseEvent } from "react";
@@ -63,21 +66,24 @@ function FixLine({ row }: { row: LedgerRow }) {
   const top = [...e.finding.fixes].sort((a, b) => b.confidence - a.confidence)[0];
   if (top)
     return (
-      <span className="mt-1 flex gap-2 text-sm text-muted">
-        <span aria-hidden="true">→</span>
-        <span className="sr-only">Proposed fix: </span>
-        <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{top.url}</span>
+      <span className="mt-3 flex flex-col gap-0.5 text-sm text-muted">
+        <span>Proposed fix</span>
+        {top.source === "unlink" ? (
+          <span>Remove the link, keep its text</span>
+        ) : (
+          <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{top.url}</span>
+        )}
       </span>
     );
   const state = e.fixes === "pending" ? "Searching for a fix" : e.fixes === "timeout" ? "Fix search timed out" : "No fix found";
-  return <span className="mt-1 block text-sm text-muted">{state}</span>;
+  return <span className="mt-3 block text-sm text-muted">{state}</span>;
 }
 
 function StatusWord({ row }: { row: LedgerRow }) {
-  if (row.status === "decided") return <VerdictWord verdict={row.verdict} className="text-sm" />;
-  if (row.status === "unchecked") return <VerdictWord verdict="unknown" word="Unchecked" className="text-sm" />;
+  if (row.status === "decided") return <VerdictWord verdict={row.verdict} className="text-base" />;
+  if (row.status === "unchecked") return <VerdictWord verdict="unknown" word="Unchecked" className="text-base" />;
   return (
-    <span className="inline-flex items-center gap-2 text-sm text-muted">
+    <span className="inline-flex items-center gap-2 text-base text-muted">
       <span className="inline-block size-4" aria-hidden="true" />
       Pending
     </span>
@@ -95,7 +101,7 @@ function Notes({ row }: { row: LedgerRow }) {
   if (saved) notes.push(saved);
   if (notes.length === 0) return null;
   return (
-    <span className="mt-1 flex flex-col text-xs text-muted">
+    <span className="mt-3 flex flex-col gap-0.5 text-xs text-muted">
       {notes.map((n) => (
         <span key={n}>{n}</span>
       ))}
@@ -111,21 +117,21 @@ export interface LedgerRowViewProps {
 }
 
 export function LedgerRowView({ row, selected, tabIndex, onSelect }: LedgerRowViewProps) {
-  const bar = selected ? `bg-raised ${VERDICT_BAR[row.status === "decided" ? row.verdict : "unknown"]}` : "border-l-transparent hover:bg-raised";
+  const bar = selected ? `bg-raised ${VERDICT_BAR[row.status === "decided" ? row.verdict : "unknown"]}` : "border-l-transparent hover:bg-panel";
   return (
-    <li className="border-b border-rule">
+    <li>
       <button
         type="button"
         data-row-key={row.key}
         tabIndex={tabIndex}
         aria-current={selected ? "true" : undefined}
         onClick={onSelect ? (e) => onSelect(row.key, e) : undefined}
-        className={`block min-h-11 w-full border-l-3 px-4 py-3 text-left focus-visible:-outline-offset-2 ${bar}`}
+        className={`block min-h-11 w-full border-l-3 px-4 py-5 text-left focus-visible:-outline-offset-2 ${bar}`}
       >
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-4">
           <StatusWord row={row} />
           {row.runsCode !== undefined ? (
-            <span className="rounded-control border border-rule px-1 text-xs text-ink">
+            <span className="text-sm text-ink">
               Runs code <span className="font-mono">{row.runsCode}</span>
             </span>
           ) : null}
@@ -133,13 +139,13 @@ export function LedgerRowView({ row, selected, tabIndex, onSelect }: LedgerRowVi
             <span className="ml-auto text-sm text-muted tabular-nums">{percent(row.confidence)}</span>
           ) : null}
         </span>
+        <span className="mt-2 block font-mono text-base text-ink [overflow-wrap:anywhere]">{row.url}</span>
         {row.location ? (
           <span className="mt-1 block font-mono text-sm text-muted [overflow-wrap:anywhere]">
             {row.location.file}:{row.location.line}
             {row.more > 0 ? <span className="font-sans"> +{row.more} more</span> : null}
           </span>
         ) : null}
-        <span className="mt-1 block font-mono text-sm text-ink [overflow-wrap:anywhere]">{row.url}</span>
         <FixLine row={row} />
         <Notes row={row} />
       </button>

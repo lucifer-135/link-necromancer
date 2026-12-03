@@ -120,7 +120,7 @@ describe("ScanScreenView", () => {
   it("offers Cancel scan while the scan runs, once, and not after", () => {
     const planning = reduce([{ type: "plan-started" }]);
     const html = render(props(planning, { notices: noticesFor({ state: planning, owner: "o", repo: "r", now: NOW, planStartedAt: NOW, scansEnabled: true, demo: false, offerSaved: false, offline: false, query: { verdicts: [] } }) }));
-    expect(html).toContain("Reading the files of");
+    expect(html).toContain("Read the repository");
     expect(html.match(/Cancel scan/g)?.length).toBe(1);
     expect(render(props(planned())).match(/>Cancel scan<\/button>/g)?.length).toBe(1);
     const done = scanReducer(withGhost(), { type: "phase", phase: "done" });
@@ -147,7 +147,8 @@ describe("ScanScreenView", () => {
     const bar = /role="group" aria-label="Show only"[\s\S]*?<\/div>/.exec(html)?.[0] ?? "";
     expect(bar).not.toContain("Unchecked");
     expect([...bar.matchAll(/<button/g)].length).toBe(7);
-    expect(bar).toMatch(/<button[^>]*class="[^"]*\bgap-1\.5\b[^"]*\bpx-2\.5\b/);
+    expect(bar).toMatch(/<button[^>]*class="[^"]*\bpx-2\.5\b/);
+    expect(bar).toMatch(/<button[^>]*class="[^"]*\bgap-1\.5\b/);
   });
 
   it("hides the scrollbar under the verdict filters on a phone, and keeps them scrollable", () => {
@@ -185,7 +186,7 @@ describe("ScanScreenView", () => {
 
   it("stacks then above now below 768 px and puts them side by side from 768 px", () => {
     const html = render(props(withGhost()));
-    expect(html).toContain("grid grid-cols-1 border-b border-rule md:grid-cols-2");
+    expect(html).toContain("grid grid-cols-1 border border-rule md:max-h-[70vh] md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]");
     expect(html.indexOf('aria-label="Then"')).toBeLessThan(html.indexOf('aria-label="Now"'));
   });
 
@@ -244,7 +245,8 @@ describe("scan page /scan/<owner>/<repo>", () => {
     vi.stubEnv("NECRO_SERVER_SECRET", "");
     vi.stubEnv("GITHUB_TOKEN", "");
     const html = await page("octocat", "Hello-World");
-    expect(html).toContain("Scans are off: this server has no NECRO_SERVER_SECRET or GITHUB_TOKEN set. See apps/web/README.md.");
+    expect(html).toContain("Scans are off on this server. You can still open the demo scan.");
+    expect(html).not.toMatch(/NECRO_SERVER_SECRET|GITHUB_TOKEN/);
   });
 
   it("sends a name that is not a GitHub repository back to the form, and starts nothing", async () => {
@@ -268,9 +270,10 @@ describe("noticesFor", () => {
   const base = { owner: "octocat", repo: "haunted-docs", now: NOW, scansEnabled: true, demo: false, offerSaved: false, offline: false, query: { verdicts: [] } };
   const kinds = (n: Notice[]) => n.map((x) => x.kind);
 
-  it("shows the planning notice with the elapsed time", () => {
+  it("shows the steps notice with the elapsed time while the plan runs", () => {
     const s = reduce([{ type: "plan-started" }]);
-    expect(noticesFor({ ...base, state: s, planStartedAt: NOW - 12_400 })).toEqual([{ kind: "planning", repo: "octocat/haunted-docs", elapsedS: 12 }]);
+    const [steps] = noticesFor({ ...base, state: s, planStartedAt: NOW - 12_400 });
+    expect(steps).toMatchObject({ kind: "steps", repo: "octocat/haunted-docs", elapsedS: 12 });
   });
 
   it("says no links were found in N files", () => {
@@ -383,9 +386,9 @@ describe("noticesFor", () => {
     expect(noticesFor({ ...base, state: saved })).toContainEqual({ kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "abc1234def", action: "try-live" });
     expect(kinds(noticesFor({ ...base, state: withGhost(), offerSaved: true }))).toContain("offer-saved");
     expect(kinds(noticesFor({ ...base, state: withGhost(), offline: true }))).toContain("offline");
-    expect(noticesFor({ ...base, state: initialScanState(), scansEnabled: false, scansOffMessage: "Scans are off: this server has no GITHUB_TOKEN set. See apps/web/README.md." })).toContainEqual({
+    expect(noticesFor({ ...base, state: initialScanState(), scansEnabled: false, scansOffMessage: "Scans are off on this server. You can still open the demo scan." })).toContainEqual({
       kind: "scans-off",
-      message: "Scans are off: this server has no GITHUB_TOKEN set. See apps/web/README.md.",
+      message: "Scans are off on this server. You can still open the demo scan.",
     });
   });
 });

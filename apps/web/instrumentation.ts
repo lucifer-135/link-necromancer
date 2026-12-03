@@ -9,5 +9,5 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "edge") return;
   const { loadServerConfig } = await import("./lib/server-config");
   const config = loadServerConfig(process.env);
-  if (!config.ok) console.warn(config.message);
+  if (!config.ok) console.warn(config.logMessage);
 }

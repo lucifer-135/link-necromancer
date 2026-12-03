@@ -13,6 +13,7 @@
 
 import { join } from "node:path";
 import { redirect } from "next/navigation";
+import { STANDALONE_LINK } from "../components/buttons";
 import { VerdictIcon } from "../components/icons/VerdictIcon";
 import { CensusTotals } from "../components/landing/CensusTotals";
 import { RepairDiff } from "../components/landing/RepairDiff";
@@ -40,8 +41,11 @@ const STORY = wipeStory(FEATURED_LINK, forLanding(loadFeaturedLink(FEATURED_LINK
 const REPAIR = featuredRepair(FEATURED_LINK);
 const DEMO_HREF = `/scan/${encodeURIComponent(savedScan.plan.repo.owner)}/${encodeURIComponent(savedScan.plan.repo.repo)}`;
 
-const NAV_LINK = "text-sm text-link-night underline decoration-link-night underline-offset-4 hover:decoration-2";
-const FOOT_LINK = "text-ink underline decoration-rule underline-offset-2 hover:decoration-ink";
+/** The repository offered under the field as "Try it on". */
+const TRY_REPO = "kirodotdev/Kiro";
+
+const NAV_LINK = `${STANDALONE_LINK} text-sm text-link-night underline decoration-link-night underline-offset-4 hover:decoration-2`;
+const FOOT_LINK = `${STANDALONE_LINK} text-link-night underline decoration-link-night underline-offset-2 hover:decoration-2`;
 
 /** The scan page for a submitted value, or undefined when it is not a repository URL. */
 function scanPathFor(value: string): string | undefined {
@@ -99,6 +103,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           <div className="max-w-2xl">
             <RepoForm
               scansEnabled={config.ok}
+              tryRepo={TRY_REPO}
+              demoHref={DEMO_HREF}
               {...(config.ok ? {} : { message: config.message })}
               {...(prefill !== undefined ? { defaultValue: prefill } : {})}
             />
@@ -112,7 +118,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
         {census !== undefined ? <CensusTotals census={census} /> : null}
       </main>
 
-      <footer className="border-t border-rule py-6 text-xs text-muted">
+      <footer className="border-t border-rule py-4 text-sm text-muted">
         Link Necromancer is open source under the Apache-2.0 licence.
         {sourceRepo !== undefined ? (
           <>

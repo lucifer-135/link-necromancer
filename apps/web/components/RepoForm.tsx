@@ -5,17 +5,26 @@
  * A valid URL navigates to `/scan/<owner>/<repo>`; an invalid one keeps the
  * user here with an inline error tied to the field and sends no request.
  * When scans are off, "Scan" is disabled and the server-config message shows
- * beside it.
+ * beside it. Under the field, "Try it on" offers one repository as a button
+ * that fills the field and starts the scan, and a link to the demo scan; with
+ * scans off only the link shows. Scan is the page's one filled button.
  */
 
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { HttpError } from "../lib/http/errors";
-import { parseRepoUrl } from "../lib/repo-url";
+import { formatRepoUrl, parseRepoName, parseRepoUrl } from "../lib/repo-url";
+import { QUIET_BUTTON, STANDALONE_LINK } from "./buttons";
 
 export type SubmitResult = { ok: true; path: string } | { ok: false; message: string };
 
 const FALLBACK_MESSAGE = "Enter a GitHub repository URL like https://github.com/octocat/Hello-World.";
+
+/** The GitHub URL of an `owner/repo` name, as it is written into the field. */
+export function repoUrlFor(name: string): string {
+  const [owner = "", repo = ""] = name.split("/");
+  return formatRepoUrl({ owner, repo });
+}
 
 /** Parses the value and navigates when it is a repository URL. Makes no request. */
 export function submitRepoUrl(value: string, navigate: (path: string) => void): SubmitResult {
@@ -35,12 +44,17 @@ export interface RepoFormViewProps {
   scansEnabled: boolean;
   /** The server-config message shown while scans are off. */
   message?: string;
+  /** `owner/repo` offered under the field as a button that fills it and starts the scan. */
+  tryRepo?: string;
+  /** Path of the demo scan, offered as a link under the field. */
+  demoHref?: string;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onTry?: (name: string) => void;
 }
 
 /** Markup only, so it renders on the server and in tests without a router. */
-export function RepoFormView({ value, error, scansEnabled, message, onChange, onSubmit }: RepoFormViewProps) {
+export function RepoFormView({ value, error, scansEnabled, message, tryRepo, demoHref, onChange, onSubmit, onTry }: RepoFormViewProps) {
   const id = useId();
   const inputId = `${id}-url`;
   const errorId = `${id}-error`;
@@ -72,7 +86,9 @@ export function RepoFormView({ value, error, scansEnabled, message, onChange, on
           type="submit"
           disabled={!scansEnabled}
           aria-describedby={scansEnabled ? undefined : offId}
-          className="min-h-11 rounded-control bg-ink px-6 font-semibold text-ground disabled:cursor-not-allowed disabled:border disabled:border-rule disabled:bg-panel disabled:text-muted"
+          className={`min-h-11 rounded-control px-6 font-semibold ${
+            scansEnabled ? "bg-ink text-ground hover:bg-focus" : "cursor-not-allowed border border-rule bg-panel text-muted"
+          }`}
         >
           Scan
         </button>
@@ -87,6 +103,22 @@ export function RepoFormView({ value, error, scansEnabled, message, onChange, on
           {message}
         </p>
       )}
+      {demoHref !== undefined ? (
+        <p className="flex flex-wrap items-center gap-x-3 text-base text-ink">
+          Try it on
+          {scansEnabled && tryRepo !== undefined ? (
+            <>
+              <button type="button" onClick={onTry ? () => onTry(tryRepo) : undefined} className={`${QUIET_BUTTON} font-mono`}>
+                {tryRepo}
+              </button>
+              or
+            </>
+          ) : null}
+          <a href={demoHref} className={`${STANDALONE_LINK} text-link-night underline decoration-link-night underline-offset-4 hover:decoration-2`}>
+            the demo scan
+          </a>
+        </p>
+      ) : null}
     </form>
   );
 }
@@ -94,11 +126,15 @@ export function RepoFormView({ value, error, scansEnabled, message, onChange, on
 export interface RepoFormProps {
   scansEnabled: boolean;
   message?: string;
+  /** `owner/repo` for the "Try it on" button. */
+  tryRepo?: string;
+  /** Path of the demo scan for the "Try it on" link. */
+  demoHref?: string;
   /** Pre-filled value, e.g. when the scan page sends an invalid URL back. */
   defaultValue?: string;
 }
 
-export function RepoForm({ scansEnabled, message, defaultValue = "" }: RepoFormProps) {
+export function RepoForm({ scansEnabled, message, tryRepo, demoHref, defaultValue = "" }: RepoFormProps) {
   const router = useRouter();
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState<string | undefined>();
@@ -110,12 +146,23 @@ export function RepoForm({ scansEnabled, message, defaultValue = "" }: RepoFormP
     setError(result.ok ? undefined : result.message);
   }
 
+  function onTry(name: string) {
+    if (!scansEnabled || parseRepoName(name) === undefined) return;
+    const url = repoUrlFor(name);
+    setValue(url);
+    setError(undefined);
+    submitRepoUrl(url, (path) => router.push(path));
+  }
+
   return (
     <RepoFormView
       value={value}
       error={error}
       scansEnabled={scansEnabled}
       message={message}
+      tryRepo={tryRepo}
+      demoHref={demoHref}
+      onTry={onTry}
       onChange={(next) => {
         setValue(next);
         if (error) setError(undefined);

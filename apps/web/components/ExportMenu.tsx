@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * "Export" menu (Requirement 9): JSON, SARIF, Markdown and patch, built in
+ * "Export" menu, the scan page's one strongest button (Requirement 9): JSON, SARIF, Markdown and patch, built in
  * the browser by `lib/scan/export.ts` from the decided findings. The menu
  * states how many targets are missing because they were not checked.
  */
 
 import { useId, useState } from "react";
 import type { ReportFormat } from "@link-necromancer/core/pure";
+import { PRIMARY_BUTTON } from "./buttons";
 
 /** Menu labels; `lib/scan/export.ts` (Node-only core import) is loaded by the caller's `build`. */
 export const EXPORT_FORMATS: readonly { format: ReportFormat; label: string }[] = [
@@ -39,9 +40,9 @@ export function ExportMenuView({ open, unchecked, pending, savedLabel, busy, err
         aria-expanded={open}
         aria-controls={menuId}
         onClick={onToggle}
-        className="min-h-11 rounded-control border border-rule px-4 text-sm text-ink hover:bg-raised"
+        className={PRIMARY_BUTTON}
       >
-        Export <span aria-hidden="true">▾</span>
+        Export
       </button>
       {open ? (
         <div id={menuId} className="absolute right-0 z-10 mt-2 w-72 max-w-[calc(100vw-2rem)] border border-rule bg-raised p-2">
