@@ -66,8 +66,6 @@ export const RDAP_CONCURRENCY = 4;
 const SKIPPED: VerdictCandidate = { verdict: "unknown", reasonCode: "skipped", confidence: 0 };
 const TIMEOUT: VerdictCandidate = { verdict: "unknown", reasonCode: "timeout", confidence: 0 };
 
-// ── Page check (Steps 1–7, per canonical URL) ────────────────────────────────
-
 /** Result of Steps 1–7 for one canonical URL; shared by all its findings. */
 export interface PageCheck {
   candidates: VerdictCandidate[];
@@ -86,7 +84,8 @@ export interface PageCheck {
   resolved: boolean;
 }
 
-const CACHE_VERSION = 1;
+/** Version 2 added `evidence.finalUrl`; entries of other versions are misses. */
+const CACHE_VERSION = 2;
 
 interface CachedPage {
   version: number;
@@ -153,8 +152,6 @@ function skippedPage(url: string, evidence: Evidence = {}): PageCheck {
     resolved: false,
   };
 }
-
-// ── Shared lookups ───────────────────────────────────────────────────────────
 
 function memoize<T>(map: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
   let pending = map.get(key);
@@ -227,8 +224,6 @@ function sharedRdap(rdap: RdapClient, cache: Cache): RdapClient {
     },
   };
 }
-
-// ── Classifier ───────────────────────────────────────────────────────────────
 
 export interface ClassifierOptions {
   /** Used as is; resolve and validate it first. */
@@ -463,8 +458,6 @@ export function createClassifier(ports: Ports, options: ClassifierOptions): Clas
   return { ports: shared, config, page, classify, seance, resolve };
 }
 
-// ── Phase C ──────────────────────────────────────────────────────────────────
-
 /** A stand-in occurrence carrying only `linkedAt`, for findings without occurrences. */
 function dateOnlyOccurrence(canonicalUrl: string, linkedAt: Date): Occurrence {
   return {
@@ -551,8 +544,6 @@ export function lockReferenceEvidence(entry: LockEntry | undefined, page: PageCh
   }
 }
 
-// ── Findings without a network check ─────────────────────────────────────────
-
 export function plainFinding(
   canonicalUrl: string,
   fragment: string | undefined,
@@ -612,8 +603,6 @@ export function settle<T>(
   });
 }
 
-// ── Config on entry ──────────────────────────────────────────────────────────
-
 const CONFIG_KEYS = [
   "ignoreUrls",
   "include",
@@ -655,8 +644,6 @@ function notify(runtime: Runtime, finding: Finding): void {
     // A failing callback must not stop the check.
   }
 }
-
-// ── checkUrls / checkUrl ─────────────────────────────────────────────────────
 
 /**
  * Check a batch of URLs sharing one Scheduler, one Cache and the shared
@@ -758,8 +745,6 @@ export async function checkUrl(
   const [finding] = await checkUrls([{ url }], options, ports, runtime);
   return finding!;
 }
-
-// ── Verifier for resurrection ────────────────────────────────────────────────
 
 function cachedResponse(page: PageCheck): HttpResponse | undefined {
   if (page.status === undefined) return undefined;

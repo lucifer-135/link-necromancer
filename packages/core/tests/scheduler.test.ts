@@ -10,8 +10,6 @@ import { WaybackSlot, resetWaybackSlotForTesting } from "../src/scheduler/waybac
 import { Scheduler } from "../src/scheduler/index.js";
 import { RateLimitedError } from "../src/ports/wayback.js";
 
-// ── Semaphore ─────────────────────────────────────────────────────────────────
-
 describe("Semaphore", () => {
   it("allows concurrent calls up to the permit count", async () => {
     const sem = new Semaphore(2);
@@ -78,8 +76,6 @@ describe("Semaphore", () => {
     expect(results).toEqual([0, 1, 2, 3, 4]);
   });
 });
-
-// ── WaybackSlot ───────────────────────────────────────────────────────────────
 
 describe("WaybackSlot", () => {
   beforeEach(() => {
@@ -166,8 +162,6 @@ describe("WaybackSlot", () => {
     await assertion;
   });
 });
-
-// ── Scheduler ─────────────────────────────────────────────────────────────────
 
 describe("Scheduler — global concurrency limit", () => {
   it("limits concurrent operations to globalConcurrency", async () => {

@@ -6,16 +6,12 @@
 import type { Verdict, ReasonCode } from "./verdicts.js";
 import type { ExecutionKind } from "./exec/types.js";
 
-// ── Byte-range helper ─────────────────────────────────────────────────────────
-
 export interface PatchRange {
   /** Byte offset of the first character of the URL. */
   start: number;
   /** Byte offset one past the last character of the URL. */
   end: number;
 }
-
-// ── Occurrence kind ───────────────────────────────────────────────────────────
 
 export type OccurrenceKind =
   | "inline-link" // Markdown [text](url)
@@ -27,8 +23,6 @@ export type OccurrenceKind =
   | "pkg-field" // package.json homepage / repository.url / bugs.url / funding
   | "code-command" // URL in a shell command that runs or installs code (code block or inline code)
   | "workflow-uses"; // GitHub Actions `uses:` in .github/workflows/*.{yml,yaml}
-
-// ── Occurrence ────────────────────────────────────────────────────────────────
 
 export interface Occurrence {
   /**
@@ -72,8 +66,6 @@ export interface Occurrence {
   execution?: ExecutionKind;
 }
 
-// ── Evidence ──────────────────────────────────────────────────────────────────
-
 export interface SeanceEvidence {
   /** CDX timestamp (YYYYMMDDHHmmss). */
   snapshotTimestamp: string;
@@ -109,6 +101,12 @@ export interface ReferenceEvidence {
 export interface Evidence {
   httpStatus?: number;
   redirectChain?: Array<{ url: string; status: number }>;
+  /**
+   * Set whenever there was a redirect: the last URL that answered, with any
+   * user name and password removed. `redirectChain` lists only the URLs that
+   * redirected; this says where the chain ended.
+   */
+  finalUrl?: string;
   dnsResult?: "resolved" | "nxdomain";
   rdapRegistrationDate?: Date;
   ssrfRejected?: boolean;
@@ -133,15 +131,11 @@ export interface Evidence {
   reference?: ReferenceEvidence;
 }
 
-// ── Verdict candidate ─────────────────────────────────────────────────────────
-
 export interface VerdictCandidate {
   verdict: Verdict;
   reasonCode: ReasonCode;
   confidence: number;
 }
-
-// ── Fix types ─────────────────────────────────────────────────────────────────
 
 export type FixSource =
   | "live-redirect" // 301/308 on same registrable domain — confidence 0.98
@@ -159,8 +153,6 @@ export interface FixCandidate {
   autoApply: boolean;
   style?: "replace" | "annotate";
 }
-
-// ── Finding ───────────────────────────────────────────────────────────────────
 
 export interface Finding {
   canonicalUrl: string;
@@ -192,8 +184,6 @@ export interface Finding {
   runsCode?: ExecutionKind[];
 }
 
-// ── Scan result ───────────────────────────────────────────────────────────────
-
 export interface ScanResult {
   findings: Finding[];
   /** Links over seance.maxLinks budget. */
@@ -201,15 +191,38 @@ export interface ScanResult {
   durationMs: number;
 }
 
-// ── Séance result ─────────────────────────────────────────────────────────────
+/** Why a séance or a then-recall did not run. */
+export type SeanceNotRunReason =
+  /** The archive failed: the CDX query or every tried capture fetch errored, or it rate limited the call. */
+  | "archive-unavailable"
+  /** The archive answered but had no usable 200 HTML capture near the date. */
+  | "no-capture"
+  /** The live page or every usable capture had too little main text. */
+  | "page-too-short"
+  /** Séance is turned off in the config. */
+  | "disabled";
 
 export interface SeanceResult {
-  /** False when CDX returned no suitable capture. */
+  /** False when the séance did not compare two pages. */
   ran: boolean;
   evidence?: SeanceEvidence;
+  /**
+   * Set only when `ran` is false and the cause is one of the listed reasons.
+   * Absent for other causes (aborted, invalid date, live page not a 200 HTML
+   * page, over budget). Never affects the verdict.
+   */
+  reason?: SeanceNotRunReason;
 }
 
-// ── Patch summary ─────────────────────────────────────────────────────────────
+/**
+ * What the page said around the date it was linked, for pages that no longer
+ * answer 200 (web-graveyard core change 5). `archiveText` is plain main
+ * text, never HTML. `reason` is as in `SeanceResult`; "page-too-short"
+ * means every usable capture had no main text.
+ */
+export type ThenRecall =
+  | { ran: false; reason?: SeanceNotRunReason }
+  | { ran: true; snapshotTimestamp: string; snapshotUrl: string; archiveText: string };
 
 export interface PatchSummary {
   /** Files that were actually modified. */

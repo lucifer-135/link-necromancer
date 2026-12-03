@@ -59,8 +59,6 @@ function isConflict(e: unknown): boolean {
   return e instanceof NecroError && e.code === "PATCH_CONFLICT";
 }
 
-// ── applyPatch ───────────────────────────────────────────────────────────────
-
 describe("applyPatch", () => {
   const file = Buffer.from("a [x](https://old.example.org/p) b", "utf8");
   const range = { start: 6, end: 31 };
@@ -131,8 +129,6 @@ describe("applyPatch", () => {
     );
   });
 });
-
-// ── patchFile: replace ───────────────────────────────────────────────────────
 
 describe("patchFile replace mode", () => {
   it("preserves BOM, CRLF and non-ASCII bytes outside the URL", async () => {
@@ -232,8 +228,6 @@ describe("patchFile replace mode", () => {
     );
   });
 });
-
-// ── Guards ───────────────────────────────────────────────────────────────────
 
 describe("patchFile guards", () => {
   const text = "[a](https://old.example.org/x)\n";
@@ -380,8 +374,6 @@ describe("patchFile guards", () => {
   });
 });
 
-// ── Styles: annotate, unlink, Robust Links ───────────────────────────────────
-
 describe("fix styles", () => {
   it("annotate appends an archived link after the Markdown node and is idempotent", async () => {
     const text = "Read [the post](https://old.example.org/a), then stop.\r\n";
@@ -500,8 +492,6 @@ describe("fix styles", () => {
   });
 });
 
-// ── applyFixes ───────────────────────────────────────────────────────────────
-
 describe("applyFixes", () => {
   function memoryIo(
     files: Record<string, string>,
@@ -536,7 +526,14 @@ describe("applyFixes", () => {
     ];
     const io = memoryIo({ "a.md": a, "docs/b.md": b });
     const summary = await applyFixes(findings, {}, false, io);
-    expect(summary).toEqual({ patchedFiles: ["a.md", "docs/b.md"], skippedFixes: 0 });
+    expect(summary).toEqual({
+      patchedFiles: ["a.md", "docs/b.md"],
+      skippedFixes: 0,
+      applied: [
+        { file: "a.md", line: 1, oldUrl: "https://old.example.org/1", newUrl: "https://new.example.org/1", source: "live-redirect", confidence: 0.98, verdict: "ghost", reasonCode: "http-404" },
+        { file: "docs/b.md", line: 1, oldUrl: "https://old.example.org/1", newUrl: "https://new.example.org/1", source: "live-redirect", confidence: 0.98, verdict: "ghost", reasonCode: "http-404" },
+      ],
+    });
     expect(io.files.get("a.md")?.toString()).toBe("[x](https://new.example.org/1)\n");
     expect(io.files.get("docs/b.md")?.toString()).toBe(
       "<https://new.example.org/1> [y](https://keep.example.org/)\n",
@@ -567,7 +564,7 @@ describe("applyFixes", () => {
       false,
       io,
     );
-    expect(summary).toEqual({ patchedFiles: [], skippedFixes: 1 });
+    expect(summary).toEqual({ patchedFiles: [], skippedFixes: 1, applied: [] });
     expect(io.writes).toEqual([]);
   });
 

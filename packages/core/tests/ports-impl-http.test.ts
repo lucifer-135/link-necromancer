@@ -26,8 +26,6 @@ import {
 
 const PUBLIC_IP = "93.184.216.34";
 
-// ── MockAgent: request semantics ─────────────────────────────────────────────
-
 describe("createHttpClient with MockAgent", () => {
   let agent: MockAgent;
 
@@ -212,8 +210,6 @@ describe("createHttpClient with MockAgent", () => {
   });
 });
 
-// ── ApprovedIpRegistry and the lookup callback ──────────────────────────────
-
 describe("ApprovedIpRegistry", () => {
   it("returns approved IPs for a host and nothing after release", () => {
     const r = new ApprovedIpRegistry();
@@ -329,8 +325,6 @@ describe("setApprovedIps (process-wide registry)", () => {
     expect(getApprovedIps("shared.example-host.org")).toEqual([]);
   });
 });
-
-// ── Real connector against a loopback server ─────────────────────────────────
 
 describe("createHttpClient default Agent against a loopback server", () => {
   let server: Server;

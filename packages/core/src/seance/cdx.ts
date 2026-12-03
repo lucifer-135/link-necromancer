@@ -25,8 +25,6 @@ export const SEANCE_MAX_CAPTURE_ATTEMPTS = 3;
 const DAY_MS = 86_400_000;
 const CAPTURE_BASE = "https://web.archive.org/web/";
 
-// ── Timestamps ────────────────────────────────────────────────────────────────
-
 /** Formats a Date as a CDX timestamp (YYYYMMDDHHmmss, UTC). */
 export function toCdxTimestamp(date: Date): string {
   return date.toISOString().replace(/[-:T]/g, "").slice(0, 14);
@@ -52,8 +50,6 @@ export function parseCdxTimestamp(ts: string): Date | undefined {
 export function rawCaptureUrl(timestamp: string, url: string): string {
   return `${CAPTURE_BASE}${timestamp}id_/${url}`;
 }
-
-// ── Séance query near linkedAt ────────────────────────────────────────────────
 
 /** CDX options for the séance: 200 captures closest to linkedAt, ±365 days. */
 export function seanceCdxOptions(linkedAt: Date): CdxQueryOptions {
@@ -94,8 +90,6 @@ export function rankCapturesNear(
   return ranked.map((r) => r.capture);
 }
 
-// ── Confidence ────────────────────────────────────────────────────────────────
-
 /**
  * `1 - min(daysDiff, 365) / 365`: 1 when the snapshot is on linkedAt, 0 at
  * 365 days or more. 0 when either date is unknown.
@@ -112,8 +106,6 @@ export function seanceConfidence(drift: number, linkedAt: Date | undefined, snap
   const d = Number.isNaN(drift) ? 0 : Math.min(1, Math.max(0, drift));
   return 0.5 + 0.5 * d * closeness(linkedAt, snapshotTimestamp);
 }
-
-// ── Captures before a date (R8.13) ────────────────────────────────────────────
 
 /** CDX options for 200 captures strictly before `before`, newest first. */
 export function beforeCdxOptions(before: Date, limit = 5): CdxQueryOptions {

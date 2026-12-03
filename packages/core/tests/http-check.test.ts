@@ -16,8 +16,6 @@ import { resolveCandidates } from "../src/check/precedence.js";
 import { makeMockDnsResolver } from "../src/ports/mocks/dns.js";
 import type { HttpClient, HttpRequestOptions, HttpResponse } from "../src/ports/http.js";
 
-// ── Test doubles ──────────────────────────────────────────────────────────────
-
 type Step = { status: number; headers?: Record<string, string>; body?: string } | { error: unknown };
 
 /**
@@ -90,8 +88,6 @@ function timeoutError(): Error {
 
 const U = "https://docs.acme.dev/guide/start";
 
-// ── Request shape ─────────────────────────────────────────────────────────────
-
 describe("httpCheck: request", () => {
   it("sends GET with User-Agent, redirect manual, a timeout signal and approvedIps", async () => {
     const { run, calls } = setup({ [U]: [{ status: 200, body: "<p>hi</p>" }] });
@@ -151,8 +147,6 @@ describe("httpCheck: request", () => {
   });
 });
 
-// ── Non-redirect status dispatch ──────────────────────────────────────────────
-
 describe("httpCheck: status dispatch", () => {
   it("200 has no candidates, continues to page checks, and resolves alive/ok", async () => {
     const { run } = setup({ [U]: [{ status: 200, body: "ok" }] });
@@ -205,8 +199,6 @@ describe("httpCheck: status dispatch", () => {
     expect(r.candidates).toEqual([{ verdict: "unknown", reasonCode: "skipped", confidence: 0 }]);
   });
 });
-
-// ── Network errors ────────────────────────────────────────────────────────────
 
 describe("httpCheck: network errors", () => {
   it("timeout on every attempt -> unknown/timeout after 3 attempts", async () => {
@@ -319,8 +311,6 @@ describe("httpCheck: network errors", () => {
   });
 });
 
-// ── Retry and backoff ─────────────────────────────────────────────────────────
-
 describe("httpCheck: retry and backoff", () => {
   it("uses exponential backoff (1 s, 2 s) between attempts", async () => {
     const { run, sleeps } = setup({ [U]: [{ status: 429 }] });
@@ -401,8 +391,6 @@ describe("httpCheck: retry and backoff", () => {
     expect(parseRetryAfter("-4", now)).toBeUndefined();
   });
 });
-
-// ── Redirect chains ───────────────────────────────────────────────────────────
 
 describe("httpCheck: redirect chains", () => {
   it("all-301/308 on the same eTLD+1 ending 200 -> wanderer/permanent-redirect 0.9", async () => {
@@ -691,8 +679,6 @@ describe("httpCheck: redirect chains", () => {
     ]);
   });
 });
-
-// ── Property: bot-wall safety (R14.7, Property 4 / 11) ────────────────────────
 
 describe("property: a live link is never called dead", () => {
   const botWall = fc.oneof(

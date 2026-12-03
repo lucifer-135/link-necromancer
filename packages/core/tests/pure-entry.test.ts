@@ -107,9 +107,38 @@ describe("@link-necromancer/core/pure", () => {
       "serializeLock",
       "estimateJaccard",
       "compileWildcard",
+      "formatReport",
+      "formatJson",
+      "formatSarif",
+      "formatMarkdown",
+      "formatPatch",
+      "shouldFail",
+      "isScannableFile",
+      "isReservedName",
     ]) {
       expect(pure).toHaveProperty(name);
     }
     expect(pure.NO_HISTORY_SENTENCE).toBe("No record that this page ever existed.");
+  });
+
+  it("the SARIF fingerprint is the baseline fingerprint", async () => {
+    const { fingerprint } = await import("../src/node/baseline.js");
+    const { sha256Hex } = await import("../src/sha256.js");
+    const cases: Array<[string, string]> = [
+      ["", ""],
+      ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"],
+      ["docs/ü 🎃.md\0https://acme.dev/x\0http-404", ""],
+      ["x".repeat(55), ""],
+      ["x".repeat(56), ""],
+      ["x".repeat(64), ""],
+      ["y".repeat(1000), ""],
+    ];
+    expect(sha256Hex("")).toBe("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    for (const [text, known] of cases) {
+      const node = (await import("node:crypto")).createHash("sha256").update(text, "utf8").digest("hex");
+      expect(sha256Hex(text)).toBe(node);
+      if (known !== "") expect(node).toBe(known);
+    }
+    expect(fingerprint("a.md", "https://acme.dev/", "http-404")).toBe(sha256Hex("a.md\0https://acme.dev/\0http-404"));
   });
 });

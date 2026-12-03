@@ -274,14 +274,41 @@ export function createGit(cwd: string, opts: CreateGitOptions = {}): Git {
   };
 }
 
-/** True when the runner's cwd is inside a git work tree. Never throws. */
-export async function isWorkTree(git: Git): Promise<boolean> {
+/**
+ * Whether the runner's cwd is inside a git work tree, or git itself failed.
+ * `git-failed` covers git missing, not starting, timing out, refusing the
+ * repository (safe.directory) or not answering `git version`; `message` is
+ * a short reason without paths computed from user input.
+ */
+export type WorkTreeStatus = { kind: "inside" } | { kind: "outside" } | { kind: "git-failed"; message: string };
+
+/**
+ * Tells "not a work tree" apart from "git failed". A non-zero rev-parse is
+ * read as "outside" only when `git version` still answers, since git's
+ * own "not a git repository" message is translated. Never throws.
+ */
+export async function workTreeStatus(git: Git): Promise<WorkTreeStatus> {
+  let r: GitResult;
   try {
-    const r = await git.run(["rev-parse", "--is-inside-work-tree"]);
-    return r.code === 0 && r.stdout.toString("utf8").trim() === "true";
-  } catch {
-    return false;
+    r = await git.run(["rev-parse", "--is-inside-work-tree"]);
+  } catch (err) {
+    return { kind: "git-failed", message: err instanceof RepoError ? err.message : "git failed" };
   }
+  if (r.code === 0) return { kind: r.stdout.toString("utf8").trim() === "true" ? "inside" : "outside" };
+  const failed: WorkTreeStatus = { kind: "git-failed", message: `git failed: ${firstLine(r.stderr)}` };
+  // The config key in git's hint is not translated.
+  if (r.stderr.includes("safe.directory")) return failed;
+  try {
+    const v = await git.run(["version"]);
+    return v.code === 0 ? { kind: "outside" } : failed;
+  } catch {
+    return failed;
+  }
+}
+
+/** True when the runner's cwd is inside a git work tree. Never throws; see `workTreeStatus` to tell a git failure apart. */
+export async function isWorkTree(git: Git): Promise<boolean> {
+  return (await workTreeStatus(git)).kind === "inside";
 }
 
 /** Refs accepted from users (mcp-and-power R7.2): no leading `-`, a small character set, at most 200 characters. */
@@ -297,14 +324,16 @@ export function isSafeRef(ref: string): boolean {
  * starts; afterwards only the SHA is used.
  *
  * Throws BAD_REF for an unsafe or unknown ref, MISSING_COMMIT for a full SHA
- * that is not in the repository (for example a shallow clone), and
- * NOT_A_REPO outside a work tree.
+ * that is not in the repository (for example a shallow clone),
+ * NOT_A_REPO outside a work tree and GIT_FAILED when git itself fails.
  */
 export async function resolveCommit(git: Git, ref: string): Promise<string> {
   if (!isSafeRef(ref)) {
     throw new RepoError("ref must match [A-Za-z0-9._/@{}~^-]{1,200} and must not start with '-'", "BAD_REF");
   }
-  if (!(await isWorkTree(git))) {
+  const status = await workTreeStatus(git);
+  if (status.kind === "git-failed") throw new RepoError(status.message, "GIT_FAILED");
+  if (status.kind === "outside") {
     throw new RepoError("not inside a git work tree", "NOT_A_REPO");
   }
   const r = await git.run(["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]);

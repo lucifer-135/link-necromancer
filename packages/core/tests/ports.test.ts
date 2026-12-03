@@ -19,7 +19,6 @@ import type {
   HttpRequestOptions,
 } from "../src/ports/index.js";
 
-// ── Compile-time interface checks ─────────────────────────────────────────────
 // Assign each mock to its interface type to verify structural compatibility.
 
 describe("mock factories satisfy their port interfaces at compile time", () => {
@@ -65,8 +64,6 @@ describe("mock factories satisfy their port interfaces at compile time", () => {
     expect(ports).toBeDefined();
   });
 });
-
-// ── HttpClient mock behaviour ─────────────────────────────────────────────────
 
 describe("makeMockHttpClient", () => {
   it("rejects calls that omit approvedIps", async () => {
@@ -138,8 +135,6 @@ describe("makeMockHttpClient", () => {
   });
 });
 
-// ── DnsResolver mock behaviour ────────────────────────────────────────────────
-
 describe("makeMockDnsResolver", () => {
   it("returns the canned result from resolve()", async () => {
     const resolver = makeMockDnsResolver({ status: "nxdomain" });
@@ -174,8 +169,6 @@ describe("makeMockDnsResolver", () => {
     expect(ns).toEqual([]);
   });
 });
-
-// ── RdapClient mock behaviour ─────────────────────────────────────────────────
 
 describe("makeMockRdapClient", () => {
   it("returns notFound", async () => {
@@ -217,8 +210,6 @@ describe("makeMockRdapClient", () => {
   });
 });
 
-// ── WaybackClient mock behaviour ──────────────────────────────────────────────
-
 describe("makeMockWaybackClient", () => {
   it("returns canned captures from cdxQuery()", async () => {
     const wb = makeMockWaybackClient({
@@ -247,8 +238,6 @@ describe("makeMockWaybackClient", () => {
     expect(resp.body).toBe("<html>old</html>");
   });
 });
-
-// ── GitHubClient mock behaviour ───────────────────────────────────────────────
 
 describe("makeMockGitHubClient", () => {
   it("graphqlBlame returns canned blame ranges", async () => {
@@ -287,8 +276,6 @@ describe("makeMockGitHubClient", () => {
   });
 });
 
-// ── BlameProvider mock behaviour ──────────────────────────────────────────────
-
 describe("makeMockBlameProvider", () => {
   it("returns the provided date", async () => {
     const d = new Date("2022-03-15");
@@ -303,8 +290,6 @@ describe("makeMockBlameProvider", () => {
     expect(result).toBeNull();
   });
 });
-
-// ── RateLimitedError ──────────────────────────────────────────────────────────
 
 describe("RateLimitedError", () => {
   it("extends Error", () => {

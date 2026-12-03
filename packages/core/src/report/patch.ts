@@ -2,7 +2,7 @@
  * Unified diff patch formatter (R13.4, R13.5).
  *
  * The patch is a preview of `applyFixes`: it takes the edits from
- * `planFileEdits` in src/patch, so it uses the same fix selection (only
+ * `planByteEdits` in src/patch/plan.ts (what `planFileEdits` returns), so it uses the same fix selection (only
  * `autoApply` candidates at or above `fix.minConfidence`, never a URL on a
  * vampire domain, never a URL that would break the surrounding syntax, never
  * a bare-URL occurrence, never an occurrence whose link runs code) and the same edits (URL replacement, unlink,
@@ -20,11 +20,16 @@
  * NecroError 'UNSUPPORTED_FORMAT'. Files missing from it are left out. When
  * a file no longer matches the scanned offsets this throws
  * NecroError 'PATCH_CONFLICT', as `applyFixes` does. When nothing applies,
- * the result is the empty string.
+ * the result is the empty string. An unverified finding that redirected
+ * also names where it redirects to in its preamble line.
+ *
+ * Browser-safe: `fileContents` holds Uint8Array (a Buffer fits) and nothing
+ * here uses a Node built-in.
  */
 
 import { NecroError, resolveConfig, type NecroConfig } from "../config.js";
-import { planFileEdits, type PlannedEdit } from "../patch/index.js";
+import { decodeUtf8, encodeUtf8, concatBytes } from "../patch/bytes.js";
+import { planByteEdits, type PlannedByteEdit } from "../patch/plan.js";
 import type { Finding } from "../types.js";
 import { findingUrl, toPosixPath } from "./paths.js";
 import { sortFindings } from "./order.js";
@@ -35,14 +40,14 @@ const NO_NEWLINE = "\\ No newline at end of file";
 interface Edit {
   start: number;
   end: number;
-  replacement: Buffer;
+  replacement: Uint8Array;
 }
 
 interface ChangeBlock {
   /** First and last old line index (0-based, inclusive). */
   first: number;
   last: number;
-  newLines: Buffer[];
+  newLines: Uint8Array[];
 }
 
 /**
@@ -62,7 +67,7 @@ export function escapePreambleText(text: string): string {
 export function formatPatch(
   findings: Finding[],
   config: NecroConfig,
-  fileContents?: Map<string, Buffer>,
+  fileContents?: ReadonlyMap<string, Uint8Array>,
 ): string {
   if (!fileContents) {
     throw new NecroError(
@@ -71,7 +76,7 @@ export function formatPatch(
     );
   }
 
-  const contents = new Map<string, Buffer>();
+  const contents = new Map<string, Uint8Array>();
   for (const [path, bytes] of fileContents) contents.set(toPosixPath(path), bytes);
 
   // The patcher matches occurrences to files by path, so give it POSIX paths.
@@ -94,7 +99,7 @@ export function formatPatch(
   const touched = new Map<Finding, string[]>();
   for (const file of files.sort()) {
     const bytes = contents.get(file)!;
-    const planned: PlannedEdit[] = planFileEdits(bytes, file, posixFindings, fixConfig);
+    const planned: PlannedByteEdit[] = planByteEdits(bytes, file, posixFindings, fixConfig);
     for (const e of planned) {
       const list = touched.get(e.finding) ?? [];
       const where = `${file}:${e.occurrence.line}`;
@@ -117,17 +122,18 @@ export function formatPatch(
     if (!f.unverified || !at) continue;
     const url = escapePreambleText(findingUrl(original.canonicalUrl, original.fragment));
     const where = at.map(escapePreambleText).join(", ");
+    const finalUrl = original.evidence.finalUrl;
+    const redirect = finalUrl === undefined ? "" : `, redirects to ${escapePreambleText(finalUrl)}`;
     notes.push(
-      `[unverified] ${f.verdict}/${f.reasonCode} ${url} (confidence ${f.confidence.toFixed(2)}) at ${where}: review before applying.`,
+      `[unverified] ${f.verdict}/${f.reasonCode} ${url} (confidence ${f.confidence.toFixed(2)}${redirect}) at ${where}: review before applying.`,
     );
   }
   const preamble =
     notes.length > 0 ? `Link Necromancer resurrection patch.\n${notes.join("\n")}\n\n` : "";
   return preamble + fileDiffs.join("");
 }
-// ── Diff generation ─────────────────────────────────────────────────────────
 
-function diffFile(path: string, old: Buffer, rawEdits: Edit[]): string | undefined {
+function diffFile(path: string, old: Uint8Array, rawEdits: Edit[]): string | undefined {
   const edits = nonOverlapping(rawEdits);
   if (edits.length === 0) return undefined;
 
@@ -160,14 +166,14 @@ function diffFile(path: string, old: Buffer, rawEdits: Edit[]): string | undefin
   }
 
   const blocks: ChangeBlock[] = groups.map((g) => {
-    const parts: Buffer[] = [];
+    const parts: Uint8Array[] = [];
     let cursor = starts[g.first]!;
     for (const e of g.edits) {
       parts.push(old.subarray(cursor, e.start), e.replacement);
       cursor = e.end;
     }
     parts.push(old.subarray(cursor, lineEnd(g.last)));
-    return { first: g.first, last: g.last, newLines: splitLines(Buffer.concat(parts)) };
+    return { first: g.first, last: g.last, newLines: splitLines(concatBytes(parts)) };
   });
 
   // Group blocks into hunks when their context would touch or overlap.
@@ -180,7 +186,7 @@ function diffFile(path: string, old: Buffer, rawEdits: Edit[]): string | undefin
   }
 
   const lineCount = starts.length;
-  const oldLine = (i: number): Buffer => old.subarray(starts[i]!, lineEnd(i));
+  const oldLine = (i: number): Uint8Array => old.subarray(starts[i]!, lineEnd(i));
 
   const out: string[] = [
     `diff --git ${quotePath(`a/${path}`)} ${quotePath(`b/${path}`)}\n`,
@@ -235,7 +241,7 @@ function nonOverlapping(edits: Edit[]): Edit[] {
 }
 
 /** Byte offset of the start of every line. A trailing "\n" does not start a line. */
-function lineStarts(buf: Buffer): number[] {
+function lineStarts(buf: Uint8Array): number[] {
   const starts = [0];
   for (let i = buf.indexOf(10); i !== -1; i = buf.indexOf(10, i + 1)) {
     if (i + 1 < buf.length) starts.push(i + 1);
@@ -244,8 +250,8 @@ function lineStarts(buf: Buffer): number[] {
 }
 
 /** Split into lines, each keeping its "\n" terminator (the last may lack one). */
-function splitLines(buf: Buffer): Buffer[] {
-  const lines: Buffer[] = [];
+function splitLines(buf: Uint8Array): Uint8Array[] {
+  const lines: Uint8Array[] = [];
   let start = 0;
   for (let i = buf.indexOf(10); i !== -1; i = buf.indexOf(10, i + 1)) {
     lines.push(buf.subarray(start, i + 1));
@@ -255,15 +261,15 @@ function splitLines(buf: Buffer): Buffer[] {
   return lines;
 }
 
-function renderLine(prefix: string, line: Buffer): string {
-  const text = line.toString("utf8");
+function renderLine(prefix: string, line: Uint8Array): string {
+  const text = decodeUtf8(line);
   if (text.endsWith("\n")) return `${prefix}${text}`;
   return `${prefix}${text}\n${NO_NEWLINE}\n`;
 }
 
 /** Quote a diff path the way git does when it has special or non-ASCII bytes. */
 function quotePath(p: string): string {
-  const bytes = Buffer.from(p, "utf8");
+  const bytes = encodeUtf8(p);
   const special = (b: number): boolean => b === 0x22 || b === 0x5c || b < 0x20 || b >= 0x7f;
   if (!bytes.some(special)) return p;
   let out = '"';

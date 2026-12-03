@@ -44,8 +44,6 @@ export const FIXTURES_DIR = path.join(REPO_ROOT, "fixtures");
 /** Address every fixture host resolves to unless the fixture says otherwise. */
 export const PUBLIC_IP = "93.184.216.34";
 
-// ── Fixture shapes (JSON) ────────────────────────────────────────────────────
-
 export interface RecordedResponse {
   status: number;
   headers?: Record<string, string>;
@@ -104,8 +102,6 @@ export interface FixtureNet {
   close(): Promise<void>;
 }
 
-// ── HTTP ─────────────────────────────────────────────────────────────────────
-
 const WILDCARD = "/*";
 
 function requestPath(u: URL): string {
@@ -159,8 +155,6 @@ function intercept(agent: MockAgent, origin: string, routes: OriginRoutes): void
   const wildcard = routes.wildcard;
   if (wildcard) reply((p) => !routes.exact.has(p), wildcard);
 }
-
-// ── Wayback ──────────────────────────────────────────────────────────────────
 
 /**
  * The part of a URL the CDX index matches on (its "urlkey"): host without
@@ -219,8 +213,6 @@ function queryCaptures(
   return options.limit !== undefined ? out.slice(0, options.limit) : out;
 }
 
-// ── RDAP ─────────────────────────────────────────────────────────────────────
-
 function toRdapResult(f: RdapFixture): RdapResult {
   if (f.status !== "registered") return f;
   return {
@@ -230,8 +222,6 @@ function toRdapResult(f: RdapFixture): RdapResult {
     nameservers: f.nameservers ?? [],
   };
 }
-
-// ── Ports ────────────────────────────────────────────────────────────────────
 
 /** Ports that answer only from `fixture`. `linkedAt` is what blame returns for every line. */
 export function fixtureNet(
@@ -307,8 +297,6 @@ export function fixtureNet(
 
   return { ports, requests, misses, cdxQueries, rdapLookups, close: () => agent.close() };
 }
-
-// ── Scenarios ────────────────────────────────────────────────────────────────
 
 export interface ScenarioExpectation {
   verdict: Verdict;

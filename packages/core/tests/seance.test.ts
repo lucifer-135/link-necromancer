@@ -110,7 +110,7 @@ describe("runSeance: capture selection", () => {
   it("returns ran: false when CDX has no capture", async () => {
     const wb = wayback([]);
     const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
-    expect(res).toEqual({ ran: false });
+    expect(res).toEqual({ ran: false, reason: "no-capture" });
     expect(wb.fetched).toEqual([]);
   });
 
@@ -152,7 +152,7 @@ describe("runSeance: capture selection", () => {
     const wb = wayback(days.map((d) => cap(ts(d))), bodies);
     const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
     expect(wb.fetched).toHaveLength(3);
-    expect(res).toEqual({ ran: false });
+    expect(res).toEqual({ ran: false, reason: "no-capture" });
   });
 
   it("accepts an HTML capture without a content-type header", async () => {
@@ -164,7 +164,7 @@ describe("runSeance: capture selection", () => {
   it("ignores captures the archive returned outside the window or with another status", async () => {
     const wb = wayback([cap(ts(400)), cap(ts(1), 404)]);
     const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
-    expect(res).toEqual({ ran: false });
+    expect(res).toEqual({ ran: false, reason: "no-capture" });
     expect(wb.fetched).toEqual([]);
   });
 });
@@ -257,7 +257,7 @@ describe("runSeance: too little text", () => {
     const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, {
       liveBody: page(WORDS_A.slice(0, 24)),
     });
-    expect(res).toEqual({ ran: false });
+    expect(res).toEqual({ ran: false, reason: "page-too-short" });
     expect(wb.queries).toHaveLength(0);
   });
 
@@ -267,7 +267,7 @@ describe("runSeance: too little text", () => {
       [ts(1)]: { body: page(WORDS_A.slice(0, 10)) },
     });
     const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
-    expect(res).toEqual({ ran: false });
+    expect(res).toEqual({ ran: false, reason: "page-too-short" });
     expect(wb.fetched).toEqual([ts(0), ts(1)]);
   });
 
@@ -331,16 +331,16 @@ describe("runSeance: archive failures never decide the verdict", () => {
     expect(scheduler.hosts).not.toContain("web.archive.org");
   });
 
-  it("a CDX error gives ran: false", async () => {
+  it("a CDX error gives ran: false, archive unavailable", async () => {
     const wb = wayback(new Error("CDX query failed: HTTP 503"));
     const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
-    expect(res).toEqual({ ran: false });
+    expect(res).toEqual({ ran: false, reason: "archive-unavailable" });
   });
 
-  it("a CDX 429 after the client's own retries gives ran: false", async () => {
+  it("a CDX 429 after the client's own retries gives ran: false, archive unavailable", async () => {
     const wb = wayback(new RateLimitedError(30));
     const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
-    expect(res).toEqual({ ran: false });
+    expect(res).toEqual({ ran: false, reason: "archive-unavailable" });
   });
 
   it("a thrown capture fetch moves on to the next capture", async () => {
@@ -358,7 +358,7 @@ describe("runSeance: archive failures never decide the verdict", () => {
       [ts(1)]: { body: page(WORDS_A) },
     });
     const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
-    expect(res).toEqual({ ran: false });
+    expect(res).toEqual({ ran: false, reason: "archive-unavailable" });
     expect(wb.fetched).toEqual([ts(0)]);
   });
 
@@ -366,13 +366,41 @@ describe("runSeance: archive failures never decide the verdict", () => {
     const wb = wayback([cap(ts(0))], { [ts(0)]: { body: page(WORDS_A) } });
     expect(
       await runSeance(URL_, LINKED_AT, ports(wb.client), { enabled: false }, undefined, { liveBody: page(WORDS_A) }),
-    ).toEqual({ ran: false });
+    ).toEqual({ ran: false, reason: "disabled" });
     const controller = new AbortController();
     controller.abort();
     expect(
       await runSeance(URL_, LINKED_AT, ports(wb.client), {}, { signal: controller.signal }, { liveBody: page(WORDS_A) }),
     ).toEqual({ ran: false });
     expect(wb.queries).toHaveLength(0);
+  });
+
+  it("gives archive unavailable when every tried capture fetch fails", async () => {
+    const wb = wayback([cap(ts(0)), cap(ts(1))], {
+      [ts(0)]: { error: new Error("socket hang up") },
+      [ts(1)]: { error: new Error("socket hang up") },
+    });
+    const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
+    expect(res).toEqual({ ran: false, reason: "archive-unavailable" });
+  });
+
+  it("gives page too short when one capture failed and another had too little text", async () => {
+    const wb = wayback([cap(ts(0)), cap(ts(1))], {
+      [ts(0)]: { error: new Error("socket hang up") },
+      [ts(1)]: { body: page(WORDS_A.slice(0, 5)) },
+    });
+    const res = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, undefined, { liveBody: page(WORDS_A) });
+    expect(res).toEqual({ ran: false, reason: "page-too-short" });
+  });
+
+  it("gives no reason when the live page does not answer 200 or the signal aborted", async () => {
+    const wb = wayback([cap(ts(0))], { [ts(0)]: { body: page(WORDS_A) } });
+    const notOk = await runSeance(URL_, LINKED_AT, ports(wb.client, [{ status: 503 }]), {}, { scheduler: strictScheduler() });
+    expect(notOk).toEqual({ ran: false });
+    const aborted = await runSeance(URL_, LINKED_AT, ports(wb.client), {}, { signal: AbortSignal.abort() }, {
+      liveBody: page(WORDS_A),
+    });
+    expect(aborted).toEqual({ ran: false });
   });
 
   it("returns ran: false for an invalid linkedAt", async () => {

@@ -29,7 +29,7 @@ import {
 } from "./archive.js";
 import {
   isAcceptableTarget,
-  knownTakeoverDate,
+  contextTakeoverDate,
   parseHttpUrl,
   registrableDomain,
   withFindingFragment,
@@ -48,7 +48,7 @@ const PERMANENT_STATUSES = new Set([301, 308]);
 export const archivedRedirect: FixSourceFn = async (ctx) => {
   const original = ctx.finding.canonicalUrl;
   const originalDomain = registrableDomain(original);
-  const takeover = knownTakeoverDate(ctx.finding);
+  const takeover = contextTakeoverDate(ctx);
   const cutoff = takeover ? toCdxTimestamp(takeover) : undefined;
 
   const captures = await cdxQuery(ctx, original, {

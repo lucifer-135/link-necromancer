@@ -49,6 +49,6 @@ export function hasRobustLinks(openTag: string): boolean {
  * Where to insert attributes in an opening tag whose `>` is at `openTagEnd`:
  * before a self-closing `/` if there is one.
  */
-export function insertionPoint(fileBytes: Buffer, openTagEnd: number): number {
+export function insertionPoint(fileBytes: Uint8Array, openTagEnd: number): number {
   return fileBytes[openTagEnd - 1] === 0x2f ? openTagEnd - 1 : openTagEnd;
 }

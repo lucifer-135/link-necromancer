@@ -12,8 +12,6 @@ import { checkIp, guardedFetch } from "../src/check/ssrf.js";
 import { makeMockDnsResolver } from "../src/ports/mocks/dns.js";
 import { makeMockHttpClient } from "../src/ports/mocks/http.js";
 
-// ── Minimal scheduler stub (Task 7 not implemented yet) ──────────────────────
-
 /** A pass-through scheduler that just calls fn() — sufficient for SSRF tests. */
 function makePassthroughScheduler() {
   return {
@@ -22,8 +20,6 @@ function makePassthroughScheduler() {
     },
   };
 }
-
-// ── checkIp unit tests — blocked ranges ──────────────────────────────────────
 
 describe("checkIp — private ranges", () => {
   it("blocks 10.0.0.1 (10/8)", () => expect(checkIp("10.0.0.1")).toBe(false));
@@ -155,8 +151,6 @@ describe("checkIp — public routable IPs (should pass)", () => {
   it("allows 100.128.0.0 (just above CGNAT)", () =>
     expect(checkIp("100.128.0.0")).toBe(true));
 });
-
-// ── Property-based tests (fast-check) ────────────────────────────────────────
 
 describe("checkIp — property: all blocked-range addresses are rejected (R14.10)", () => {
   /**
@@ -343,8 +337,6 @@ describe("checkIp — property: all blocked-range addresses are rejected (R14.10
   });
 });
 
-// ── guardedFetch — scheme check ───────────────────────────────────────────────
-
 describe("guardedFetch — scheme rejection", () => {
   it("throws on ftp:// scheme", async () => {
     const scheduler = makePassthroughScheduler();
@@ -365,8 +357,6 @@ describe("guardedFetch — scheme rejection", () => {
   });
 });
 
-// ── guardedFetch — reserved-name check ───────────────────────────────────────
-
 describe("guardedFetch — reserved-name rejection", () => {
   it("throws on localhost", async () => {
     const scheduler = makePassthroughScheduler();
@@ -384,6 +374,25 @@ describe("guardedFetch — reserved-name rejection", () => {
     await expect(
       guardedFetch("http://example.com/", { method: "GET", redirect: "manual" }, { http, dns }, scheduler),
     ).rejects.toThrow();
+  });
+
+  it("throws on a subdomain of example.com before any DNS lookup", async () => {
+    const scheduler = makePassthroughScheduler();
+    let lookups = 0;
+    const dns = {
+      async resolve() {
+        lookups++;
+        return { status: "ok" as const, addresses: ["93.184.216.34"] };
+      },
+      async resolveNs() {
+        return [];
+      },
+    };
+    const http = makeMockHttpClient([]);
+    await expect(
+      guardedFetch("http://www.example.com/", { method: "GET", redirect: "manual" }, { http, dns }, scheduler),
+    ).rejects.toMatchObject({ code: "reserved-name" });
+    expect(lookups).toBe(0);
   });
 
   it("throws on foo.test", async () => {
@@ -414,15 +423,13 @@ describe("guardedFetch — reserved-name rejection", () => {
   });
 });
 
-// ── guardedFetch — SSRF rejection on resolved IP ─────────────────────────────
-
 describe("guardedFetch — SSRF rejection on resolved IP", () => {
   it("throws when hostname resolves to 127.0.0.1", async () => {
     const scheduler = makePassthroughScheduler();
     const dns = makeMockDnsResolver({ status: "ok", addresses: ["127.0.0.1"] });
     const http = makeMockHttpClient([]);
     await expect(
-      guardedFetch("http://evil.example.org/", { method: "GET", redirect: "manual" }, { http, dns }, scheduler),
+      guardedFetch("http://evil.acme.dev/", { method: "GET", redirect: "manual" }, { http, dns }, scheduler),
     ).rejects.toThrow(/ssrf/i);
   });
 
@@ -443,12 +450,10 @@ describe("guardedFetch — SSRF rejection on resolved IP", () => {
     const dns = makeMockDnsResolver({ status: "ok", addresses: ["10.0.0.1"] });
     const http = makeMockHttpClient([]);
     await expect(
-      guardedFetch("http://internal.example.org/", { method: "GET", redirect: "manual" }, { http, dns }, scheduler),
+      guardedFetch("http://internal.acme.dev/", { method: "GET", redirect: "manual" }, { http, dns }, scheduler),
     ).rejects.toThrow(/ssrf/i);
   });
 });
-
-// ── guardedFetch — IP literal shortcut ───────────────────────────────────────
 
 describe("guardedFetch — IP literal shortcut (no DNS)", () => {
   it("throws for http://127.0.0.1/ without calling DNS", async () => {
@@ -505,15 +510,13 @@ describe("guardedFetch — IP literal shortcut (no DNS)", () => {
   });
 });
 
-// ── guardedFetch — happy path ─────────────────────────────────────────────────
-
 describe("guardedFetch — happy path", () => {
   it("fetches a public URL and returns response + empty redirect chain", async () => {
     const scheduler = makePassthroughScheduler();
     const dns = makeMockDnsResolver({ status: "ok", addresses: ["93.184.216.34"] });
     const http = makeMockHttpClient([{ status: 200, body: "hello" }]);
     const result = await guardedFetch(
-      "https://docs.example.org/guide",
+      "https://docs.acme.dev/guide",
       { method: "GET", redirect: "manual" },
       { http, dns },
       scheduler,
@@ -536,25 +539,23 @@ describe("guardedFetch — happy path", () => {
     const http = makeMockHttpClient([
       {
         status: 301,
-        headers: { location: "https://docs.example.org/new-guide" },
+        headers: { location: "https://docs.acme.dev/new-guide" },
         body: "",
       },
       { status: 200, body: "new page" },
     ]);
     const result = await guardedFetch(
-      "https://docs.example.org/old-guide",
+      "https://docs.acme.dev/old-guide",
       { method: "GET", redirect: "manual" },
       { http, dns },
       scheduler,
     );
     expect(result.response.status).toBe(200);
     expect(result.redirectChain).toEqual([
-      { url: "https://docs.example.org/old-guide", status: 301 },
+      { url: "https://docs.acme.dev/old-guide", status: 301 },
     ]);
   });
 });
-
-// ── Review-focus: redirect to 169.254.169.254 on hop 3 is refused ────────────
 
 describe("guardedFetch — review-focus: redirect to metadata IP rejected mid-hop", () => {
   it("refuses a redirect that leads to 169.254.169.254 on hop 3", async () => {
@@ -580,7 +581,7 @@ describe("guardedFetch — review-focus: redirect to metadata IP rejected mid-ho
     const http = makeMockHttpClient([
       {
         status: 301,
-        headers: { location: "https://hop2.example.org/" },
+        headers: { location: "https://hop2.acme.dev/" },
         body: "",
       },
       {
@@ -592,7 +593,7 @@ describe("guardedFetch — review-focus: redirect to metadata IP rejected mid-ho
     ]);
     await expect(
       guardedFetch(
-        "https://start.example.org/",
+        "https://start.acme.dev/",
         { method: "GET", redirect: "manual" },
         { http, dns },
         scheduler,
@@ -601,8 +602,6 @@ describe("guardedFetch — review-focus: redirect to metadata IP rejected mid-ho
   });
 });
 
-// ── guardedFetch — max hops enforcement ──────────────────────────────────────
-
 describe("guardedFetch — max hops enforcement", () => {
   it("throws after 10 redirect hops", async () => {
     const scheduler = makePassthroughScheduler();
@@ -610,13 +609,13 @@ describe("guardedFetch — max hops enforcement", () => {
     // Build 11 redirect responses (hops 0-10 — the 11th hop exceeds the limit)
     const redirectResponses = Array.from({ length: 11 }, (_, i) => ({
       status: 301,
-      headers: { location: `https://docs.example.org/hop${i + 1}` },
+      headers: { location: `https://docs.acme.dev/hop${i + 1}` },
       body: "",
     }));
     const http = makeMockHttpClient(redirectResponses);
     await expect(
       guardedFetch(
-        "https://docs.example.org/hop0",
+        "https://docs.acme.dev/hop0",
         { method: "GET", redirect: "manual" },
         { http, dns },
         scheduler,

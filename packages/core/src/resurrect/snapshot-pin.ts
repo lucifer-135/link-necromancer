@@ -20,7 +20,7 @@ import type { CdxQueryOptions } from "../ports/index.js";
 import type { FixCandidate } from "../types.js";
 import type { FixSourceFn, ResurrectContext } from "./types.js";
 import { cdxQuery, isValidTimestamp, snapshotUrl, toCdxTimestamp } from "./archive.js";
-import { earliestLinkedAt, knownTakeoverDate, parseHttpUrl, withFindingFragment } from "./url-utils.js";
+import { contextLinkedAt, contextTakeoverDate, parseHttpUrl, withFindingFragment } from "./url-utils.js";
 
 export const SNAPSHOT_PIN_CONFIDENCE = 0.9;
 
@@ -52,7 +52,7 @@ function nearLinkedAt(linkedAt: Date | undefined): CdxQueryOptions {
 async function vampireFix(ctx: ResurrectContext): Promise<FixCandidate> {
   const { finding } = ctx;
   const confidence = Math.min(SNAPSHOT_PIN_CONFIDENCE, finding.confidence);
-  const takeover = knownTakeoverDate(finding) ?? earliestLinkedAt(finding);
+  const takeover = contextTakeoverDate(ctx) ?? contextLinkedAt(ctx);
   if (takeover) {
     try {
       const capture = await findCapture(ctx, { before: takeover, sort: "newest" });
@@ -66,7 +66,7 @@ async function vampireFix(ctx: ResurrectContext): Promise<FixCandidate> {
 
 export const snapshotPin: FixSourceFn = async (ctx) => {
   const { finding } = ctx;
-  const linkedAt = earliestLinkedAt(finding);
+  const linkedAt = contextLinkedAt(ctx);
 
   if (finding.verdict === "vampire") return vampireFix(ctx);
 

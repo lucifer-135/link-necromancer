@@ -24,8 +24,6 @@ import { makeMockRdapClient } from "../src/ports/mocks/rdap.js";
 import { makeMockBlameProvider } from "../src/ports/mocks/blame.js";
 import { makeMockGitHubClient } from "../src/ports/mocks/github.js";
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
 const passthrough = {
   async run<T>(_host: string, fn: () => Promise<T>): Promise<T> {
     return fn();
@@ -144,8 +142,6 @@ function makePorts(p: Partial<Ports> = {}): Ports {
 }
 
 const redirectStatus = (o: CdxQueryOptions) => o.statusFilter?.some((s) => s >= 300 && s < 400) ?? false;
-
-// ── Pipeline order and ranking ───────────────────────────────────────────────
 
 describe("resurrect — pipeline", () => {
   const original = "https://github.com/oldorg/widget/blob/main/docs/setup.md";
@@ -286,8 +282,6 @@ describe("resurrect — pipeline", () => {
   });
 });
 
-// ── Verdict-specific behavior ────────────────────────────────────────────────
-
 describe("resurrect — by verdict", () => {
   const docUrl = "https://docs.acme.dev/guide/getting-started";
 
@@ -366,8 +360,6 @@ describe("resurrect — by verdict", () => {
     }
   });
 });
-
-// ── Shared cache across findings ─────────────────────────────────────────────
 
 describe("resurrect — shared cache", () => {
   const origin = "https://docs.acme.dev";
@@ -472,8 +464,6 @@ describe("resurrect — shared cache", () => {
   });
 });
 
-// ── Public signature with the built-in verifier ──────────────────────────────
-
 describe("resurrect — design signature without injected verifier", () => {
   const docUrl = "https://docs.acme.dev/guide/getting-started";
   const dest = "https://docs.acme.dev/v2/getting-started";
@@ -528,5 +518,102 @@ describe("resurrect — design signature without injected verifier", () => {
     const suggestion = fixes.find((f) => f.url.startsWith(other));
     expect(suggestion).toMatchObject({ source: "archived-redirect", autoApply: false });
     expect(suggestion!.confidence).toBeLessThan(0.9);
+  });
+});
+
+describe("resurrect — options.linkedAt for a finding without occurrences", () => {
+  const docUrl = "https://docs.acme.dev/guide/getting-started";
+  const linkedAt = new Date("2020-03-01T00:00:00Z");
+  const okCaptures = (o: CdxQueryOptions): CdxCapture[] =>
+    o.statusFilter?.includes(200) ? [{ timestamp: "20200301000000", status: 200, url: docUrl }] : [];
+
+  it("pins a ghost to the capture closest to options.linkedAt", async () => {
+    const wayback = makeFakeWayback({ captures: okCaptures });
+    const finding = makeFinding({ canonicalUrl: docUrl, occurrences: [] });
+    const fixes = await resurrect(finding, makePorts({ wayback }), {}, {
+      verifyTarget: fakeVerifier({}),
+      scheduler: passthrough,
+      linkedAt,
+    });
+    expect(fixes.map((f) => f.source)).toEqual(["snapshot-pin"]);
+    const pinQueries = wayback.queries.filter((q) => q.statusFilter?.includes(200));
+    expect(pinQueries.length).toBeGreaterThan(0);
+    for (const q of pinQueries) expect(q).toMatchObject({ nearDate: linkedAt, sort: "closest" });
+  });
+
+  it("uses the newest capture when neither occurrences nor options carry a date", async () => {
+    const wayback = makeFakeWayback({ captures: okCaptures });
+    const finding = makeFinding({ canonicalUrl: docUrl, occurrences: [] });
+    await resurrect(finding, makePorts({ wayback }), {}, { verifyTarget: fakeVerifier({}), scheduler: passthrough });
+    const pinQueries = wayback.queries.filter((q) => q.statusFilter?.includes(200));
+    for (const q of pinQueries) {
+      expect(q.sort).toBe("newest");
+      expect(q.nearDate).toBeUndefined();
+    }
+  });
+
+  it("prefers the occurrence dates over options.linkedAt", async () => {
+    const wayback = makeFakeWayback({ captures: okCaptures });
+    const occurrenceDate = new Date("2018-06-01T00:00:00Z");
+    const finding = makeFinding({ canonicalUrl: docUrl, linkedAt: occurrenceDate });
+    await resurrect(finding, makePorts({ wayback }), {}, {
+      verifyTarget: fakeVerifier({}),
+      scheduler: passthrough,
+      linkedAt,
+    });
+    const pinQueries = wayback.queries.filter((q) => q.statusFilter?.includes(200));
+    expect(pinQueries.length).toBeGreaterThan(0);
+    for (const q of pinQueries) expect(q.nearDate).toEqual(occurrenceDate);
+  });
+
+  it("pins a vampire to the last capture before options.linkedAt when the registration is older", async () => {
+    const wayback = makeFakeWayback({ captures: okCaptures });
+    const finding = makeFinding({
+      canonicalUrl: docUrl,
+      occurrences: [],
+      verdict: "vampire",
+      reasonCode: "parked",
+      confidence: 0.95,
+      evidence: { rdapRegistrationDate: new Date("2010-01-01T00:00:00Z") },
+    });
+    await resurrect(finding, makePorts({ wayback }), {}, { verifyTarget: fakeVerifier({}), scheduler: passthrough, linkedAt });
+    expect(wayback.queries[0]).toMatchObject({ before: linkedAt, sort: "newest" });
+  });
+
+  it("treats a registration after options.linkedAt as the takeover date for a vampire", async () => {
+    const wayback = makeFakeWayback({ captures: okCaptures });
+    const registered = new Date("2023-01-01T00:00:00Z");
+    const finding = makeFinding({
+      canonicalUrl: docUrl,
+      occurrences: [],
+      verdict: "vampire",
+      reasonCode: "domain-reregistered",
+      confidence: 0.9,
+      evidence: { rdapRegistrationDate: registered },
+    });
+    await resurrect(finding, makePorts({ wayback }), {}, { verifyTarget: fakeVerifier({}), scheduler: passthrough, linkedAt });
+    expect(wayback.queries[0]).toMatchObject({ before: registered });
+  });
+
+  it("does not skip archived redirects after a registration older than options.linkedAt", async () => {
+    const dest = "https://docs.acme.dev/v2/getting-started";
+    const wayback = makeFakeWayback({
+      captures: (o) => (redirectStatus(o) ? [{ timestamp: "20210101000000", status: 301, url: docUrl }] : []),
+      byTimestamp: { "20210101000000": { status: 301, headers: { location: dest }, body: "" } },
+    });
+    const finding = makeFinding({
+      canonicalUrl: docUrl,
+      occurrences: [],
+      evidence: { httpStatus: 404, rdapRegistrationDate: new Date("2020-06-01T00:00:00Z") },
+    });
+    const v = fakeVerifier({ [dest]: { verdict: "alive" } });
+    const without = await resurrect(finding, makePorts({ wayback }), {}, { verifyTarget: v, scheduler: passthrough });
+    expect(without.some((f) => f.source === "archived-redirect")).toBe(false);
+    const withDate = await resurrect(finding, makePorts({ wayback }), {}, {
+      verifyTarget: v,
+      scheduler: passthrough,
+      linkedAt: new Date("2021-06-01T00:00:00Z"),
+    });
+    expect(withDate[0]).toMatchObject({ url: dest, source: "archived-redirect", autoApply: true });
   });
 });

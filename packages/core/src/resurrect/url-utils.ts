@@ -72,12 +72,22 @@ export function earliestLinkedAt(finding: Finding): Date | undefined {
  * The date the domain is known to have changed hands: the RDAP registration
  * date, but only when it is after linkedAt (or linkedAt is unknown). A
  * registration older than the link is the original owner's, not a takeover.
+ * `linkedAt` defaults to the earliest occurrence date.
  */
-export function knownTakeoverDate(finding: Finding): Date | undefined {
+export function knownTakeoverDate(finding: Finding, linkedAt: Date | undefined = earliestLinkedAt(finding)): Date | undefined {
   const registered = finding.evidence.rdapRegistrationDate;
   if (!registered) return undefined;
-  const linkedAt = earliestLinkedAt(finding);
   return !linkedAt || registered.getTime() > linkedAt.getTime() ? registered : undefined;
+}
+
+/** The link date for a resurrection call: occurrence dates, else `ctx.linkedAt`. */
+export function contextLinkedAt(ctx: Pick<ResurrectContext, "finding" | "linkedAt">): Date | undefined {
+  return earliestLinkedAt(ctx.finding) ?? ctx.linkedAt;
+}
+
+/** `knownTakeoverDate` measured against `contextLinkedAt`. */
+export function contextTakeoverDate(ctx: Pick<ResurrectContext, "finding" | "linkedAt">): Date | undefined {
+  return knownTakeoverDate(ctx.finding, contextLinkedAt(ctx));
 }
 
 /**

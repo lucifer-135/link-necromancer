@@ -11,17 +11,22 @@ export {
   GIT_PREFIX,
   GIT_TIMEOUT_MS,
   createGit,
+  findGitOnPath,
   isSafeRef,
   isWorkTree,
   resolveCommit,
+  workTreeStatus,
   type CreateGitOptions,
+  type FindGitOptions,
   type ExecFileCallback,
   type ExecFileLike,
   type Git,
   type GitResult,
   type GitRunOptions,
+  type WorkTreeStatus,
 } from "./git.js";
-export { compileGlob, matchesAny } from "./glob.js";
+export { GLOB_LIMITS, compileGlob, matchesAny, type GlobMatcher } from "./glob.js";
+export { compileWildcard, matchesWildcard, type WildcardMatcher } from "../wildcard.js";
 export { changedLines, parseUnifiedDiff, toLineFilter, type ChangedLinesOptions } from "./diff.js";
 export { BLAME_CONCURRENCY, createGitBlameProvider, nullBlameProvider, parseBlamePorcelain } from "./blame.js";
 export {

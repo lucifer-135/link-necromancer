@@ -37,8 +37,6 @@ import { makeMockRdapClient } from "../src/ports/mocks/rdap.js";
 import { makeMockBlameProvider } from "../src/ports/mocks/blame.js";
 import { makeMockGitHubClient } from "../src/ports/mocks/github.js";
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
 const PUBLIC_IP = "93.184.216.34";
 
 const passthrough = {
@@ -189,8 +187,6 @@ function ctxFor(
   });
 }
 
-// ── live-redirect ────────────────────────────────────────────────────────────
-
 describe("liveRedirect", () => {
   const original = "https://docs.acme.dev/guide/getting-started";
   const dest = "https://docs.acme.dev/v2/guide/getting-started";
@@ -284,8 +280,6 @@ describe("liveRedirect", () => {
     expect(c?.url).toBe(`${dest}#install`);
   });
 });
-
-// ── archived-redirect ────────────────────────────────────────────────────────
 
 describe("archivedRedirect", () => {
   const original = "https://docs.acme.dev/guide/getting-started";
@@ -488,8 +482,6 @@ describe("archivedRedirect", () => {
   });
 });
 
-// ── github-rename ────────────────────────────────────────────────────────────
-
 describe("githubRename", () => {
   const original = "https://github.com/oldorg/widget/blob/main/README.md";
   const renamed = "https://github.com/neworg/widget2/blob/main/README.md";
@@ -521,8 +513,6 @@ describe("githubRename", () => {
     expect(resolveRename).not.toHaveBeenCalled();
   });
 });
-
-// ── github-move ──────────────────────────────────────────────────────────────
 
 describe("githubMove", () => {
   const original = "https://github.com/acme/widget/blob/main/docs/setup.md";
@@ -571,8 +561,6 @@ describe("githubMove", () => {
     expect(await githubMove(ctxFor(makeFinding({ canonicalUrl: original }), fakeVerifier({}), makePorts({ github })))).toBeNull();
   });
 });
-
-// ── sitemap ──────────────────────────────────────────────────────────────────
 
 describe("sitemapMatch", () => {
   const original = "https://docs.acme.dev/guide/getting-started";
@@ -703,8 +691,6 @@ describe("sitemapMatch", () => {
     expect(v.calls).toEqual([]);
   });
 });
-
-// ── snapshot-pin ─────────────────────────────────────────────────────────────
 
 describe("snapshotPin", () => {
   const original = "https://docs.acme.dev/guide/getting-started";

@@ -29,8 +29,6 @@ interface MdNode {
   children?: MdNode[];
 }
 
-// ── Factories ───────────────────────────────────────────────────────────────
-
 function occurrence(overrides: Partial<Occurrence> = {}): Occurrence {
   return {
     url: "https://old.acme.dev/page",
@@ -72,8 +70,6 @@ function finding(
 }
 
 const CONFIG: NecroConfig = {};
-
-// ── JSON ────────────────────────────────────────────────────────────────────
 
 describe("formatJson", () => {
   const f = finding("vampire", "domain-reregistered", {
@@ -144,8 +140,6 @@ describe("formatJson", () => {
     expect(f).toEqual(copy);
   });
 });
-
-// ── SARIF ───────────────────────────────────────────────────────────────────
 
 interface SarifLog {
   $schema: string;
@@ -353,8 +347,6 @@ describe("formatSarif", () => {
   });
 });
 
-// ── Markdown ────────────────────────────────────────────────────────────────
-
 describe("formatMarkdown", () => {
   const ghost = finding("ghost", "http-404", {
     canonicalUrl: "https://gone.acme.dev/x",
@@ -467,8 +459,6 @@ describe("formatMarkdown", () => {
   });
 });
 
-// ── formatReport ────────────────────────────────────────────────────────────
-
 describe("formatReport", () => {
   const f = finding("vampire", "domain-reregistered", { confidence: 0.6, unverified: true });
 
@@ -498,8 +488,6 @@ describe("formatReport", () => {
     expect(formatReport([f], "markdown", CONFIG)).toContain("[unverified]");
   });
 });
-
-// ── shouldFail ──────────────────────────────────────────────────────────────
 
 describe("shouldFail", () => {
   const vampire = finding("vampire", "parked", { confidence: 0.9 });

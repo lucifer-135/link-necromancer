@@ -5,8 +5,6 @@ import {
   resolveConfig,
 } from "../src/config.js";
 
-// ── NecroError ────────────────────────────────────────────────────────────────
-
 describe("NecroError", () => {
   it("extends Error", () => {
     const err = new NecroError("bad config", "INVALID_CONFIG");
@@ -35,8 +33,6 @@ describe("NecroError", () => {
     }
   });
 });
-
-// ── Default config values ─────────────────────────────────────────────────────
 
 describe("DEFAULT_NECRO_CONFIG", () => {
   it("failOnMinConfidence defaults to 0.8", () => {
@@ -88,8 +84,6 @@ describe("DEFAULT_NECRO_CONFIG", () => {
   });
 });
 
-// ── resolveConfig merges user overrides onto defaults ─────────────────────────
-
 describe("resolveConfig", () => {
   it("returns defaults when called with empty config", () => {
     const cfg = resolveConfig({});
@@ -129,7 +123,6 @@ describe("resolveConfig", () => {
   });
 });
 
-// ── Type-level checks via compile-time assignability ────────────────────────
 // (These are run, but their purpose is to prove TS types are compatible.)
 
 describe("NecroConfig type shape", () => {

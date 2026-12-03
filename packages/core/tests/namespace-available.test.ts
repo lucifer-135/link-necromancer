@@ -215,9 +215,9 @@ describe("namespace-available with the production GitHub client", () => {
   });
 
   it("an organisation (200) gives no candidate", async () => {
-    reply("acme-org", "owner-200.json");
+    reply("github", "owner-200.json");
     const [f] = await checkUrls(
-      [{ url: "https://github.com/acme-org/gone" }],
+      [{ url: "https://github.com/github/gone" }],
       {},
       net({}, client()).ports,
     );

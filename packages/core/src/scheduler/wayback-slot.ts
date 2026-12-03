@@ -80,8 +80,6 @@ export class WaybackSlot {
   }
 }
 
-// ── Module-level singleton ────────────────────────────────────────────────────
-
 let _singleton: WaybackSlot = new WaybackSlot();
 
 /**
@@ -100,8 +98,6 @@ export function getWaybackSlot(): WaybackSlot {
 export function resetWaybackSlotForTesting(): void {
   _singleton = new WaybackSlot();
 }
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

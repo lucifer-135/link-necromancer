@@ -19,6 +19,7 @@ import {
   isSafeRef,
   isWorkTree,
   resolveCommit,
+  workTreeStatus,
   type ExecFileLike,
 } from "../src/node/index.js";
 
@@ -178,6 +179,74 @@ describe("createGit: process hardening", () => {
   });
 });
 
+describe("workTreeStatus: a failing git is not reported as 'not a work tree'", () => {
+  const notRepo = { error: exitError(128), stderr: "fatal: not a git repository (or any of the parent directories): .git\n" };
+
+  it("is inside when rev-parse prints true", async () => {
+    const { exec } = spyExec(() => ({ stdout: "true\n" }));
+    const git = createGit("/repo", { execFile: exec, env: {}, gitPath: FAKE_GIT });
+    expect(await workTreeStatus(git)).toEqual({ kind: "inside" });
+    expect(await isWorkTree(git)).toBe(true);
+  });
+
+  it("is outside when rev-parse prints false (inside .git)", async () => {
+    const { exec } = spyExec(() => ({ stdout: "false\n" }));
+    const git = createGit("/repo", { execFile: exec, env: {}, gitPath: FAKE_GIT });
+    expect(await workTreeStatus(git)).toEqual({ kind: "outside" });
+  });
+
+  it("is outside when rev-parse fails and git itself still answers", async () => {
+    const { calls, exec } = spyExec((args) => (args.includes("version") ? { stdout: "git version 2.45.0\n" } : notRepo));
+    const git = createGit("/repo", { execFile: exec, env: {}, gitPath: FAKE_GIT });
+    expect(await workTreeStatus(git)).toEqual({ kind: "outside" });
+    expect(await isWorkTree(git)).toBe(false);
+    expect(calls.some((c) => c.args.slice(GIT_PREFIX.length)[0] === "version")).toBe(true);
+  });
+
+  it("is git-failed when git cannot start, and isWorkTree keeps answering false", async () => {
+    const enoent = Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT" });
+    const { exec } = spyExec(() => ({ error: enoent }));
+    const git = createGit("/repo", { execFile: exec, env: {}, gitPath: FAKE_GIT });
+    expect(await workTreeStatus(git)).toEqual({ kind: "git-failed", message: "git was not found on PATH" });
+    expect(await isWorkTree(git)).toBe(false);
+  });
+
+  it("is git-failed when git is not on PATH", async () => {
+    const git = createGit("/repo", { env: {}, gitPath: null });
+    expect(await workTreeStatus(git)).toMatchObject({ kind: "git-failed" });
+  });
+
+  it("is git-failed when git refuses the repository (safe.directory)", async () => {
+    const stderr =
+      "fatal: detected dubious ownership in repository at '/repo'\nTo add an exception for this directory, call:\n\n\tgit config --global --add safe.directory /repo\n";
+    const { exec } = spyExec((args) => (args.includes("version") ? { stdout: "git version 2.45.0\n" } : { error: exitError(128), stderr }));
+    const git = createGit("/repo", { execFile: exec, env: {}, gitPath: FAKE_GIT });
+    expect(await workTreeStatus(git)).toEqual({
+      kind: "git-failed",
+      message: "git failed: fatal: detected dubious ownership in repository at '/repo'",
+    });
+  });
+
+  it("is git-failed when rev-parse fails and git version fails too", async () => {
+    const { exec } = spyExec(() => ({ error: exitError(1), stderr: "error: broken install\n" }));
+    const git = createGit("/repo", { execFile: exec, env: {}, gitPath: FAKE_GIT });
+    expect(await workTreeStatus(git)).toEqual({ kind: "git-failed", message: "git failed: error: broken install" });
+  });
+
+  it("resolveCommit throws GIT_FAILED, not NOT_A_REPO, when git itself fails", async () => {
+    const enoent = Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT" });
+    const { exec } = spyExec(() => ({ error: enoent }));
+    const git = createGit("/repo", { execFile: exec, env: {}, gitPath: FAKE_GIT });
+    await expect(resolveCommit(git, "main")).rejects.toMatchObject({ code: "GIT_FAILED" });
+  });
+
+  it("resolveCommit still throws NOT_A_REPO outside a work tree", async () => {
+    const { exec } = spyExec((args) => (args.includes("version") ? { stdout: "git version 2.45.0\n" } : notRepo));
+    const git = createGit("/repo", { execFile: exec, env: {}, gitPath: FAKE_GIT });
+    await expect(resolveCommit(git, "main")).rejects.toMatchObject({ code: "NOT_A_REPO" });
+  });
+});
+
 describe("isSafeRef and resolveCommit argument checks", () => {
   it.each(["-x", "--output=x", "", "a b", "HEAD:file", "x\0y", "a".repeat(201), "--end-of-options"])(
     "rejects %j without spawning git",
@@ -262,6 +331,7 @@ describe.skipIf(!hasGit())("resolveCommit and isWorkTree against real repositori
     await fsp.mkdir(plain);
     const git = createGit(plain, { env: ceiling });
     expect(await isWorkTree(git)).toBe(false);
+    expect(await workTreeStatus(git)).toEqual({ kind: "outside" });
     const err = await resolveCommit(git, "HEAD").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RepoError);
     expect(err).toMatchObject({ code: "NOT_A_REPO" });

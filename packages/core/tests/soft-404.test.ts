@@ -13,8 +13,6 @@ import {
 import type { HttpClient, HttpRequestOptions, HttpResponse } from "../src/ports/http.js";
 import type { DnsResolver, DnsResult } from "../src/ports/dns.js";
 
-// ── Test doubles ────────────────────────────────────────────────────────────
-
 interface Canned {
   status: number;
   headers?: Record<string, string>;
@@ -68,8 +66,6 @@ const isProbe = (url: string): boolean => /\/[A-Za-z0-9]{20}$/.test(url);
 const FIXED_SEGMENT = "AbCdEfGhIjKlMnOpQrSt";
 const fixedRandom = (): string => FIXED_SEGMENT;
 
-// ── Page bodies ─────────────────────────────────────────────────────────────
-
 const CHROME = `<nav>Home Products Pricing Documentation Blog Careers Contact Support
   Community Forum Status Changelog Security Privacy Terms</nav>`;
 const FOOTER = `<footer>Company About us Press kit Partners Investors Legal Cookie settings
@@ -109,8 +105,6 @@ const SPA_NOT_FOUND = `<html><body><div id="__next">${CHROME}<main><h1>404</h1>
 
 const PAGE_URL = "https://acme.com/docs/scheduler";
 
-// ── Probe URL ───────────────────────────────────────────────────────────────
-
 describe("probe URL", () => {
   it("randomProbeSegment returns 20 alphanumeric characters", () => {
     for (let i = 0; i < 50; i++) {
@@ -132,8 +126,6 @@ describe("probe URL", () => {
     );
   });
 });
-
-// ── Core behaviour ──────────────────────────────────────────────────────────
 
 describe("checkSoft404", () => {
   it("exports the documented threshold and confidence", () => {
@@ -259,8 +251,6 @@ describe("checkSoft404", () => {
     expect(hosts.length).toBeGreaterThan(0);
   });
 });
-
-// ── False-alarm guards ──────────────────────────────────────────────────────
 
 describe("checkSoft404 false-alarm guards", () => {
   it("does not flag a very short page on similarity alone", async () => {

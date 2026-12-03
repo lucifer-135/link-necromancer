@@ -54,7 +54,8 @@ function driftThreshold(config: NecroConfig): number {
   return typeof t === "number" && !Number.isNaN(t) ? t : DEFAULT_DRIFT_THRESHOLD;
 }
 
-function earliestLinkedAt(occurrences: ReadonlyArray<Pick<Occurrence, "linkedAt">>): Date | undefined {
+/** Earliest valid linkedAt across occurrences (when the link first appeared). */
+export function earliestLinkedAt(occurrences: ReadonlyArray<Pick<Occurrence, "linkedAt">>): Date | undefined {
   let earliest: Date | undefined;
   for (const { linkedAt } of occurrences) {
     if (!linkedAt || !Number.isFinite(linkedAt.getTime())) continue;
@@ -63,8 +64,11 @@ function earliestLinkedAt(occurrences: ReadonlyArray<Pick<Occurrence, "linkedAt"
   return earliest;
 }
 
-/** Phase C row for a finding with the re-registration signal. */
-function reRegistrationCandidate(
+/**
+ * Phase C row for a finding with the re-registration signal, from the séance
+ * evidence in force (undefined when no séance ran).
+ */
+export function reRegistrationRow(
   seance: SeanceEvidence | undefined,
 ): { candidate: VerdictCandidate; unverified: boolean } | undefined {
   if (seance === undefined) {
@@ -108,7 +112,7 @@ export function applySeance(finding: Finding, seanceResult: SeanceResult, config
 
   let reregUnverified = false;
   if (finding.reRegistrationSignal) {
-    const row = reRegistrationCandidate(seance);
+    const row = reRegistrationRow(seance);
     if (row) {
       candidates.push(row.candidate);
       reregUnverified = row.unverified;

@@ -50,6 +50,13 @@ interface BlameQueryResult {
   } | null;
 }
 
+const SILENT_LOG = {
+  debug: (): void => undefined,
+  info: (): void => undefined,
+  warn: (): void => undefined,
+  error: (): void => undefined,
+};
+
 export function createGitHubClient(opts: GitHubClientImplOptions = {}): GitHubClient {
   const baseUrl = opts.baseUrl ?? "https://api.github.com";
   const request = opts.fetch ? { fetch: opts.fetch } : {};
@@ -58,6 +65,9 @@ export function createGitHubClient(opts: GitHubClientImplOptions = {}): GitHubCl
     ...(opts.token ? { auth: opts.token } : {}),
     baseUrl,
     request,
+    // Octokit logs every failed request (`GET /users/x - 404 ...`) to the
+    // console. Every answer is handled here, so nothing is logged.
+    log: SILENT_LOG,
   });
 
   const gql = graphql.defaults({

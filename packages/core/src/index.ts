@@ -11,7 +11,6 @@
 
 export * from "./pure.js";
 
-// ── Scan and checks ──────────────────────────────────────────────────────────
 export { scan } from "./scan.js";
 export { checkUrl, checkUrls, createTargetVerifier, RDAP_CONCURRENCY } from "./check/index.js";
 export { observePage, type ObserveOptions, type ObserveRuntime } from "./lock/observe.js";
@@ -19,12 +18,10 @@ export { extractUrls, extractUrlsWithSkipped, toPosixPath, type ExtractionResult
 export { normalizeUrl, extractFragment } from "./normalize/index.js";
 export { registrableDomain, icannRegistrableDomain, urlRegistrableDomain } from "./domain.js";
 
-// ── Séance ───────────────────────────────────────────────────────────────────
-export { runSeance, sanitizeTitle, type RunSeanceOptions, type SeanceRuntime } from "./seance/index.js";
+export { runSeance, recallThen, sanitizeTitle, type RunSeanceOptions, type SeanceRuntime } from "./seance/index.js";
 export { extractMainText } from "./seance/readability.js";
 export { shingleJaccard } from "./seance/shingle.js";
 
-// ── Resurrection and patching ────────────────────────────────────────────────
 export {
   resurrect,
   createResurrectCache,
@@ -36,37 +33,23 @@ export {
 export {
   applyFixes,
   applyPatch,
+  isPatchablePath,
   patchFile,
   planFileEdits,
   nodeFileIo,
+  type ApplyFixesOptions,
   type PatchIo,
   type PatchFileResult,
   type PlannedEdit,
 } from "./patch/index.js";
 
-// ── Reports ──────────────────────────────────────────────────────────────────
-export {
-  formatReport,
-  formatJson,
-  formatSarif,
-  formatMarkdown,
-  formatPatch,
-  shouldFail,
-  ruleIdFor,
-  SARIF_SCHEMA,
-  toJsonFinding,
-  type JsonFinding,
-  type JsonOccurrence,
-} from "./report/index.js";
-
-// ── Runtime: caches, scheduler, SSRF guard ───────────────────────────────────
 export { InMemoryCache, DiskCache, DEFAULT_DISK_CACHE_DIR, CACHE_TTL_MS, cacheKeys, isCacheable } from "./cache/index.js";
 export type { DiskCacheFs, DiskCacheOptions } from "./cache/index.js";
 export { Scheduler, type SchedulerOptions } from "./scheduler/index.js";
 export {
   guardedFetch,
   checkIp,
-  isReservedName,
+  isNeverChecked,
   SsrfError,
   TooManyRedirectsError,
   type SchedulerLike,
@@ -75,7 +58,6 @@ export {
   type GuardedFetchResult,
 } from "./check/ssrf.js";
 
-// ── Production ports ─────────────────────────────────────────────────────────
 export { RateLimitedError } from "./ports/index.js";
 export {
   createHttpClient,

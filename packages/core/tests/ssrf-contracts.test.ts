@@ -108,8 +108,6 @@ async function codeOf(p: Promise<unknown>): Promise<SsrfErrorCode> {
   throw new Error("expected an SsrfError");
 }
 
-// ── finalUrl ─────────────────────────────────────────────────────────────────
-
 describe("guardedFetch finalUrl", () => {
   it("is the input URL when there is no redirect", async () => {
     const http = stubHttp({ "https://a.org/x": { status: 200 } });
@@ -140,8 +138,6 @@ describe("guardedFetch finalUrl", () => {
     expect(r.response.status).toBe(302);
   });
 });
-
-// ── followRedirects: false ───────────────────────────────────────────────────
 
 describe("guardedFetch followRedirects option", () => {
   it("returns a 3xx response without following it", async () => {
@@ -194,8 +190,6 @@ describe("guardedFetch followRedirects option", () => {
     expect(r.response.status).toBe(200);
   });
 });
-
-// ── Redirect body release ────────────────────────────────────────────────────
 
 describe("guardedFetch releases redirect-hop bodies", () => {
   it("discards every followed 3xx response and keeps the final one readable", async () => {
@@ -250,8 +244,6 @@ describe("guardedFetch releases redirect-hop bodies", () => {
   });
 });
 
-// ── Scheduler keys and DNS ───────────────────────────────────────────────────
-
 describe("schedulerKey", () => {
   it("uses the registrable domain", () => {
     expect(schedulerKey("www.acme.co.uk")).toBe("acme.co.uk");
@@ -303,8 +295,6 @@ describe("guardedFetch scheduling", () => {
     expect(scheduler.hosts).toEqual(["web.archive.org"]);
   });
 });
-
-// ── SsrfError codes ──────────────────────────────────────────────────────────
 
 describe("SsrfError codes", () => {
   const http = stubHttp({});
@@ -369,8 +359,6 @@ describe("SsrfError codes", () => {
     expect(e.name).toBe("SsrfError");
   });
 });
-
-// ── Extended IP blocklist ────────────────────────────────────────────────────
 
 describe("checkIp extended IPv4 ranges", () => {
   const cases: Array<[string, string, string]> = [

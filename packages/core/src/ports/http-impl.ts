@@ -33,8 +33,6 @@ import type { HttpClient, HttpRequestOptions, HttpResponse } from "./http.js";
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 export const MAX_TIMEOUT_MS = 10_000;
 
-// ── Errors ───────────────────────────────────────────────────────────────────
-
 /** Raised when a connection would go to an address the SSRF guard did not approve. */
 export class UnapprovedConnectionError extends Error {
   readonly code = "ERR_NECRO_UNAPPROVED_CONNECTION";
@@ -54,8 +52,6 @@ export class HttpTimeoutError extends Error {
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
-
-// ── Approved-IP registry ─────────────────────────────────────────────────────
 
 function normaliseHost(hostname: string): string {
   const h = hostname.toLowerCase();
@@ -140,8 +136,6 @@ export function getApprovedIps(hostname: string): string[] {
   return sharedRegistry.lookup(hostname);
 }
 
-// ── Lookup and connector ─────────────────────────────────────────────────────
-
 /** A `net` lookup function that answers only from `registry` and never uses DNS. */
 export function createApprovedLookup(registry: ApprovedIpRegistry): LookupFunction {
   return (hostname, options, callback) => {
@@ -215,8 +209,6 @@ function getDefaultAgent(): Agent {
   defaultAgent ??= createApprovedIpAgent(sharedRegistry);
   return defaultAgent;
 }
-
-// ── HttpClient ───────────────────────────────────────────────────────────────
 
 /**
  * A response whose connection can be released without reading the body.

@@ -18,8 +18,6 @@ import type { HttpClient, HttpResponse } from "../ports/http.js";
 import type { Ports } from "../ports/index.js";
 import type { Evidence, VerdictCandidate } from "../types.js";
 
-// ── Constants ─────────────────────────────────────────────────────────────────
-
 export const CORE_VERSION = "0.0.1";
 /**
  * No project URL is advertised until the public repository exists. Callers
@@ -33,8 +31,6 @@ export const MAX_RETRIES = 2;
 export const BASE_BACKOFF_MS = 1_000;
 export const MAX_RETRY_WAIT_MS = 30_000;
 export const MAX_REDIRECT_HOPS = 10;
-
-// ── Public types ──────────────────────────────────────────────────────────────
 
 export interface RedirectHop {
   url: string;
@@ -89,8 +85,6 @@ export interface HttpCheckResult {
   attempts: number;
 }
 
-// ── Attempt outcomes ──────────────────────────────────────────────────────────
-
 type AttemptOutcome =
   | {
       kind: "response";
@@ -104,10 +98,10 @@ type AttemptOutcome =
       kind: "failure";
       failure: NetworkFailure;
       finalUrl: string | undefined;
+      /** URL of the last hop that answered before the failure, if any. */
+      answeredUrl: string | undefined;
       redirectChain: RedirectHop[];
     };
-
-// ── Error classification ──────────────────────────────────────────────────────
 
 const TIMEOUT_CODES = new Set([
   "ETIMEDOUT",
@@ -166,8 +160,6 @@ export function classifyNetworkError(err: unknown, callerSignal: AbortSignal | u
   return "other";
 }
 
-// ── Retry helpers ─────────────────────────────────────────────────────────────
-
 /**
  * Parses a Retry-After header (delta-seconds or HTTP-date) into milliseconds.
  * Returns undefined when the header is absent or unparseable.
@@ -220,8 +212,6 @@ function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
     signal?.addEventListener("abort", done, { once: true });
   });
 }
-
-// ── Status dispatch ───────────────────────────────────────────────────────────
 
 /**
  * Candidate for a final, non-200 status. Returns undefined for 200.
@@ -309,13 +299,30 @@ async function probeParked(
   }
 }
 
+/** `url` with any user name and password removed; undefined when it does not parse. */
+function withoutCredentials(url: string): string | undefined {
+  try {
+    const u = new URL(url);
+    u.username = "";
+    u.password = "";
+    return u.href;
+  } catch {
+    return undefined;
+  }
+}
+
 async function classifyOutcome(
   originalUrl: string,
   outcome: AttemptOutcome,
   probe: ParkedDestinationProbe | undefined,
 ): Promise<Pick<HttpCheckResult, "candidates" | "evidence" | "continueToPageChecks">> {
   const evidence: Evidence = {};
-  if (outcome.redirectChain.length > 0) evidence.redirectChain = outcome.redirectChain;
+  if (outcome.redirectChain.length > 0) {
+    evidence.redirectChain = outcome.redirectChain;
+    const answered = outcome.kind === "response" ? outcome.finalUrl : outcome.answeredUrl;
+    const shown = answered === undefined ? undefined : withoutCredentials(answered);
+    if (shown !== undefined) evidence.finalUrl = shown;
+  }
 
   if (outcome.kind === "failure") {
     if (outcome.failure === "ssrf-rejected") evidence.ssrfRejected = true;
@@ -357,8 +364,6 @@ async function classifyOutcome(
 
   return { candidates, evidence, continueToPageChecks: outcome.status === 200 && !hostile };
 }
-
-// ── Main entry point ──────────────────────────────────────────────────────────
 
 /**
  * Runs Steps 5–6 for one URL. The caller is expected to have already passed
@@ -425,6 +430,7 @@ export async function httpCheck(
         kind: "failure",
         failure: classifyNetworkError(err, callerSignal),
         finalUrl: lastUrl,
+        answeredUrl: hops[hops.length - 1]?.url,
         redirectChain: hops.filter((h) => h.status >= 300 && h.status < 400),
       };
     }

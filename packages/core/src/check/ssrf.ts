@@ -21,17 +21,14 @@
 
 import { BlockList, isIPv4, isIPv6 } from "node:net";
 import { bareHostname, icannRegistrableDomain } from "../domain.js";
+import { isReservedName } from "./reserved.js";
 import type { HttpRequestOptions, HttpResponse } from "../ports/http.js";
 import type { Ports } from "../ports/index.js";
-
-// ── Minimal Scheduler interface (Task 7 will provide the real class) ──────────
 
 /** Minimal scheduler interface required by guardedFetch. */
 export interface SchedulerLike {
   run<T>(host: string, fn: () => Promise<T>): Promise<T>;
 }
-
-// ── Build the BlockList ───────────────────────────────────────────────────────
 
 /**
  * Build a `node:net` `BlockList` covering every blocked IP range.
@@ -41,8 +38,6 @@ export interface SchedulerLike {
  */
 function buildBlockList(): BlockList {
   const bl = new BlockList();
-
-  // ── IPv4 blocked ranges ──────────────────────────────────────────────────
 
   // Private
   bl.addSubnet("10.0.0.0", 8, "ipv4");
@@ -63,8 +58,6 @@ function buildBlockList(): BlockList {
   // Limited broadcast
   bl.addAddress("255.255.255.255", "ipv4");
 
-  // ── IPv6 blocked ranges ──────────────────────────────────────────────────
-
   // Loopback
   bl.addAddress("::1", "ipv6");
   // Link-local fe80::/10
@@ -80,8 +73,7 @@ function buildBlockList(): BlockList {
   // 6to4 (RFC 3056) — bits 16–47 encode an IPv4 address
   bl.addSubnet("2002::", 16, "ipv6");
 
-  // ── IPv4-mapped IPv6 equivalents (::ffff:<ipv4>) ─────────────────────────
-  //
+  // IPv4-mapped IPv6 equivalents (::ffff:<ipv4>).
   // node:net BlockList.check() correctly handles the standard ::ffff:a.b.c.d
   // dotted-decimal notation. For hex-groups notation (e.g. ::ffff:7f00:1),
   // Node normalises that to the dotted form before checking, so the IPv4
@@ -99,8 +91,7 @@ function buildBlockList(): BlockList {
   bl.addSubnet("::ffff:240.0.0.0", 100, "ipv6");    // 240/4 reserved
   bl.addAddress("::ffff:255.255.255.255", "ipv6");  // limited broadcast mapped
 
-  // ── Special-purpose ranges that are not globally reachable ───────────────
-  //
+  // Special-purpose ranges that are not globally reachable:
   // IPv4 (RFC 6890 registry) with their IPv4-mapped forms.
   const specialV4: Array<[string, number]> = [
     ["192.0.0.0", 24],    // IETF protocol assignments
@@ -129,8 +120,6 @@ function buildBlockList(): BlockList {
 
 const BLOCK_LIST = buildBlockList();
 
-// ── checkIp ───────────────────────────────────────────────────────────────────
-
 /**
  * Returns `true` when `ip` is safe to connect to (public routable),
  * `false` when it falls in any blocked range.
@@ -151,35 +140,27 @@ export function checkIp(ip: string): boolean {
   return false;
 }
 
-// ── Reserved-name check ───────────────────────────────────────────────────────
+export { isReservedName };
 
 /**
- * Returns `true` when the hostname is a reserved name that must never be
- * resolved or connected to.
- *
- * RFC 2606 / 6761 reserved names:
- *   - `localhost`
- *   - `example.*`  (example.com, example.net, example.org, example.edu, …)
- *   - `*.test`
- *   - `*.invalid`
- *   - `*.localhost`
+ * True when a URL is recorded as `unknown/skipped` without any network
+ * access: it does not parse, its scheme is not http or https, its host is a
+ * reserved name (subdomains included), or its host is an IP literal in a
+ * blocked range. A host name that resolves to a blocked address is not
+ * covered; only the DNS answer can tell.
  */
-export function isReservedName(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  if (h === "localhost") return true;
-  if (h.endsWith(".localhost")) return true;
-  if (h.endsWith(".test")) return true;
-  if (h.endsWith(".invalid")) return true;
-  // example.* — covers example.com, example.net, example.org, example.edu, etc.
-  if (h === "example.com" || h === "example.net" || h === "example.org") {
+export function isNeverChecked(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
     return true;
   }
-  // Generic: "example." followed by any TLD
-  if (/^example\.[a-z]{2,}$/i.test(h)) return true;
-  return false;
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return true;
+  if (isReservedName(parsed.hostname)) return true;
+  const host = parseHostname(parsed);
+  return host.isLiteral && !checkIp(host.ip);
 }
-
-// ── IP-literal detection ──────────────────────────────────────────────────────
 
 /**
  * Extract the hostname from a parsed URL and determine if it is an IP literal.
@@ -200,8 +181,6 @@ function parseHostname(parsedUrl: URL): { isLiteral: true; ip: string } | { isLi
   return { isLiteral: false };
 }
 
-// ── Scheduler key ─────────────────────────────────────────────────────────────
-
 const WAYBACK_HOST = "web.archive.org";
 
 /**
@@ -218,8 +197,6 @@ export function schedulerKey(hostname: string): string {
   if (isIPv4(h) || isIPv6(h)) return h;
   return icannRegistrableDomain(h);
 }
-
-// ── guardedFetch ──────────────────────────────────────────────────────────────
 
 /** Why the guard refused a URL. Callers branch on this instead of the message. */
 export type SsrfErrorCode =
@@ -323,7 +300,6 @@ export async function guardedFetch(
   let hopCount = 0;
 
   while (true) {
-    // ── 1. Parse and scheme check ──────────────────────────────────────────
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(currentUrl);
@@ -338,7 +314,6 @@ export async function guardedFetch(
       );
     }
 
-    // ── 2. Reserved-name check ─────────────────────────────────────────────
     if (isReservedName(parsedUrl.hostname)) {
       throw new SsrfError(
         `Hostname "${parsedUrl.hostname}" is a reserved name`,
@@ -346,7 +321,6 @@ export async function guardedFetch(
       );
     }
 
-    // ── 3. IP-literal shortcut or DNS resolution ───────────────────────────
     const hostInfo = parseHostname(parsedUrl);
     let approvedIps: string[];
 
@@ -392,13 +366,11 @@ export async function guardedFetch(
       approvedIps = dnsResult.addresses;
     }
 
-    // ── 4. HTTP fetch (through scheduler, keyed by registrable domain) ─────
     const fetchUrl = currentUrl;
     const response = await scheduler.run(schedulerKey(parsedUrl.hostname), () =>
       ports.http.fetch(fetchUrl, { ...options, approvedIps }),
     );
 
-    // ── 5. Redirect handling ───────────────────────────────────────────────
     if (followRedirects && response.status >= 300 && response.status < 400) {
       const location = response.headers["location"] ?? response.headers["Location"];
       if (!location) {
@@ -429,7 +401,6 @@ export async function guardedFetch(
       continue; // re-run guard on the new URL
     }
 
-    // ── 6. Final response ─────────────────────────────────────────────────
     return { response, redirectChain, finalUrl: currentUrl };
   }
 }

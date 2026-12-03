@@ -111,7 +111,6 @@ export async function scan(
   const read = runtime.readFile ?? ((p: string) => fsReadFile(p));
   const signal = runtime.signal;
 
-  // ── Extraction ──────────────────────────────────────────────────────────
   const extracted = await mapLimited(files, FILE_CONCURRENCY, async (file) => {
     const abs = path.resolve(rootDir, file);
     const rel = relativeInside(rootDir, abs);
@@ -198,7 +197,6 @@ export async function scan(
     if (d && (!prev || d.getTime() < prev.getTime())) linkedAtByUrl.set(g.canonicalUrl, d);
   }
 
-  // ── Phase A ─────────────────────────────────────────────────────────────
   const pending: PendingSeance[] = [];
   const pageOf = new Map<string, PageCheck>();
   const inFlight = Math.max(16, (resolved.concurrency.global ?? 16) * 4);
@@ -235,7 +233,6 @@ export async function scan(
     }
   });
 
-  // ── Phase B ─────────────────────────────────────────────────────────────
   const byUrl = new Map<string, PendingSeance[]>();
   for (const p of pending) {
     const list = byUrl.get(p.group.canonicalUrl) ?? [];
@@ -253,7 +250,6 @@ export async function scan(
     for (const p of item.list) decide(p.group, classifier.resolve(p.finding, { ran: false }));
   }
 
-  // ── Phase C ─────────────────────────────────────────────────────────────
   await Promise.all(
     allocation.selected.map(async (item) => {
       const page = pageOf.get(item.canonicalUrl)!;

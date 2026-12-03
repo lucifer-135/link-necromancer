@@ -233,8 +233,6 @@ describe("purity", () => {
   });
 });
 
-// ── Browser safety: no Node built-in in the import graph ──────────────────────
-
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../src");
 const IMPORT_RE = /(?:^|\n)\s*(?:import|export)\s+(type\s+)?(?:[^'"]*?\sfrom\s+)?["']([^"']+)["']/g;
 const BUILTINS = new Set(builtinModules);

@@ -5,6 +5,8 @@
 
 export { makeMockHttpClient } from "./http.js";
 export type { MockHttpEntry } from "./http.js";
+export { makeMockHttpRouter } from "./http-router.js";
+export type { MockHttpRouter, MockHttpRouterOptions } from "./http-router.js";
 
 export { makeMockDnsResolver } from "./dns.js";
 

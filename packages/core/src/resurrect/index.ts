@@ -110,6 +110,7 @@ export function createResurrectContext(
     scheduler,
     ...(options.signal ? { signal: options.signal } : {}),
     cache: options.cache ?? createResurrectCache(),
+    ...(options.linkedAt !== undefined && finding.occurrences.length === 0 ? { linkedAt: options.linkedAt } : {}),
     vampireDomains,
     verify,
   };

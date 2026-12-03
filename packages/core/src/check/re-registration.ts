@@ -19,15 +19,17 @@
 import { icannRegistrableDomain } from "../domain.js";
 import type { Ports } from "../ports/index.js";
 import type { RdapResult } from "../ports/rdap.js";
-import type { Evidence, Occurrence, SeanceResult, VerdictCandidate } from "../types.js";
+import type { Evidence, SeanceResult, VerdictCandidate } from "../types.js";
+import { reRegistrationRow } from "../seance/apply.js";
 
-export const REREGISTRATION_VERIFIED_DRIFT = 0.8;
-export const REREGISTRATION_VERIFIED_CONFIDENCE = 0.9;
-export const REREGISTRATION_UNVERIFIED_CONFIDENCE = 0.6;
-const SEANCE_WINDOW_DAYS = 365;
-const DAY_MS = 86_400_000;
-
-// ── Step 8: signal detection ──────────────────────────────────────────────────
+// One copy of each lives in src/seance (browser-safe); re-exported for existing importers.
+export {
+  REREGISTRATION_UNVERIFIED_CONFIDENCE,
+  REREGISTRATION_VERIFIED_CONFIDENCE,
+  REREGISTRATION_VERIFIED_DRIFT,
+  earliestLinkedAt,
+} from "../seance/apply.js";
+export { parseCdxTimestamp, seanceConfidence } from "../seance/cdx.js";
 
 export interface ReRegistrationCheck {
   /** True when RDAP registrationDate is strictly after linkedAt. */
@@ -67,21 +69,6 @@ export async function checkReRegistration(
   }
 }
 
-/** Earliest known linkedAt across occurrences (when the link first appeared). */
-export function earliestLinkedAt(
-  occurrences: ReadonlyArray<Pick<Occurrence, "linkedAt">>,
-): Date | undefined {
-  let earliest: Date | undefined;
-  for (const { linkedAt } of occurrences) {
-    if (linkedAt && (earliest === undefined || linkedAt.getTime() < earliest.getTime())) {
-      earliest = linkedAt;
-    }
-  }
-  return earliest;
-}
-
-// ── Phase C resolution ────────────────────────────────────────────────────────
-
 /**
  * The domain-reregistered candidate for a finding that carries the
  * re-registration signal, or undefined when séance drift clears it.
@@ -90,69 +77,8 @@ export function earliestLinkedAt(
 export function reRegistrationCandidate(
   seance: SeanceResult,
 ): { candidate: VerdictCandidate; unverified: boolean } | undefined {
-  const evidence = seance.ran ? seance.evidence : undefined;
-  if (evidence === undefined) {
-    return {
-      candidate: {
-        verdict: "vampire",
-        reasonCode: "domain-reregistered",
-        confidence: REREGISTRATION_UNVERIFIED_CONFIDENCE,
-      },
-      unverified: true,
-    };
-  }
-  if (evidence.drift >= REREGISTRATION_VERIFIED_DRIFT) {
-    return {
-      candidate: {
-        verdict: "vampire",
-        reasonCode: "domain-reregistered",
-        confidence: REREGISTRATION_VERIFIED_CONFIDENCE,
-      },
-      unverified: false,
-    };
-  }
-  return undefined;
+  return reRegistrationRow(seance.ran ? seance.evidence : undefined);
 }
-
-// ── Séance confidence ─────────────────────────────────────────────────────────
-
-/** Parses a CDX timestamp (YYYYMMDDHHmmss, UTC). */
-export function parseCdxTimestamp(ts: string): Date | undefined {
-  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(ts);
-  if (!m) return undefined;
-  const [y, mo, d, h, mi, s] = m.slice(1).map(Number) as [number, number, number, number, number, number];
-  const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
-  const valid =
-    date.getUTCFullYear() === y &&
-    date.getUTCMonth() === mo - 1 &&
-    date.getUTCDate() === d &&
-    date.getUTCHours() === h &&
-    date.getUTCMinutes() === mi &&
-    date.getUTCSeconds() === s;
-  return valid ? date : undefined;
-}
-
-/**
- * `0.5 + 0.5 * drift * closeness`, with
- * `closeness = 1 - min(daysDiff, 365) / 365`. Closeness is 0 when either
- * date is unknown.
- */
-export function seanceConfidence(
-  drift: number,
-  linkedAt: Date | undefined,
-  snapshotTimestamp: string,
-): number {
-  const snapshot = parseCdxTimestamp(snapshotTimestamp);
-  let closeness = 0;
-  if (linkedAt && snapshot) {
-    const days = Math.abs(snapshot.getTime() - linkedAt.getTime()) / DAY_MS;
-    closeness = 1 - Math.min(days, SEANCE_WINDOW_DAYS) / SEANCE_WINDOW_DAYS;
-  }
-  const d = Math.min(1, Math.max(0, drift));
-  return 0.5 + 0.5 * d * closeness;
-}
-
-// ── applySeance ───────────────────────────────────────────────────────────────
 
 /** The one applySeance lives in src/seance/apply.ts (browser-safe). */
 export { applySeance } from "../seance/apply.js";

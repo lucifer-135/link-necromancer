@@ -8,8 +8,6 @@ import {
   type SarifLevel,
 } from "../src/verdicts.js";
 
-// ── Verdict → SARIF level mapping ───────────────────────────────────────────
-
 describe("VERDICT_SARIF_LEVEL", () => {
   const expected: Record<Verdict, SarifLevel> = {
     vampire: "error",
@@ -43,8 +41,6 @@ describe("VERDICT_SARIF_LEVEL", () => {
     }
   });
 });
-
-// ── All 20 reason codes present and assigned to the right verdict ────────────
 
 describe("ReasonCode assignments", () => {
   // These are compile-time types; we verify the groupings by identity below.
@@ -112,8 +108,6 @@ describe("ReasonCode assignments", () => {
   });
 });
 
-// ── Precedence order ──────────────────────────────────────────────────────────
-
 describe("VERDICT_PRECEDENCE", () => {
   it("contains all six verdicts", () => {
     const verdicts: Verdict[] = [
@@ -139,8 +133,6 @@ describe("VERDICT_PRECEDENCE", () => {
     expect(idx("alive")).toBeLessThan(idx("unknown"));
   });
 });
-
-// ── compareVerdicts helper ────────────────────────────────────────────────────
 
 describe("compareVerdicts", () => {
   it("returns negative when first has higher precedence", () => {

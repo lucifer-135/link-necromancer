@@ -84,6 +84,7 @@ function entry(f: Finding): string[] {
   const out = [
     `- ${lead}${where}${code(url)} (${code(`${f.verdict}/${f.reasonCode}`)}, confidence ${f.confidence.toFixed(2)}${status})${marker}`,
   ];
+  if (f.evidence.finalUrl !== undefined) out.push(`  - Redirects to ${code(f.evidence.finalUrl)}`);
   for (const note of findingNotes(f)) out.push(`  - ${note}`);
   const fix = bestFix(f.fixes);
   if (fix) {

@@ -11,8 +11,6 @@ import * as fc from "fast-check";
 import { normalizeUrl, extractFragment } from "../src/normalize/index.js";
 import { charIndexToByteOffset } from "../src/normalize/idn.js";
 
-// ── Basic unit tests ──────────────────────────────────────────────────────────
-
 describe("normalizeUrl — scheme and host lowercasing", () => {
   it("lowercases the scheme", () => {
     expect(normalizeUrl("HTTP://Example.COM/path")).toBe(
@@ -128,8 +126,6 @@ describe("normalizeUrl — percent-encoding normalisation", () => {
   });
 });
 
-// ── Review-focus test: three spellings → one canonical URL ───────────────────
-
 describe("normalizeUrl — review-focus: three spellings of one URL", () => {
   /**
    * The three spellings that should all produce the same canonical URL:
@@ -146,8 +142,6 @@ describe("normalizeUrl — review-focus: three spellings of one URL", () => {
     expect(v1).toBe("https://xn--mnchen-3ya.de/page");
   });
 });
-
-// ── extractFragment ───────────────────────────────────────────────────────────
 
 describe("extractFragment", () => {
   it("returns undefined when no fragment", () => {
@@ -173,8 +167,6 @@ describe("extractFragment", () => {
     expect(extractFragment("https://example.com/?q=foo#bar")).toBe("bar");
   });
 });
-
-// ── charIndexToByteOffset ─────────────────────────────────────────────────────
 
 describe("charIndexToByteOffset", () => {
   it("gives correct offset for ASCII-only string", () => {
@@ -207,8 +199,6 @@ describe("charIndexToByteOffset", () => {
     expect(charIndexToByteOffset(s, s.length)).toBe(2);
   });
 });
-
-// ── Property-based tests (fast-check) ────────────────────────────────────────
 
 describe("normalizeUrl — property: idempotence (R3.8)", () => {
   /**

@@ -1,7 +1,9 @@
 /**
  * Report formatters: JSON, SARIF 2.1.0, Markdown and unified diff patch,
  * plus the `formatReport` dispatcher and the `shouldFail` CI signal.
- * All formatters are synchronous and perform no network access.
+ * All formatters are synchronous and perform no network access. Nothing
+ * here uses a Node built-in, so `@link-necromancer/core/pure` exports them
+ * for the browser (web-graveyard core change 2).
  */
 
 import { NecroError, type NecroConfig, type ReportFormat } from "../config.js";
@@ -21,14 +23,14 @@ export { toPosixPath } from "./paths.js";
 
 /**
  * Format findings into a report string. `fileContents` (POSIX path -> raw
- * bytes) is required for 'patch'; without it this throws NecroError
+ * bytes; a Buffer fits) is required for 'patch'; without it this throws NecroError
  * 'UNSUPPORTED_FORMAT'. Other formats ignore it.
  */
 export function formatReport(
   findings: Finding[],
   format: ReportFormat,
   config: NecroConfig,
-  fileContents?: Map<string, Buffer>,
+  fileContents?: ReadonlyMap<string, Uint8Array>,
 ): string {
   switch (format) {
     case "json":

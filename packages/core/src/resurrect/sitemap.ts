@@ -21,7 +21,7 @@ import { cachedLookup } from "./cache.js";
 import { cdxQuery, fetchCapture, isValidTimestamp } from "./archive.js";
 import { fetchFollowing } from "./verify.js";
 import {
-  earliestLinkedAt,
+  contextLinkedAt,
   isAcceptableTarget,
   isSiteRoot,
   parseHttpUrl,
@@ -58,8 +58,6 @@ const SITEMAP_INDEX_RE = /<sitemapindex[\s>]/i;
 const ROBOTS_SITEMAP_RE = /^\s*sitemap\s*:\s*(\S{1,2048})\s*$/i;
 const TITLE_RE = /<title[^>]{0,200}>([^<]{0,500})<\/title>/i;
 const PAGE_EXT_RE = /\.(?:html?|php|aspx?|jsp|mdx?)$/i;
-
-// ── Text helpers ─────────────────────────────────────────────────────────────
 
 function decodeEntities(s: string): string {
   return s
@@ -114,8 +112,6 @@ function extractLocs(xml: string): string[] {
   }
   return out;
 }
-
-// ── Fetching ─────────────────────────────────────────────────────────────────
 
 async function fetchCapped(ctx: ResurrectContext, url: string, domain: string, maxChars: number): Promise<string | null> {
   const sameDomain = (u: string): boolean => registrableDomain(u) === domain;
@@ -197,7 +193,7 @@ function sitemapPages(ctx: ResurrectContext, origin: URL, domain: string): Promi
 
 async function archivedTitle(ctx: ResurrectContext): Promise<string | undefined> {
   const original = ctx.finding.canonicalUrl;
-  const linkedAt = earliestLinkedAt(ctx.finding);
+  const linkedAt = contextLinkedAt(ctx);
   try {
     const captures = await cdxQuery(ctx, original, {
       statusFilter: [200],
@@ -222,8 +218,6 @@ async function pageTitle(ctx: ResurrectContext, url: string): Promise<string | u
     return undefined;
   }
 }
-
-// ── Source ───────────────────────────────────────────────────────────────────
 
 export const sitemapMatch: FixSourceFn = async (ctx) => {
   const original = parseHttpUrl(ctx.finding.canonicalUrl);

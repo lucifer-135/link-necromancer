@@ -39,8 +39,6 @@ async function md(
   return { buf, occs };
 }
 
-// ── Markdown ─────────────────────────────────────────────────────────────────
-
 describe("markdown extraction", () => {
   it("extracts an inline link with byteRange, nodeRange, kind and linkText", async () => {
     const text = "See [the docs](https://example.org/docs) now.\n";
@@ -271,8 +269,6 @@ describe("markdown extraction", () => {
   });
 });
 
-// ── HTML ─────────────────────────────────────────────────────────────────────
-
 describe("html extraction", () => {
   const html = [
     "<!DOCTYPE html>",
@@ -338,8 +334,6 @@ describe("html extraction", () => {
     expect(bytesAt(buf, occs[0].nodeRange)).toBe('<a href="https://example.org/ß">Straße</a>');
   });
 });
-
-// ── package.json ─────────────────────────────────────────────────────────────
 
 describe("package.json extraction", () => {
   it("extracts homepage, repository.url, bugs.url and every funding form", async () => {
@@ -441,8 +435,6 @@ describe("package.json extraction", () => {
   });
 });
 
-// ── Bare URLs in other text files ────────────────────────────────────────────
-
 describe("bare-url extraction", () => {
   it("extracts URLs from other text files and trims trailing punctuation", async () => {
     const text =
@@ -467,8 +459,6 @@ describe("bare-url extraction", () => {
     expect(await extractUrls(buf, "img.png", noBlame, cfg)).toEqual([]);
   });
 });
-
-// ── Skipping: ignoreUrls and non-http schemes ────────────────────────────────
 
 describe("ignoreUrls and non-http schemes", () => {
   const text =
@@ -509,8 +499,6 @@ describe("ignoreUrls and non-http schemes", () => {
     expect(occs.map((o) => o.rawUrl)).toEqual(["https://keep.example.org/", "https://internal.corp.example/x"]);
   });
 });
-
-// ── Blame and paths ──────────────────────────────────────────────────────────
 
 describe("blame and file paths", () => {
   it("calls blame.getLinkedAt(file, line) and fills linkedAt", async () => {

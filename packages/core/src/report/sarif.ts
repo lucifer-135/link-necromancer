@@ -20,6 +20,8 @@
  *   an ordinary link) are always present in the result property bag; a
  *   finding whose link runs code also gets the tag `runs-code` and the
  *   `Runs code` label in its message, and its results come first.
+ * - `necro/finalUrl` is `evidence.finalUrl` (null without a redirect), and
+ *   the message says `Redirects to <url>.` when it is set.
  * - The message ends with the GitHub owner warning, the drift source and the
  *   missing-history sentence when they apply.
  * - `alive` findings are healthy links and produce no result.
@@ -28,7 +30,7 @@
 import type { NecroConfig } from "../config.js";
 import type { Finding, Occurrence } from "../types.js";
 import { VERDICT_SARIF_LEVEL, type ReasonCode, type SarifLevel, type Verdict } from "../verdicts.js";
-import { fingerprint } from "../node/baseline.js";
+import { sha256Hex } from "../sha256.js";
 import { findingUrl, toPosixPath, toRelativeUri } from "./paths.js";
 import { runsCodeOf, sortFindings } from "./order.js";
 import { findingNotes, runsCodeLabel } from "./summary.js";
@@ -121,6 +123,11 @@ interface SarifResult {
   properties: Record<string, unknown>;
 }
 
+/** The baseline fingerprint of node/baseline.ts, computed without node:crypto. */
+function fingerprint(file: string, canonicalUrl: string, reasonCode: ReasonCode): string {
+  return sha256Hex(`${file}\0${canonicalUrl}\0${reasonCode}`);
+}
+
 /** `NECRO-<VERDICT>-<REASON-CODE>`, upper case. */
 export function ruleIdFor(verdict: Verdict, reasonCode: ReasonCode): string {
   return `NECRO-${verdict}-${reasonCode}`.toUpperCase();
@@ -147,10 +154,12 @@ export function formatSarif(findings: Finding[], _config?: NecroConfig): string 
     const url = findingUrl(finding.canonicalUrl, finding.fragment);
     const label = runsCodeLabel(finding);
     const notes = findingNotes(finding);
+    const finalUrl = finding.evidence.finalUrl;
+    const redirect = finalUrl === undefined ? "" : ` Redirects to ${finalUrl}.`;
     const message = {
       text: `${label === undefined ? "" : `${label}. `}${finding.verdict}/${finding.reasonCode}: ${url} (confidence ${finding.confidence.toFixed(2)})${
         finding.unverified ? " [unverified]" : ""
-      }${notes.length > 0 ? ` ${notes.join(" ")}` : ""}`,
+      }${redirect}${notes.length > 0 ? ` ${notes.join(" ")}` : ""}`,
     };
     const kinds = runsCodeOf(finding);
     const properties: Record<string, unknown> = {
@@ -161,6 +170,7 @@ export function formatSarif(findings: Finding[], _config?: NecroConfig): string 
       fragment: finding.fragment ?? null,
       "necro/unverified": finding.unverified,
       "necro/runsCode": kinds,
+      "necro/finalUrl": finalUrl ?? null,
     };
     if (kinds.length > 0) properties.tags = ["runs-code"];
     const related = finding.occurrences.map((o, i) => ({

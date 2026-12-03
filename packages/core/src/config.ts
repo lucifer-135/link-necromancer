@@ -6,11 +6,7 @@
 import { VERDICT_PRECEDENCE, type Verdict } from "./verdicts.js";
 import { compileWildcard } from "./wildcard.js";
 
-// ── Report format ─────────────────────────────────────────────────────────────
-
 export type ReportFormat = "json" | "sarif" | "markdown" | "patch";
-
-// ── Sub-configs ───────────────────────────────────────────────────────────────
 
 export interface SeanceConfig {
   /** Default: true */
@@ -29,8 +25,6 @@ export interface FixConfig {
   /** Default: 'replace' */
   style?: "replace" | "annotate";
 }
-
-// ── Top-level config ──────────────────────────────────────────────────────────
 
 export interface NecroConfig {
   /**
@@ -71,8 +65,6 @@ export interface NecroConfig {
    */
   failOn?: Verdict | "none";
 }
-
-// ── Fully-resolved defaults ───────────────────────────────────────────────────
 
 /**
  * A config with every core option populated. `include` and `exclude` stay
@@ -139,8 +131,6 @@ export function resolveConfig(user: NecroConfig): ResolvedNecroConfig {
   return resolved;
 }
 
-// ── ignoreUrls ────────────────────────────────────────────────────────────────
-
 /**
  * Compiles `ignoreUrls` into one predicate over canonical URLs. Each entry is
  * a wildcard pattern matched against the whole canonical URL in linear time.
@@ -150,8 +140,6 @@ export function ignoreMatcher(patterns: readonly string[] | undefined): (canonic
   if (matchers.length === 0) return () => false;
   return (canonicalUrl) => matchers.some((m) => m.test(canonicalUrl));
 }
-
-// ── NecroError ────────────────────────────────────────────────────────────────
 
 export class NecroError extends Error {
   constructor(
@@ -167,8 +155,6 @@ export class NecroError extends Error {
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
-
-// ── validateConfig ────────────────────────────────────────────────────────────
 
 /**
  * Limits applied by `validateConfig`. Config files come from repositories

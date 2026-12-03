@@ -17,8 +17,6 @@ import {
 import type { RdapClient, RdapResult } from "../src/ports/rdap.js";
 import type { Finding, Occurrence, SeanceResult, VerdictCandidate } from "../src/types.js";
 
-// ── Fixtures ──────────────────────────────────────────────────────────────────
-
 const LINKED_AT = new Date("2018-06-01T00:00:00Z");
 const AFTER = new Date("2021-02-01T00:00:00Z");
 const BEFORE = new Date("2010-02-01T00:00:00Z");
@@ -110,8 +108,6 @@ function seance(drift: number, daysAfter = 0): SeanceResult {
 
 const NOT_RUN: SeanceResult = { ran: false };
 
-// ── Signal detection ──────────────────────────────────────────────────────────
-
 describe("compareRegistration", () => {
   it("registration after linkedAt -> signal", () => {
     const r = compareRegistration(LINKED_AT, registered(AFTER));
@@ -186,8 +182,6 @@ describe("earliestLinkedAt", () => {
   });
 });
 
-// ── Resolution table ──────────────────────────────────────────────────────────
-
 describe("reRegistrationCandidate (Phase C table)", () => {
   it("drift >= 0.8 -> domain-reregistered 0.9 verified", () => {
     expect(reRegistrationCandidate(seance(0.8))).toEqual({
@@ -208,8 +202,6 @@ describe("reRegistrationCandidate (Phase C table)", () => {
     expect(reRegistrationCandidate({ ran: true })?.unverified).toBe(true);
   });
 });
-
-// ── Séance confidence ─────────────────────────────────────────────────────────
 
 describe("seanceConfidence and parseCdxTimestamp", () => {
   it("parses CDX timestamps as UTC", () => {
@@ -236,8 +228,6 @@ describe("seanceConfidence and parseCdxTimestamp", () => {
     expect(seanceConfidence(1, LINKED_AT, "bad")).toBe(0.5);
   });
 });
-
-// ── applySeance ───────────────────────────────────────────────────────────────
 
 describe("applySeance", () => {
   it("re-registration + drift >= 0.8 -> vampire/domain-reregistered 0.9 verified", () => {

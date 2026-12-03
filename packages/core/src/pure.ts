@@ -5,10 +5,11 @@
  * (tests/pure-entry.test.ts walks the imports to keep it that way), so the
  * web app can run it in the browser: the types, the verdict order, config
  * defaults, `applySeance`, the `links.lock` reader and writer, the
- * runs-code detector and the wildcard matcher.
+ * runs-code detector, the wildcard matcher, the report formatters
+ * (`formatReport` takes `Map<string, Uint8Array>`), `isScannableFile` and
+ * `isReservedName`.
  */
 
-// ── Types ────────────────────────────────────────────────────────────────────
 export type { Verdict, ReasonCode, SarifLevel } from "./verdicts.js";
 export type {
   PatchRange,
@@ -23,6 +24,8 @@ export type {
   Finding,
   ScanResult,
   SeanceResult,
+  SeanceNotRunReason,
+  ThenRecall,
   PatchSummary,
   AppliedFix,
 } from "./types.js";
@@ -49,7 +52,6 @@ export type {
 } from "./ports/index.js";
 export type { GitHubOwnerStatus } from "./ports/github.js";
 
-// ── Verdicts ─────────────────────────────────────────────────────────────────
 export {
   VERDICT_PRECEDENCE,
   VERDICT_SARIF_LEVEL,
@@ -60,7 +62,6 @@ export {
 } from "./verdicts.js";
 export { REASON_PRIORITY, compareCandidates, resolveCandidates } from "./check/precedence.js";
 
-// ── Config ───────────────────────────────────────────────────────────────────
 export {
   DEFAULT_NECRO_CONFIG,
   CONFIG_LIMITS,
@@ -71,12 +72,10 @@ export {
 } from "./config.js";
 export { compileWildcard, matchesWildcard, type WildcardMatcher } from "./wildcard.js";
 
-// ── Séance ───────────────────────────────────────────────────────────────────
 export { applySeance } from "./seance/apply.js";
 export { allocateSeanceBudget, type SeanceBudgetItem, type SeanceAllocation } from "./seance/budget.js";
 export { NO_HISTORY_SENTENCE } from "./history.js";
 
-// ── links.lock ───────────────────────────────────────────────────────────────
 export type { Fingerprint, LockSnapshot, LockEntry, LockFile, LockObservation, LockProblem } from "./lock/types.js";
 export { LockError } from "./lock/error.js";
 export { LOCK_LIMITS, parseLock, isCanonical } from "./lock/validate.js";
@@ -87,12 +86,27 @@ export { SKETCH_HASHES, sketchText, estimateJaccard, encodeSketch, decodeSketch 
 export { cleanObservation, cleanFinalUrl, cleanLockTitle, lockKeyProblem } from "./lock/clean.js";
 export { createLockReference } from "./lock/reference.js";
 
-// ── Report order and wording ─────────────────────────────────────────────────
+export {
+  formatReport,
+  formatJson,
+  formatSarif,
+  formatMarkdown,
+  formatPatch,
+  shouldFail,
+  ruleIdFor,
+  SARIF_SCHEMA,
+  toJsonFinding,
+  type JsonFinding,
+  type JsonOccurrence,
+} from "./report/index.js";
+
+export { isScannableFile } from "./scannable.js";
+export { isReservedName } from "./check/reserved.js";
+
 export { byRunsCodeThenPrecedence, sortFindings, runsCodeOf, runsCode } from "./report/order.js";
 export { runsCodeLabel, namespaceSentence, driftSource, historySentence, findingNotes } from "./report/summary.js";
 export { isDead, type ArchiveHistory } from "./check/history-check.js";
 
-// ── Links that run code ──────────────────────────────────────────────────────
 export type { ExecutionKind, CodeRunContext, CodeRunMatch } from "./exec/types.js";
 export { findCodeRuns, isShellInfoString } from "./exec/shell.js";
 export { findWorkflowUses, repoUrlOfUses } from "./exec/workflow.js";

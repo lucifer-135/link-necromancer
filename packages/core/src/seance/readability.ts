@@ -71,8 +71,6 @@ const ELEMENT_NODE = 1;
 const DOCUMENT_NODE = 9;
 const DOCUMENT_FRAGMENT_NODE = 11;
 
-// ── Markup normalization ──────────────────────────────────────────────────────
-//
 // linkedom parses with htmlparser2, whose open-element stack costs O(depth) per
 // tag, so 100 000 nested <div>s take minutes. `normalizeHtml` re-emits the
 // markup in a canonical form that htmlparser2 reads unambiguously:
@@ -409,8 +407,6 @@ export function normalizeHtml(html: string, options: NormalizeOptions = {}): Nor
   if (!truncated) flushText(n);
   return { html: out.join(""), hasHtml, hasBody, elementCount, maxDepth: deepest, truncated };
 }
-
-// ── Parsing and text ──────────────────────────────────────────────────────────
 
 /** A parsed page plus what normalization did to it. */
 export interface ParsedPage {

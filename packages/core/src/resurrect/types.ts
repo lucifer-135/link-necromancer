@@ -53,6 +53,13 @@ export interface ResurrectOptions {
    * lookups across findings. Defaults to a new cache for this call.
    */
   cache?: ResurrectCache;
+  /**
+   * When the link was added, for a finding without occurrences (for example
+   * one URL checked on its own). Used wherever a snapshot is chosen by date
+   * and to decide whether an RDAP registration is a takeover. Occurrence
+   * dates win when the finding has occurrences.
+   */
+  linkedAt?: Date;
 }
 
 /** Everything a source needs; built once per `resurrect()` call. */
@@ -64,6 +71,8 @@ export interface ResurrectContext {
   signal?: AbortSignal;
   /** Lookups shared across findings when the caller passed a cache. */
   cache: ResurrectCache;
+  /** `ResurrectOptions.linkedAt`, applied only when the finding has no occurrences. */
+  linkedAt?: Date;
   /** Registrable domains that verified as `vampire` during this call. */
   vampireDomains: Set<string>;
   /** Verifies a URL (cached per call); returns null when verification threw. */

@@ -29,7 +29,7 @@ import { RateLimitedError } from "../ports/wayback.js";
 import type { Ports } from "../ports/index.js";
 import type { SeanceConfig } from "../config.js";
 import type { Runtime } from "../runtime.js";
-import type { SeanceEvidence, SeanceResult } from "../types.js";
+import type { SeanceEvidence, SeanceNotRunReason, SeanceResult, ThenRecall } from "../types.js";
 import { extractMainText, parseDocument } from "./readability.js";
 import { shingleJaccard, tokenize } from "./shingle.js";
 import { SEANCE_MAX_CAPTURE_ATTEMPTS, rankCapturesNear, rawCaptureUrl, seanceCdxOptions } from "./cdx.js";
@@ -61,8 +61,6 @@ export interface RunSeanceOptions {
   diffTimeoutMs?: number;
   userAgent?: string;
 }
-
-// ── Text hygiene ──────────────────────────────────────────────────────────────
 
 /** C0/C1 controls and the bidi embedding, override, isolate and mark characters. */
 const CONTROL_OR_BIDI = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
@@ -99,8 +97,6 @@ function pageTitle(html: string): string | null {
   }
 }
 
-// ── HTML checks ───────────────────────────────────────────────────────────────
-
 function header(headers: Record<string, string>, name: string): string | undefined {
   for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() === name) return v;
   return undefined;
@@ -123,8 +119,6 @@ function mainText(html: string): PageText {
   const text = cleanText(extractMainText(html));
   return { text, words: tokenize(text).length };
 }
-
-// ── Live page ─────────────────────────────────────────────────────────────────
 
 function liveSignal(timeoutMs: number, signal: AbortSignal | undefined): AbortSignal {
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -158,8 +152,6 @@ async function liveHtml(
   return isHtml(response.headers, body) ? body : undefined;
 }
 
-// ── Word diff ─────────────────────────────────────────────────────────────────
-
 function wordLines(text: string): string {
   const words = text.split(" ").filter((w) => w !== "");
   return words.length === 0 ? "" : `${words.join("\n")}\n`;
@@ -177,15 +169,45 @@ function wordDiff(archiveText: string, liveText: string, timeoutMs: number): str
   return patch ?? "";
 }
 
-// ── runSeance ─────────────────────────────────────────────────────────────────
+/**
+ * A run stopped for another cause (aborted, invalid date, live page not 200
+ * HTML, live fetch failed) carries no reason.
+ */
+const notRun = (reason?: SeanceNotRunReason): { ran: false; reason?: SeanceNotRunReason } =>
+  reason === undefined ? { ran: false } : { ran: false, reason };
 
-const notRun = (): SeanceResult => ({ ran: false });
+/** Tracks why the tried captures were unusable, to name a reason when none is used. */
+class CaptureMisses {
+  private failed = false;
+  private answered = false;
+  private short = false;
+  fetchFailed(): void {
+    this.failed = true;
+  }
+  unusable(): void {
+    this.answered = true;
+  }
+  tooShort(): void {
+    this.answered = true;
+    this.short = true;
+  }
+  /**
+   * Too little text wins, since the archive did answer. Archive unavailable
+   * only when every tried capture fetch failed. Otherwise no capture.
+   */
+  reason(): SeanceNotRunReason {
+    if (this.short) return "page-too-short";
+    if (this.failed && !this.answered) return "archive-unavailable";
+    return "no-capture";
+  }
+}
 
 /**
  * Runs one séance for a URL whose final response was 200. Returns
  * `{ ran: false }` when séance is disabled, the live page or every tried
  * capture is unusable, either side has fewer than 25 words, or any request
- * fails. Never throws.
+ * fails, with `reason` set when the cause is one of `SeanceNotRunReason`.
+ * Never throws.
  */
 export async function runSeance(
   url: string,
@@ -210,17 +232,25 @@ async function seance(
   runtime: SeanceRuntime,
   options: RunSeanceOptions,
 ): Promise<SeanceResult> {
-  if (config.enabled === false || !Number.isFinite(linkedAt.getTime()) || runtime.signal?.aborted) return notRun();
+  if (config.enabled === false) return notRun("disabled");
+  if (!Number.isFinite(linkedAt.getTime()) || runtime.signal?.aborted) return notRun();
 
   const liveBody = await liveHtml(url, ports, runtime, options);
   if (liveBody === undefined) return notRun();
   const live = mainText(liveBody);
-  if (live.words < MIN_SEANCE_WORDS) return notRun();
+  if (live.words < MIN_SEANCE_WORDS) return notRun("page-too-short");
 
   if (runtime.signal?.aborted) return notRun();
-  const captures = rankCapturesNear(await ports.wayback.cdxQuery(url, seanceCdxOptions(linkedAt)), linkedAt);
+  let listed;
+  try {
+    listed = await ports.wayback.cdxQuery(url, seanceCdxOptions(linkedAt));
+  } catch {
+    return notRun("archive-unavailable");
+  }
+  const captures = rankCapturesNear(listed, linkedAt).slice(0, SEANCE_MAX_CAPTURE_ATTEMPTS);
+  const misses = new CaptureMisses();
 
-  for (const capture of captures.slice(0, SEANCE_MAX_CAPTURE_ATTEMPTS)) {
+  for (const capture of captures) {
     if (runtime.signal?.aborted) return notRun();
     const original = capture.url || url;
     let response;
@@ -228,12 +258,19 @@ async function seance(
       response = await ports.wayback.fetchCapture(capture.timestamp, original);
     } catch (err) {
       // The client has already backed off and retried; asking again now only adds load.
-      if (err instanceof RateLimitedError) return notRun();
+      if (err instanceof RateLimitedError) return notRun("archive-unavailable");
+      misses.fetchFailed();
       continue;
     }
-    if (response.status !== 200 || !isHtml(response.headers, response.body)) continue;
+    if (response.status !== 200 || !isHtml(response.headers, response.body)) {
+      misses.unusable();
+      continue;
+    }
     const archive = mainText(response.body);
-    if (archive.words < MIN_SEANCE_WORDS) continue;
+    if (archive.words < MIN_SEANCE_WORDS) {
+      misses.tooShort();
+      continue;
+    }
 
     const drift = 1 - shingleJaccard(live.text, archive.text);
     const liveText = capText(live.text, MAX_SEANCE_TEXT_CHARS);
@@ -250,5 +287,62 @@ async function seance(
     };
     return { ran: true, evidence };
   }
-  return notRun();
+  return notRun(misses.reason());
+}
+
+/**
+ * The archived main text of `url` closest to `linkedAt`: the nearest 200
+ * HTML capture within 365 days whose main text is not empty, trying up to 3
+ * captures. Unlike `runSeance` it needs no live page, so it works for links
+ * that are gone. Returns `{ ran: false }` when there is no such capture, the
+ * archive fails, `linkedAt` is invalid or the signal aborts, with `reason`
+ * set as for `runSeance` ("page-too-short" here means no main text at all).
+ * Never throws.
+ */
+export async function recallThen(
+  url: string,
+  linkedAt: Date,
+  ports: Pick<Ports, "wayback">,
+  runtime: Pick<Runtime, "signal"> = {},
+): Promise<ThenRecall> {
+  try {
+    if (!Number.isFinite(linkedAt.getTime()) || runtime.signal?.aborted) return notRun();
+    let listed;
+    try {
+      listed = await ports.wayback.cdxQuery(url, seanceCdxOptions(linkedAt));
+    } catch {
+      return notRun("archive-unavailable");
+    }
+    const misses = new CaptureMisses();
+    for (const capture of rankCapturesNear(listed, linkedAt).slice(0, SEANCE_MAX_CAPTURE_ATTEMPTS)) {
+      if (runtime.signal?.aborted) return notRun();
+      const original = capture.url || url;
+      let response;
+      try {
+        response = await ports.wayback.fetchCapture(capture.timestamp, original);
+      } catch (err) {
+        if (err instanceof RateLimitedError) return notRun("archive-unavailable");
+        misses.fetchFailed();
+        continue;
+      }
+      if (response.status !== 200 || !isHtml(response.headers, response.body)) {
+        misses.unusable();
+        continue;
+      }
+      const archive = mainText(response.body);
+      if (archive.words === 0) {
+        misses.tooShort();
+        continue;
+      }
+      return {
+        ran: true,
+        snapshotTimestamp: capture.timestamp,
+        snapshotUrl: rawCaptureUrl(capture.timestamp, original),
+        archiveText: capText(archive.text, MAX_SEANCE_TEXT_CHARS),
+      };
+    }
+    return notRun(misses.reason());
+  } catch {
+    return notRun();
+  }
 }

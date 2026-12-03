@@ -5,6 +5,7 @@
 
 export {
   makeMockHttpClient,
+  makeMockHttpRouter,
   makeMockDnsResolver,
   makeMockRdapClient,
   makeMockWaybackClient,
@@ -12,6 +13,8 @@ export {
   makeMockBlameProvider,
   RateLimitedError,
   type MockHttpEntry,
+  type MockHttpRouter,
+  type MockHttpRouterOptions,
   type MockWaybackOptions,
   type MockGitHubOptions,
 } from "./ports/mocks/index.js";

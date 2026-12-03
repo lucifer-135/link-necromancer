@@ -13,8 +13,6 @@ import { NecroError } from "../src/config.js";
 import type { Finding, FixCandidate, Occurrence } from "../src/types.js";
 import type { ReasonCode, Verdict } from "../src/verdicts.js";
 
-// ── Factories ───────────────────────────────────────────────────────────────
-
 /** Occurrence for the nth appearance of rawUrl in content, with real byte offsets. */
 function occAt(
   file: string,
@@ -77,8 +75,6 @@ function finding(
 
 const lines = (n: number, prefix = "line"): string =>
   Array.from({ length: n }, (_, i) => `${prefix} ${i + 1}\n`).join("");
-
-// ── Format ──────────────────────────────────────────────────────────────────
 
 describe("formatPatch output", () => {
   it("throws NecroError UNSUPPORTED_FORMAT without fileContents", () => {
@@ -220,8 +216,6 @@ describe("formatPatch output", () => {
     expect(out).toContain("diff --git a/docs/a.md b/docs/a.md");
   });
 });
-
-// ── git apply ───────────────────────────────────────────────────────────────
 
 describe("formatPatch applies with git apply", () => {
   let repo: string;

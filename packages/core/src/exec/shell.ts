@@ -71,8 +71,6 @@ const PIP: ReadonlySet<string> = new Set(["pip", "pip3", "pipx"]);
 const SUDO_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set(["-u", "-g", "-C", "-h", "-p"]);
 const GIT_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace"]);
 
-// ── Pass 1: join line continuations ──────────────────────────────────────────
-
 interface Joined {
   /** Text with continuation characters and their line breaks removed. */
   s: string;
@@ -120,8 +118,6 @@ function joinContinuations(text: string): Joined {
   pieces.push(text.slice(segStart));
   return { s: pieces.join(""), pos: pos.subarray(0, j) };
 }
-
-// ── Pass 2: tokenize ─────────────────────────────────────────────────────────
 
 interface Word {
   t: "w";
@@ -346,8 +342,6 @@ function readWord(s: string, from: number): Word & { next: number } {
   };
 }
 
-// ── Pass 3: command tree ─────────────────────────────────────────────────────
-
 type Item = Word | Group;
 /** A command is a pipeline: a list of stages, each a list of items. */
 type Command = Item[][];
@@ -405,8 +399,6 @@ function buildTree(tokens: Token[]): Group {
   }
   return root;
 }
-
-// ── Pass 4: match patterns ───────────────────────────────────────────────────
 
 interface Found {
   word: Word;
@@ -751,8 +743,6 @@ function walk(group: Group, out: Found[]): void {
     for (const st of cmd) for (const item of st) if (!isWord(item)) walk(item, out);
   }
 }
-
-// ── Entry point ──────────────────────────────────────────────────────────────
 
 /**
  * Find URLs that a shell command downloads and runs, clones or installs.

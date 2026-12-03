@@ -245,8 +245,6 @@ function trimTrailingSlashes(s: string): string {
   return s.slice(0, end);
 }
 
-// ── Walls ───────────────────────────────────────────────────────────────────
-//
 // Sites that answer every path with the same sign-in page, cookie consent
 // page or bot challenge would otherwise look like soft-404s: the probe gets
 // the same page as the link. Those pages say nothing about the link, so they

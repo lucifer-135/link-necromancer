@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { RepoError } from "./errors.js";
 import type { Git } from "./git.js";
+import { isScannableFile } from "../scannable.js";
 import { matchesAny } from "./glob.js";
 
 export const MAX_PATH_INPUT = 4096;
@@ -247,7 +248,10 @@ export interface Selection {
 export interface SelectFilesOptions {
   /** Default MAX_FILE_BYTES. */
   maxBytes?: number;
-  /** Called for each file left out for a reason other than `exclude`. Paths are POSIX, relative to root. */
+  /**
+   * Called for each file left out for a reason other than `exclude` or, for
+   * a listed file, not matching `include`. Paths are POSIX, relative to root.
+   */
   onSkip?: (path: string, reason: SkipReason) => void;
 }
 
@@ -340,9 +344,12 @@ async function gitList(git: Git, realRoot: string, dir: string): Promise<string[
  * A directory argument is listed with `git ls-files --cached --others
  * --exclude-standard` when `git` is given (so `.gitignore` applies), or by a
  * walk that never enters `.git`, `node_modules`, `.necromancer` or any
- * symbolic link. Listed files must match `include` and not `exclude`. A file
- * argument bypasses `include` but not `exclude`. Arguments default to `.`
- * and throw INVALID_PATH, OUTSIDE_ROOT, SYMLINK or NOT_FOUND.
+ * symbolic link. Listed files must match `include` and not `exclude`; those
+ * that match no `include` pattern are left out without an `onSkip` report.
+ * A file argument bypasses `include` but not `exclude`; when it matches no
+ * `include` pattern and `isScannableFile` rejects it, it is left out and
+ * reported as `unsupported-type`. Arguments default to `.` and throw
+ * INVALID_PATH, OUTSIDE_ROOT, SYMLINK or NOT_FOUND.
  */
 export async function selectFiles(
   root: string,
@@ -358,9 +365,14 @@ export async function selectFiles(
 
   const consider = async (rel: string, explicit: boolean): Promise<void> => {
     if (out.has(rel) || matchesAny(rel, sel.exclude)) return;
-    if (!explicit && !matchesAny(rel, sel.include)) {
-      onSkip(rel, "unsupported-type");
-      return;
+    if (!matchesAny(rel, sel.include)) {
+      // A listed file outside `include` is simply not a candidate. A named
+      // file bypasses `include`, unless core has no extractor for its type.
+      if (!explicit) return;
+      if (!isScannableFile(rel)) {
+        onSkip(rel, "unsupported-type");
+        return;
+      }
     }
     const reason = await vet(realRoot, rel, maxBytes);
     if (reason === null) out.add(rel);
