@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import core from "../src/index.js";
+import * as core from "../src/index.js";
 
 describe("packages/core smoke test", () => {
   it("imports the package index and it is an object", () => {
