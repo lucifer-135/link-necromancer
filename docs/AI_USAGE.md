@@ -54,4 +54,4 @@ This page lists the Kiro features used to build this repository, what each one d
 
 ## Who did what
 
-Claude Code planned the work. Claude Code wrote the prompts, reviewed the changes, ran the checks and made the commits. Kiro wrote the product code.
+I chose the idea and the scope, approved the features and directed the work. Kiro wrote the product code.

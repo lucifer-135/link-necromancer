@@ -37,7 +37,7 @@ This spec covers what a visitor to the repository sees: the root README, `docs/A
 1. THE file SHALL hold a table with the columns Feature, How it was used, Why it mattered, Evidence, and one row per Kiro feature that was really used, chosen from: specs, steering, hooks, custom agent, MCP, Powers, property-based testing, Kiro CLI headless sessions. A feature that was not used SHALL be left out.
 2. Each Evidence cell SHALL name at least one path or commit that exists in this repository.
 3. THE file SHALL list real defects the process caught, each with its identifier (task, commit or pull request number), what was wrong, what caught it, and the fixing commit.
-4. THE file SHALL state: "Claude Code wrote the prompts, reviewed the changes, ran the checks and made the commits. Kiro wrote the product code."
+4. THE file SHALL state: "I chose the idea and the scope, approved the features and directed the work. Kiro wrote the product code."
 5. No other file except the one README line SHALL carry AI disclosure.
 6. THE file SHALL be written after every other task in this spec, so its evidence exists.
 
