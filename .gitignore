@@ -1,6 +1,8 @@
 node_modules/
 dist/
+!packages/action/dist/
 .necromancer/cache/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+tools/census/.census/

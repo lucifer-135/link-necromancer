@@ -1,0 +1,20 @@
+{
+  "name": "@link-necromancer/accuracy",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --build tsconfig.build.json",
+    "start": "tsc --build tsconfig.build.json && node dist/main.js",
+    "typecheck": "tsc --build",
+    "lint": "eslint src tests",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@link-necromancer/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "vitest": "^3.2.2"
+  }
+}

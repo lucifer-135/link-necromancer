@@ -1,0 +1,23 @@
+{
+  "name": "@link-necromancer/action",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --build",
+    "lint": "eslint src tests scripts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@link-necromancer/core": "workspace:*",
+    "@octokit/rest": "^22.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "fast-check": "^4.11.0",
+    "undici": "^8.14.0",
+    "vitest": "^3.2.2"
+  }
+}

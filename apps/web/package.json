@@ -1,0 +1,31 @@
+{
+  "name": "@link-necromancer/web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --build",
+    "lint": "eslint app components lib scripts tests proxy.ts instrumentation.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@link-necromancer/core": "workspace:*",
+    "diff": "^9.0.0",
+    "next": "~16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "fast-check": "^4.11.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.2"
+  }
+}

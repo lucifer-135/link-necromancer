@@ -2,5 +2,6 @@ packages:
   - "packages/*"
   - "apps/*"
   - "powers/*"
+  - "tools/*"
 allowBuilds:
   esbuild: true
