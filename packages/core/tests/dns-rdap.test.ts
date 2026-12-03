@@ -204,6 +204,73 @@ describe("checkDns: NXDOMAIN → RDAP branch", () => {
   });
 });
 
+describe("checkDns: NXDOMAIN without an RDAP answer asks for the domain's nameservers", () => {
+  function nxWithNs(ns: string[] | Error) {
+    const nsCalls: string[] = [];
+    const dns: DnsResolver = {
+      async resolve() {
+        return { status: "nxdomain" };
+      },
+      async resolveNs(domain) {
+        nsCalls.push(domain);
+        if (ns instanceof Error) throw ns;
+        return ns;
+      },
+    };
+    return { dns, nsCalls };
+  }
+  const rdapAnswers: Array<RdapResult | Error> = [
+    { status: "unsupportedTld" },
+    { status: "error", message: "429" },
+    new Error("network down"),
+  ];
+
+  it.each(rdapAnswers)("RDAP %o, domain has nameservers -> ghost/dns-nxdomain 0.9", async (result) => {
+    const d = nxWithNs(["ns1.registered.test", "ns2.registered.test"]);
+    const r = rdapStub(result);
+    const out = await checkDns("qa-admin.registered.test", { dns: d.dns, rdap: r.rdap });
+    expect(out).toEqual({
+      kind: "final",
+      candidate: { verdict: "ghost", reasonCode: "dns-nxdomain", confidence: 0.9 },
+      evidence: { dnsResult: "nxdomain" },
+    });
+    expect(r.calls).toEqual(["registered.test"]);
+    expect(d.nsCalls).toEqual(["registered.test"]);
+  });
+
+  it("uses the ICANN registrable domain for a deeper host", async () => {
+    const d = nxWithNs(["ns1.registered.test"]);
+    const out = await checkDns("a.b.qa-admin.registered.test", { dns: d.dns, rdap: rdapStub({ status: "unsupportedTld" }).rdap });
+    expect(out.kind === "final" && out.candidate.verdict).toBe("ghost");
+    expect(d.nsCalls).toEqual(["registered.test"]);
+  });
+
+  it.each<[string, string[] | Error]>([
+    ["no nameservers", []],
+    ["a failed lookup", new Error("SERVFAIL")],
+  ])("RDAP unsupportedTld and %s -> unknown/skipped", async (_label, ns) => {
+    const d = nxWithNs(ns);
+    const out = await checkDns("qa-admin.registered.test", { dns: d.dns, rdap: rdapStub({ status: "unsupportedTld" }).rdap });
+    expect(out).toEqual({ kind: "final", candidate: SKIPPED, evidence: { dnsResult: "nxdomain" } });
+    expect(d.nsCalls).toEqual(["registered.test"]);
+  });
+
+  it.each(["registered.test", "REGISTERED.test."])("the missing host %s is the registrable domain -> unknown/skipped", async (host) => {
+    const d = nxWithNs(["ns1.registered.test"]);
+    const out = await checkDns(host, { dns: d.dns, rdap: rdapStub({ status: "error", message: "x" }).rdap });
+    expect(out).toEqual({ kind: "final", candidate: SKIPPED, evidence: { dnsResult: "nxdomain" } });
+    expect(d.nsCalls).toEqual([]);
+  });
+
+  it("RDAP notFound and registered never ask for nameservers", async () => {
+    for (const result of [{ status: "notFound" } as RdapResult, registered(null)]) {
+      const d = nxWithNs(["ns1.registered.test"]);
+      await checkDns("qa-admin.registered.test", { dns: d.dns, rdap: rdapStub(result).rdap });
+      expect(d.nsCalls).toEqual([]);
+    }
+  });
+});
+
 describe("property: DNS or RDAP uncertainty never yields ghost or vampire", () => {
   const uncertainDns = fc.constantFrom<DnsResult>(
     { status: "error", message: "x" },
@@ -228,7 +295,7 @@ describe("property: DNS or RDAP uncertainty never yields ghost or vampire", () =
     );
   });
 
-  it("NXDOMAIN with RDAP unsupportedTld/error is always unknown/skipped", async () => {
+  it("NXDOMAIN with RDAP unsupportedTld/error and no nameservers is always unknown/skipped", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.constantFrom<RdapResult>({ status: "unsupportedTld" }, { status: "error", message: "x" }),

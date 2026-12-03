@@ -810,10 +810,10 @@ Store all approved IPs as `approvedIps: string[]` and register them in the share
 
 If `DnsResolver.resolve()` returned `nxdomain`:
 
-1. Call `RdapClient.lookup(etld1)`, where `etld1` is the ICANN registrable domain (`tldts` with private suffixes off; `foo.herokuapp.com` → `herokuapp.com`). Private-suffix hosts are not registry objects, so looking them up would return `notFound` for a domain nobody can buy.
+1. Call `RdapClient.lookup(etld1)`, where `etld1` is the ICANN registrable domain (`tldts` with private suffixes off; `<name>.herokuapp.com` → `herokuapp.com`). Private-suffix hosts are not registry objects, so looking them up would return `notFound` for a domain nobody can buy.
 2. If RDAP returns `notFound` (authoritative 404 — domain not found): record `vampire/domain-available` with confidence 0.95.
 3. If RDAP returns `registered` (domain exists but DNS is broken): record `ghost/dns-nxdomain` with confidence 0.95.
-4. If RDAP returns `unsupportedTld` or `error`: record `unknown/skipped`.
+4. If RDAP returns `unsupportedTld` or `error` (many country domains have no RDAP service): call `DnsResolver.resolveNs(etld1)`. If the host is not `etld1` itself and the answer lists nameservers, the domain is registered and only the host is gone: record `ghost/dns-nxdomain` with confidence 0.9. If there are no nameservers, the lookup fails, or the missing host is `etld1` itself, record `unknown/skipped`, because a registered domain and a free one look the same then.
 
 Stop after this branch.
 
@@ -849,7 +849,7 @@ Dispatch on the **final hop's** status after following the full redirect chain v
 - 302/307 chains are judged entirely by the final response status and **never** produce `wanderer`.
 - A mixed chain (e.g. a 301 followed by a 302) is judged by the final response status only; it does **not** qualify for `wanderer/permanent-redirect` because not every hop is 301/308.
 - A redirect chain ending in 404 or 410 produces `ghost` with reason code `http-404` or `http-410`.
-- If the redirect chain leads to a final URL with path `/` (root) on the same registrable domain (private suffixes treated as public) and the original URL had a deeper path: add `zombie/redirect-to-root` as a candidate regardless of redirect code; continue to Step 7 on the final page. Not added when the original path is an index page (`/index.<ext>`, e.g. `/index.html`, `/index.php`) or a bare language path (`/en`, `/en-us/`, `/pt-BR`, `/zh_CN/`), since those already point at the home page; and not added when the registrable domain changed (e.g. `user.github.io/project/` → `project.dev/`), which is a move judged by the cross-domain rule below.
+- If the redirect chain leads to a final URL with path `/` (root) on the same registrable domain (private suffixes treated as public) and the original URL had a deeper path: add `zombie/redirect-to-root` as a candidate regardless of redirect code; continue to Step 7 on the final page. Not added when the original path is an index page (`/index.<ext>`, e.g. `/index.html`, `/index.php`) or a bare language path (`/en`, `/en-us/`, `/pt-BR`, `/zh_CN/`), since those already point at the home page; and not added when the registrable domain changed (e.g. `octocat.github.io/project/` → `example.org/`), which is a move judged by the cross-domain rule below.
 - Cross-domain redirect: run the parked check on the redirect destination. If the destination matches parked or marketplace patterns: `vampire/hostile-redirect` with confidence 0.85. Otherwise, if **every** hop in the chain was 301 or 308 and the final status is 200: add a `wanderer/permanent-redirect` candidate with confidence 0.60 and continue to Step 7 on the final page. If the chain is not all-301/308: judge by the final response status only (no wanderer candidate).
 
 **Non-redirect final status table**:

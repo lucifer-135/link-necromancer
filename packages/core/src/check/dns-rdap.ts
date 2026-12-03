@@ -10,14 +10,17 @@
  *     so `foo.herokuapp.com` asks about `herokuapp.com`):
  *       notFound            → vampire/domain-available (0.95)
  *       registered          → ghost/dns-nxdomain (0.95)
- *       unsupportedTld/error → unknown/skipped
+ *       unsupportedTld/error → NS lookup on that domain (many country
+ *         domains have no RDAP service): nameservers → ghost/dns-nxdomain
+ *         (0.9); none, a failed lookup, or a host that is the registrable
+ *         domain itself → unknown/skipped
  */
 
 import { isIPv4, isIPv6 } from "node:net";
 import { checkIp } from "./ssrf.js";
 import { bareHostname, icannRegistrableDomain } from "../domain.js";
 import type { Ports } from "../ports/index.js";
-import type { DnsResult } from "../ports/dns.js";
+import type { DnsResolver, DnsResult } from "../ports/dns.js";
 import type { RdapClient, RdapResult } from "../ports/rdap.js";
 import type { Evidence, VerdictCandidate } from "../types.js";
 
@@ -71,6 +74,31 @@ export async function rdapBranch(
   }
 }
 
+/** Confidence of `ghost/dns-nxdomain` proven by the domain's nameservers instead of RDAP. */
+const NXDOMAIN_NS_CONFIDENCE = 0.9;
+
+/**
+ * Step 4 when RDAP gave no answer (unsupportedTld or error): nameservers on
+ * the ICANN registrable domain show it is registered, so only the host is
+ * gone. Returns undefined (keep unknown/skipped) when the missing host is
+ * the registrable domain itself, or when the domain has no nameservers or
+ * the lookup fails, because a registered domain and a free one look the
+ * same then. Never throws.
+ */
+async function nameserverFallback(host: string, dns: DnsResolver): Promise<VerdictCandidate | undefined> {
+  const domain = icannRegistrableDomain(host);
+  const bare = host.toLowerCase().replace(/\.$/, "");
+  if (domain === "" || bare === domain) return undefined;
+  let nameservers: string[];
+  try {
+    nameservers = await dns.resolveNs(domain);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(nameservers) || nameservers.length === 0) return undefined;
+  return { verdict: "ghost", reasonCode: "dns-nxdomain", confidence: NXDOMAIN_NS_CONFIDENCE };
+}
+
 /**
  * Steps 3–4 for one hostname. Never throws.
  */
@@ -102,7 +130,11 @@ export async function checkDns(
       return { kind: "resolved", addresses: [...result.addresses], evidence };
     }
     case "nxdomain": {
-      const { candidate, evidence } = await rdapBranch(host, ports.rdap);
+      const { candidate, evidence, rdap } = await rdapBranch(host, ports.rdap);
+      if (rdap.status === "unsupportedTld" || rdap.status === "error") {
+        const fallback = await nameserverFallback(host, ports.dns);
+        if (fallback !== undefined) return { kind: "final", candidate: fallback, evidence };
+      }
       return { kind: "final", candidate, evidence };
     }
     case "nodata":
