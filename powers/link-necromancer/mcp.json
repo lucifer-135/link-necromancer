@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "link-necromancer": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${LINK_NECROMANCER_HOME}/packages/mcp/dist/server.js"],
+      "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
+    }
+  }
+}

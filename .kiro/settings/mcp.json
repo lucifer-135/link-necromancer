@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "link-necromancer": {
+      "command": "node",
+      "args": ["packages/mcp/dist/server.js"],
+      "env": {},
+      "disabled": false
+    }
+  }
+}
