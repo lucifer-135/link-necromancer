@@ -1,36 +1,89 @@
 # Link Necromancer
 
-> Find every dead, hijacked, or drifted link in a repository — and resurrect them.
+Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.
 
-Link Necromancer goes beyond reporting 404s. It detects:
+![The then-and-now web app. On the left, the archived copy of the page from the day it was linked: an article about preparing for system design interviews. On the right, the same address today: an advert for a betting site. Above them, the verdict vampire with the reason page hijacked.](docs/images/then-and-now.png)
 
-- **Vampire** links — domains that are now buyable, changed owner, parked, or redirecting to a hostile site.
-- **Ghost** links — resources simply gone (404, 410, DNS NXDOMAIN).
-- **Zombie** links — pages that answer 200 but are dead inside (soft-404, root-redirect, content drift, missing fragment).
-- **Wanderer** links — permanent redirects or http→https upgrades on the same domain.
+*The landing page of the then-and-now web app. A very popular interview guide on GitHub links to an article about system design interviews, and the same address is now an offshore betting site. The capture date and commit are added together with the picture.*
 
-Every finding carries a reason code, a confidence score, and an evidence trail. The séance feature compares the page today with its Wayback snapshot from the date the link was first committed.
+## Try it
+
+There is no published release of the CLI yet, so there is no one-line command to run. Until there is, clone this repository and follow [Setup for contributors](#setup-for-contributors). Its last step scans the demo docs in `examples/haunted-docs` and prints what it found behind each planted link.
+
+## Web app
+
+The web app has no public address yet. You can run it from a clone with `pnpm --filter @link-necromancer/web dev` and open http://localhost:3000. Paste a public GitHub repository URL, and the app lists every link it finds; the selected link shows what the page said then beside what is there now. Scans need two server secrets, described in [apps/web/README.md](apps/web/README.md). Without them the app shows only its saved comparison.
 
 ## Surfaces
 
-| Surface | Description |
-|---|---|
-| `necro` CLI | `scan`, `fix`, `check`, `baseline` commands; SARIF, JSON, Markdown, patch output |
-| GitHub Action | PR mode (changed lines only) and patrol mode (scheduled full scan, opens a Resurrection PR) |
-| Web graveyard | Next.js app; findings stream in as they are decided |
-| MCP server | `check_link`, `resurrect_link`, `seance`, `scan_path` tools |
-| Kiro Power | `powers/link-necromancer` with a `verify-sources` skill |
+| Surface | What it does | Details |
+|---|---|---|
+| `necro` CLI | `scan`, `fix`, `check`, `baseline` and `lock`, with pretty, JSON, SARIF, Markdown and patch output. | [packages/cli/README.md](packages/cli/README.md) |
+| GitHub Action | `pr` mode checks the lines a pull request changes. `patrol` mode checks every file and opens a Resurrection pull request with the safe fixes. | [packages/action/README.md](packages/action/README.md) |
+| Web app | Shows each finding of a public GitHub repository as a then-and-now comparison. | [apps/web/README.md](apps/web/README.md) |
+| MCP server | Gives agents that cite sources the tools `check_link`, `resurrect_link`, `seance` and `scan_path` over stdio. | [packages/mcp/](packages/mcp/) |
+| Kiro Power | Packages the MCP server with a `verify-sources` skill for Kiro. | [powers/link-necromancer/](powers/link-necromancer/) |
 
-## Development
+## How a verdict is reached
 
-```bash
+All checks run in `packages/core`. The full rules are in [.kiro/steering/verdict-rules.md](.kiro/steering/verdict-rules.md).
+
+1. Extract every http(s) link with its file, line and blame date.
+2. Skip reserved names, non-http(s) schemes and blocked addresses without a request.
+3. Resolve DNS and RDAP, then fetch through the SSRF guard, which checks the address before connecting and again at each of at most 10 redirect hops.
+4. Run the parked, soft-404, fragment and re-registration checks.
+5. Compare the page with its entry in links.lock, or with the Wayback snapshot nearest the date the link was added. This step is the séance.
+6. Pick the verdict by precedence: vampire, ghost, zombie, wanderer, alive, unknown. A bot wall stays `unknown`.
+
+The verdicts mean:
+
+- **Vampire**: the domain is buyable, changed owner after the link was added, is parked, or redirects to an unrelated or hostile site.
+- **Ghost**: the resource is gone (404, 410, DNS NXDOMAIN).
+- **Zombie**: the page answers 200 but is dead inside: a soft-404 page, a deep link that now lands on the home page, content that has drifted since the link was added, or a missing `#fragment`.
+- **Wanderer**: a permanent redirect or an http-to-https upgrade on the same domain.
+- **Unknown**: the site blocked the check or did not answer (403, 429, 999, 5xx, timeout). An unknown link is never counted as dead.
+
+Every finding carries a reason code, a confidence score and an evidence trail, and `necro fix` looks for a verified replacement. Links that are piped to a shell, cloned, installed, loaded as a script or used by a workflow are labelled `Runs code`, listed first, and never fixed automatically. When a dead link has no Wayback Machine capture at all, the output says that there is no record that this page ever existed.
+
+links.lock is a file that `necro lock` writes and you commit. It records each external link with the date it was linked, the page title, a fingerprint of the page and a Wayback snapshot, so drift can be measured even for pages that no archive captured.
+
+## Measured results
+
+No figure below is a measurement yet. A value labelled Target is the goal from [.kiro/steering/tech.md](.kiro/steering/tech.md), not a result.
+
+| Figure | Value | Command | Date |
+|---|---|---|---|
+| Census of popular repositories | The totals follow when the current census run is finished. | `pnpm --filter @link-necromancer/census census run` | Not finished |
+| False dead rate on the labelled set | Target: under 2 % | `pnpm --filter @link-necromancer/accuracy start` | No confirmed run |
+| Scan time | Target: under 90 s for 500 links, séance off, warm network | `pnpm --filter @link-necromancer/accuracy start` | No confirmed run |
+
+## Limits
+
+- Bot walls (403, 429, 999, 5xx, timeout) give `unknown`, so a link behind one is not judged.
+- The séance needs a Wayback capture or an entry in links.lock. Without either, drift is not measured.
+- The `namespace-available` reason (a GitHub owner name that no longer exists) is always unverified.
+- In the Action's shallow clones, lines from the oldest fetched commit have no blame date, so the séance and the re-registration check do not run for them.
+- The web app accepts public GitHub repositories only, with at most 300 files, 1,000 unique URLs and 3 scans per IP address per 10 minutes.
+
+## Setup for contributors
+
+You need Node 24 and git. pnpm comes through corepack.
+
+```sh
+git clone https://github.com/lucifer-135/link-necromancer.git
+cd link-necromancer
 corepack enable
 pnpm install
-pnpm typecheck
-pnpm lint
+pnpm build
 pnpm test
+cd examples/haunted-docs
+node ../../packages/cli/dist/bin.js scan
 ```
 
-## License
+The tests run offline. The last command checks the demo links on the live network, prints the findings grouped by verdict, and exits with code 1 because one of them is a vampire. The demo is scanned from its own folder because this repository's `necromancer.config.json` leaves out `examples/**`, where the links are planted on purpose. From the repository root, `pnpm necro scan` checks this repository's own links.
 
-Apache-2.0
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE).
+
+How this project was built with Kiro: [docs/AI_USAGE.md](docs/AI_USAGE.md).

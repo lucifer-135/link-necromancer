@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "check:docs": "node scripts/check-doc-paths.mjs",
     "pack:cli": "node scripts/pack-cli.mjs",
+    "necro": "node packages/cli/dist/bin.js",
     "typecheck": "tsc --build packages/core packages/cli packages/action packages/mcp tools/census tools/accuracy apps/web"
   },
   "devDependencies": {
