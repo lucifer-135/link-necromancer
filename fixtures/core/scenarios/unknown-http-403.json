@@ -1,0 +1,14 @@
+{
+  "name": "unknown-http-403",
+  "description": "A bot wall answers 403 on the first try and on both retries. A 403 never makes a link dead.",
+  "url": "https://www.unknown-http-403.alt/publication/linking-study",
+  "http": [
+    {
+      "url": "https://www.unknown-http-403.alt/publication/linking-study",
+      "status": 403,
+      "headers": { "content-type": "text/html", "retry-after": "0" },
+      "body": "<html><head><title>Forbidden</title></head><body><h1>Access denied</h1></body></html>"
+    }
+  ],
+  "expect": { "verdict": "unknown", "reasonCode": "http-403", "confidence": 0, "evidence": { "httpStatus": 403 }, "attempts": 3 }
+}

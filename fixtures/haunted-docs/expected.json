@@ -1,0 +1,96 @@
+{
+  "description": "The verdict each planted link in examples/haunted-docs must get. The offline test checks it against recorded.json; the live check outside the test suite checks it against the network. `promise` is the word the link's own line uses for its verdict.",
+  "links": [
+    {
+      "file": "README.md",
+      "url": "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md",
+      "verdict": "ghost",
+      "reasonCode": "http-404",
+      "runsCode": [],
+      "promise": "Ghost"
+    },
+    {
+      "file": "README.md",
+      "url": "https://coolstuff.org/",
+      "verdict": "vampire",
+      "reasonCode": "parked",
+      "runsCode": [],
+      "promise": "Vampire"
+    },
+    {
+      "file": "README.md",
+      "url": "https://www.ibm.com/developerworks/library/gone-article/",
+      "verdict": "zombie",
+      "reasonCode": "redirect-to-root",
+      "runsCode": [],
+      "promise": "Zombie"
+    },
+    {
+      "file": "README.md",
+      "url": "https://docs.docker.com/engine/installation/",
+      "verdict": "wanderer",
+      "reasonCode": "permanent-redirect",
+      "runsCode": [],
+      "promise": "Wanderer"
+    },
+    {
+      "file": "README.md",
+      "url": "https://www.rfc-editor.org/rfc/rfc2606.html",
+      "verdict": "alive",
+      "reasonCode": "ok",
+      "runsCode": [],
+      "promise": "Alive"
+    },
+    {
+      "file": "README.md",
+      "url": "https://www.researchgate.net/",
+      "verdict": "unknown",
+      "reasonCode": "http-403",
+      "runsCode": [],
+      "promise": "Unknown"
+    },
+    {
+      "file": "docs/reference.html",
+      "url": "https://www.rfc-editor.org/rfc/rfc2606.html#section-9",
+      "verdict": "zombie",
+      "reasonCode": "fragment-missing",
+      "runsCode": [],
+      "promise": "Zombie"
+    },
+    {
+      "file": "docs/reference.html",
+      "url": "https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js",
+      "verdict": "alive",
+      "reasonCode": "ok",
+      "runsCode": ["script-src"]
+    },
+    {
+      "file": "INSTALL.md",
+      "url": "https://sh.rustup.rs/",
+      "verdict": "alive",
+      "reasonCode": "ok",
+      "runsCode": ["pipe-to-shell"]
+    },
+    {
+      "file": "INSTALL.md",
+      "url": "https://github.com/nodejs/node.git",
+      "verdict": "alive",
+      "reasonCode": "ok",
+      "runsCode": ["git-clone"]
+    },
+    {
+      "file": ".github/workflows/demo.yml",
+      "url": "https://github.com/actions/checkout",
+      "verdict": "alive",
+      "reasonCode": "ok",
+      "runsCode": ["workflow-uses"]
+    },
+    {
+      "file": "package.json",
+      "url": "https://www.rfc-editor.org/",
+      "verdict": "alive",
+      "reasonCode": "ok",
+      "runsCode": []
+    }
+  ]
+}

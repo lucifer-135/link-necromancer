@@ -1,0 +1,23 @@
+{
+  "name": "vampire-namespace-available",
+  "description": "A GitHub link answers 404 and the GitHub users API says its owner name no longer exists, so anyone could take the name and publish under it.",
+  "note": "This case lives only in this offline fixture, with mocked HTTP and GitHub ports. Nothing this repository publishes may name a GitHub account anyone could register, because a reader could register it and serve code to everyone who copies the link. octocat is an account GitHub itself holds; the mocked GitHub port pretends it is missing so the namespace-available branch runs without naming a free account.",
+  "url": "https://github.com/octocat/retired-installer",
+  "http": [
+    {
+      "url": "https://github.com/octocat/retired-installer",
+      "status": 404,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Page not found · GitHub</title></head><body><h1>404</h1></body></html>"
+    }
+  ],
+  "github": { "owners": { "octocat": "missing" } },
+  "expect": {
+    "verdict": "vampire",
+    "reasonCode": "namespace-available",
+    "confidence": 0.6,
+    "unverified": true,
+    "evidence": { "httpStatus": 404, "githubOwner": { "name": "octocat", "status": "missing" } },
+    "attempts": 1
+  }
+}

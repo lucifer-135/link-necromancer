@@ -1,0 +1,34 @@
+{
+  "name": "wanderer-https-upgrade",
+  "description": "An http link redirects permanently to the same path over https on the same host.",
+  "url": "http://www.wanderer-https-upgrade.alt/guide",
+  "http": [
+    {
+      "url": "http://www.wanderer-https-upgrade.alt/guide",
+      "status": 301,
+      "headers": { "location": "https://www.wanderer-https-upgrade.alt/guide" }
+    },
+    {
+      "url": "https://www.wanderer-https-upgrade.alt/guide",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Install guide</title></head><body><main><h1>Install guide</h1><p>This guide explains how to install the command line tool on Linux, macOS and Windows. Download the release archive for your platform, check its signature against the published key, and unpack it into a folder on your path. Run the version command to confirm the install worked. The next sections cover configuration files, proxy settings, shell completion and how to upgrade an existing installation without losing settings.</p></main></body></html>"
+    },
+    {
+      "url": "https://www.wanderer-https-upgrade.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "wanderer",
+    "reasonCode": "https-upgrade",
+    "confidence": 1,
+    "evidence": {
+      "httpStatus": 200,
+      "redirectChain": [{ "url": "http://www.wanderer-https-upgrade.alt/guide", "status": 301 }]
+    },
+    "attempts": 1
+  }
+}

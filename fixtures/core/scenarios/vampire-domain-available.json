@@ -1,0 +1,15 @@
+{
+  "name": "vampire-domain-available",
+  "description": "The host does not resolve and RDAP answers an authoritative not-found: the domain could be bought by anyone.",
+  "note": "This case lives only in this offline fixture, with mocked DNS and RDAP ports. Nothing this repository publishes may point at a domain anyone could register, because a reader could register it and serve code to everyone who copies the link. The .alt top-level domain (RFC 9476) is reserved and never delegated in DNS, so no one can register this name.",
+  "url": "https://docs.vampire-domain-available.alt/getting-started",
+  "dns": { "docs.vampire-domain-available.alt": { "status": "nxdomain" } },
+  "rdap": { "vampire-domain-available.alt": { "status": "notFound" } },
+  "expect": {
+    "verdict": "vampire",
+    "reasonCode": "domain-available",
+    "confidence": 0.95,
+    "evidence": { "dnsResult": "nxdomain" },
+    "attempts": 0
+  }
+}

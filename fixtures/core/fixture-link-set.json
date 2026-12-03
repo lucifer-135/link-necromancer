@@ -1,0 +1,33 @@
+{
+  "description": "The fixture link set: one offline entry per recorded scenario in scenarios/, with the verdict a person expects for it. packages/core/tests/integration/fixture-link-set.test.ts runs every entry and checks the false dead rate stays under 2 %. It is not the hand-confirmed labelled list of real links, which lives in tools/accuracy.",
+  "entries": [
+    { "scenario": "alive-ok", "url": "https://docs.alive-ok.alt/guide/install", "expected": "alive" },
+    { "scenario": "ghost-404", "url": "https://docs.ghost-404.alt/guide/old-install", "expected": "ghost" },
+    { "scenario": "ghost-410", "url": "https://docs.ghost-410.alt/api/v1/users", "expected": "ghost" },
+    { "scenario": "ghost-connection-refused", "url": "https://downloads.ghost-connection-refused.alt/releases/", "expected": "ghost" },
+    { "scenario": "ghost-dns-nxdomain", "url": "https://wiki.ghost-dns-nxdomain.alt/Main_Page", "expected": "ghost" },
+    { "scenario": "resurrection-live-redirect", "url": "https://docs.resurrection-live-redirect.alt/old/configuration", "expected": "wanderer" },
+    { "scenario": "resurrection-snapshot-pin", "url": "https://docs.resurrection-snapshot-pin.alt/guide/setup", "expected": "ghost" },
+    { "scenario": "seance-high-drift", "url": "https://shop.seance-high-drift.alt/guides/install", "expected": "zombie" },
+    { "scenario": "seance-low-drift", "url": "https://docs.seance-low-drift.alt/guide/install", "expected": "alive" },
+    { "scenario": "unknown-http-403", "url": "https://www.unknown-http-403.alt/publication/linking-study", "expected": "unknown" },
+    { "scenario": "unknown-http-429", "url": "https://api.unknown-http-429.alt/v2/status", "expected": "unknown" },
+    { "scenario": "unknown-http-5xx", "url": "https://status.unknown-http-5xx.alt/incidents", "expected": "unknown" },
+    { "scenario": "unknown-http-999", "url": "https://www.unknown-http-999.alt/company/necromancer", "expected": "unknown" },
+    { "scenario": "unknown-skipped-ssrf", "url": "https://intranet.unknown-skipped-ssrf.alt/wiki", "expected": "unknown" },
+    { "scenario": "unknown-timeout", "url": "https://slow.unknown-timeout.alt/reports/annual", "expected": "unknown" },
+    { "scenario": "unknown-tls-error", "url": "https://secure.unknown-tls-error.alt/login-help", "expected": "unknown" },
+    { "scenario": "vampire-domain-available", "url": "https://docs.vampire-domain-available.alt/getting-started", "expected": "vampire" },
+    { "scenario": "vampire-hostile-redirect", "url": "https://docs.vampire-hostile-redirect.alt/manual/chapter-3", "expected": "vampire" },
+    { "scenario": "vampire-namespace-available", "url": "https://github.com/octocat/retired-installer", "expected": "vampire" },
+    { "scenario": "vampire-parked", "url": "https://www.vampire-parked.alt/", "expected": "vampire" },
+    { "scenario": "vampire-parked-page", "url": "https://vampire-parked-page.alt/", "expected": "vampire" },
+    { "scenario": "vampire-reregistered-unverified", "url": "https://www.vampire-reregistered-unverified.alt/docs/install", "expected": "vampire" },
+    { "scenario": "vampire-reregistered-verified", "url": "https://www.vampire-reregistered-verified.alt/docs/install", "expected": "vampire" },
+    { "scenario": "wanderer-https-upgrade", "url": "http://www.wanderer-https-upgrade.alt/guide", "expected": "wanderer" },
+    { "scenario": "wanderer-permanent-redirect", "url": "https://docs.wanderer-permanent-redirect.alt/v1/install", "expected": "wanderer" },
+    { "scenario": "zombie-fragment-missing", "url": "https://docs.zombie-fragment-missing.alt/reference#legacy-options", "expected": "zombie" },
+    { "scenario": "zombie-redirect-to-root", "url": "https://www.zombie-redirect-to-root.alt/articles/2019/linking-well", "expected": "zombie" },
+    { "scenario": "zombie-soft-404", "url": "https://docs.zombie-soft-404.alt/guide/removed-chapter", "expected": "zombie" }
+  ]
+}

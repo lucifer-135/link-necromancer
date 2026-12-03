@@ -1,0 +1,26 @@
+{
+  "name": "alive-ok",
+  "description": "A documentation page answers 200 with real content; the soft-404 probe gets 404.",
+  "url": "https://docs.alive-ok.alt/guide/install",
+  "http": [
+    {
+      "url": "https://docs.alive-ok.alt/guide/install",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Install guide</title></head><body><main><h1>Install guide</h1><p>This guide explains how to install the command line tool on Linux, macOS and Windows. Download the release archive for your platform, check its signature against the published key, and unpack it into a folder on your path. Run the version command to confirm the install worked. The next sections cover configuration files, proxy settings, shell completion and how to upgrade an existing installation without losing settings.</p></main></body></html>"
+    },
+    {
+      "url": "https://docs.alive-ok.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "alive",
+    "reasonCode": "ok",
+    "confidence": 1,
+    "evidence": { "httpStatus": 200, "softProbeStatus": 404, "parkingNs": false, "pageSignatureMatch": false },
+    "attempts": 1
+  }
+}

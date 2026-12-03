@@ -1,0 +1,12 @@
+{
+  "name": "ghost-connection-refused",
+  "description": "The host resolves but every attempt to connect is refused (ECONNREFUSED), first try and both retries.",
+  "url": "https://downloads.ghost-connection-refused.alt/releases/",
+  "http": [{ "url": "https://downloads.ghost-connection-refused.alt/releases/", "error": "ECONNREFUSED" }],
+  "expect": {
+    "verdict": "ghost",
+    "reasonCode": "connection-refused",
+    "confidence": 0.8,
+    "attempts": 3
+  }
+}

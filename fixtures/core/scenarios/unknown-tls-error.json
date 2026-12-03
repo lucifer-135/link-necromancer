@@ -1,0 +1,7 @@
+{
+  "name": "unknown-tls-error",
+  "description": "The TLS handshake fails because the certificate has expired (CERT_HAS_EXPIRED). The site may be fine for people who click through, so the link is not judged.",
+  "url": "https://secure.unknown-tls-error.alt/login-help",
+  "http": [{ "url": "https://secure.unknown-tls-error.alt/login-help", "error": "CERT_HAS_EXPIRED" }],
+  "expect": { "verdict": "unknown", "reasonCode": "tls-error", "confidence": 0, "attempts": 1 }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "unknown-timeout",
+  "description": "The server never sends headers in time (UND_ERR_HEADERS_TIMEOUT) on any attempt.",
+  "url": "https://slow.unknown-timeout.alt/reports/annual",
+  "http": [{ "url": "https://slow.unknown-timeout.alt/reports/annual", "error": "UND_ERR_HEADERS_TIMEOUT" }],
+  "expect": { "verdict": "unknown", "reasonCode": "timeout", "confidence": 0, "attempts": 3 }
+}

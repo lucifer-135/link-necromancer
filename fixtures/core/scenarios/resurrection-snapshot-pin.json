@@ -1,0 +1,35 @@
+{
+  "name": "resurrection-snapshot-pin",
+  "description": "A page answers 404 with no live or archived redirect, no sitemap match, and one 200 capture in the archive; resurrection pins the capture at 0.90.",
+  "url": "https://docs.resurrection-snapshot-pin.alt/guide/setup",
+  "http": [
+    {
+      "url": "https://docs.resurrection-snapshot-pin.alt/guide/setup",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "url": "https://docs.resurrection-snapshot-pin.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/plain" },
+      "body": "Not Found"
+    }
+  ],
+  "wayback": {
+    "captures": [{ "timestamp": "20190311000000", "status": 200, "url": "https://docs.resurrection-snapshot-pin.alt/guide/setup" }]
+  },
+  "expect": {
+    "verdict": "ghost",
+    "reasonCode": "http-404",
+    "confidence": 1,
+    "evidence": { "archiveHistory": "captured" },
+    "attempts": 1,
+    "firstFix": {
+      "source": "snapshot-pin",
+      "url": "https://web.archive.org/web/20190311000000/https://docs.resurrection-snapshot-pin.alt/guide/setup",
+      "confidence": 0.9,
+      "autoApply": true
+    }
+  }
+}

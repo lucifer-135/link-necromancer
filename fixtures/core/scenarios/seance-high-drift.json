@@ -1,0 +1,54 @@
+{
+  "name": "seance-high-drift",
+  "description": "The page still answers 200, but its text has nothing in common with the Wayback capture from two days before the link was committed. The domain was registered long before, so this is drift, not a takeover.",
+  "url": "https://shop.seance-high-drift.alt/guides/install",
+  "linkedAt": "2019-03-12T10:00:00Z",
+  "rdap": {
+    "seance-high-drift.alt": {
+      "status": "registered",
+      "registrationDate": "2005-01-15T00:00:00Z",
+      "expirationDate": "2027-01-15T00:00:00Z",
+      "nameservers": []
+    }
+  },
+  "http": [
+    {
+      "url": "https://shop.seance-high-drift.alt/guides/install",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Spring sale</title></head><body><main><h1>Spring sale</h1><p>Our spring sale is here with discounts on garden furniture, outdoor lighting and barbecue tools. Free delivery applies to every order over fifty pounds placed before the end of the month. Join the mailing list to hear about new arrivals, seasonal recipes and weekend events in our stores near you. Gift cards are available in any amount and never expire.</p></main></body></html>"
+    },
+    {
+      "url": "https://shop.seance-high-drift.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "wayback": {
+    "captures": [{ "timestamp": "20190310120000", "status": 200, "url": "https://shop.seance-high-drift.alt/guides/install" }],
+    "bodies": {
+      "20190310120000": {
+        "status": 200,
+        "headers": { "content-type": "text/html; charset=utf-8" },
+        "body": "<!doctype html><html><head><title>Install guide</title></head><body><main><h1>Install guide</h1><p>This guide explains how to install the command line tool on Linux, macOS and Windows. Download the release archive for your platform, check its signature against the published key, and unpack it into a folder on your path. Run the version command to confirm the install worked. The next sections cover configuration files, proxy settings, shell completion and how to upgrade an existing installation without losing settings.</p></main></body></html>"
+      }
+    }
+  },
+  "expect": {
+    "verdict": "zombie",
+    "reasonCode": "content-drift",
+    "confidence": 0.9974,
+    "evidence": {
+      "httpStatus": 200,
+      "seance": {
+        "snapshotTimestamp": "20190310120000",
+        "snapshotUrl": "https://web.archive.org/web/20190310120000id_/https://shop.seance-high-drift.alt/guides/install",
+        "liveTitle": "Spring sale",
+        "archiveTitle": "Install guide"
+      }
+    },
+    "drift": { "min": 0.99 },
+    "attempts": 1
+  }
+}

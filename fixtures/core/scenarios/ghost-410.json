@@ -1,0 +1,23 @@
+{
+  "name": "ghost-410",
+  "description": "The page answers 410 Gone; the archive holds a capture of it.",
+  "url": "https://docs.ghost-410.alt/api/v1/users",
+  "http": [
+    {
+      "url": "https://docs.ghost-410.alt/api/v1/users",
+      "status": 410,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>410 Gone</title></head><body><h1>Gone</h1></body></html>"
+    }
+  ],
+  "wayback": {
+    "captures": [{ "timestamp": "20180601120000", "status": 200, "url": "https://docs.ghost-410.alt/api/v1/users" }]
+  },
+  "expect": {
+    "verdict": "ghost",
+    "reasonCode": "http-410",
+    "confidence": 1,
+    "evidence": { "httpStatus": 410, "archiveHistory": "captured" },
+    "attempts": 1
+  }
+}

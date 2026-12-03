@@ -1,0 +1,14 @@
+{
+  "name": "unknown-http-429",
+  "description": "The server rate-limits every attempt with 429 and Retry-After: 0.",
+  "url": "https://api.unknown-http-429.alt/v2/status",
+  "http": [
+    {
+      "url": "https://api.unknown-http-429.alt/v2/status",
+      "status": 429,
+      "headers": { "content-type": "text/plain", "retry-after": "0" },
+      "body": "Too Many Requests"
+    }
+  ],
+  "expect": { "verdict": "unknown", "reasonCode": "http-429", "confidence": 0, "evidence": { "httpStatus": 429 }, "attempts": 3 }
+}

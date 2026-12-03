@@ -1,0 +1,28 @@
+{
+  "name": "zombie-redirect-to-root",
+  "description": "A deep link to an article now redirects to the site's home page.",
+  "url": "https://www.zombie-redirect-to-root.alt/articles/2019/linking-well",
+  "http": [
+    {
+      "url": "https://www.zombie-redirect-to-root.alt/articles/2019/linking-well",
+      "status": 301,
+      "headers": { "location": "https://www.zombie-redirect-to-root.alt/" }
+    },
+    {
+      "url": "https://www.zombie-redirect-to-root.alt/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Home</title></head><body><main><h1>Welcome</h1><p>Latest news and products.</p></main></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "zombie",
+    "reasonCode": "redirect-to-root",
+    "confidence": 0.75,
+    "evidence": {
+      "httpStatus": 200,
+      "redirectChain": [{ "url": "https://www.zombie-redirect-to-root.alt/articles/2019/linking-well", "status": 301 }]
+    },
+    "attempts": 1
+  }
+}

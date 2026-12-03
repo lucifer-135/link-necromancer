@@ -1,0 +1,21 @@
+{
+  "name": "ghost-404",
+  "description": "The page answers 404 and the archive has no capture of it, so the finding records that no copy exists.",
+  "url": "https://docs.ghost-404.alt/guide/old-install",
+  "http": [
+    {
+      "url": "https://docs.ghost-404.alt/guide/old-install",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "wayback": { "captures": [] },
+  "expect": {
+    "verdict": "ghost",
+    "reasonCode": "http-404",
+    "confidence": 1,
+    "evidence": { "httpStatus": 404, "archiveHistory": "never-captured" },
+    "attempts": 1
+  }
+}

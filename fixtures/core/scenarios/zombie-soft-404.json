@@ -1,0 +1,26 @@
+{
+  "name": "zombie-soft-404",
+  "description": "The page answers 200, but it is the site's generic not-found page: a random path on the same host returns the same text.",
+  "url": "https://docs.zombie-soft-404.alt/guide/removed-chapter",
+  "http": [
+    {
+      "url": "https://docs.zombie-soft-404.alt/guide/removed-chapter",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Page not found</title></head><body><main><h1>Page not found</h1><p>We could not find the page you were looking for. It may have been moved, renamed or removed from this site. Try the search box above, browse the documentation index, or return to the home page to find what you need. If you followed a link from another site, please let its owner know that the link no longer works.</p></main></body></html>"
+    },
+    {
+      "url": "https://docs.zombie-soft-404.alt/*",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Page not found</title></head><body><main><h1>Page not found</h1><p>We could not find the page you were looking for. It may have been moved, renamed or removed from this site. Try the search box above, browse the documentation index, or return to the home page to find what you need. If you followed a link from another site, please let its owner know that the link no longer works.</p></main></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "zombie",
+    "reasonCode": "soft-404",
+    "confidence": 0.85,
+    "evidence": { "httpStatus": 200, "softProbeStatus": 200, "softProbeSimilarity": 1 },
+    "attempts": 1
+  }
+}

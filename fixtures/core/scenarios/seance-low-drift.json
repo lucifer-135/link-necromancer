@@ -1,0 +1,46 @@
+{
+  "name": "seance-low-drift",
+  "description": "The live page adds one sentence to the text the Wayback capture holds; drift stays far below the 0.6 threshold and the link is alive.",
+  "url": "https://docs.seance-low-drift.alt/guide/install",
+  "linkedAt": "2019-03-12T10:00:00Z",
+  "rdap": {
+    "seance-low-drift.alt": {
+      "status": "registered",
+      "registrationDate": "2005-01-15T00:00:00Z",
+      "expirationDate": "2027-01-15T00:00:00Z",
+      "nameservers": []
+    }
+  },
+  "http": [
+    {
+      "url": "https://docs.seance-low-drift.alt/guide/install",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Install guide</title></head><body><main><h1>Install guide</h1><p>This guide explains how to install the command line tool on Linux, macOS and Windows. Download the release archive for your platform, check its signature against the published key, and unpack it into a folder on your path. Run the version command to confirm the install worked. The next sections cover configuration files, proxy settings, shell completion and how to upgrade an existing installation without losing settings. A short troubleshooting section closes the guide.</p></main></body></html>"
+    },
+    {
+      "url": "https://docs.seance-low-drift.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "wayback": {
+    "captures": [{ "timestamp": "20190310120000", "status": 200, "url": "https://docs.seance-low-drift.alt/guide/install" }],
+    "bodies": {
+      "20190310120000": {
+        "status": 200,
+        "headers": { "content-type": "text/html; charset=utf-8" },
+        "body": "<!doctype html><html><head><title>Install guide</title></head><body><main><h1>Install guide</h1><p>This guide explains how to install the command line tool on Linux, macOS and Windows. Download the release archive for your platform, check its signature against the published key, and unpack it into a folder on your path. Run the version command to confirm the install worked. The next sections cover configuration files, proxy settings, shell completion and how to upgrade an existing installation without losing settings.</p></main></body></html>"
+      }
+    }
+  },
+  "expect": {
+    "verdict": "alive",
+    "reasonCode": "ok",
+    "confidence": 1,
+    "evidence": { "httpStatus": 200, "seance": { "snapshotTimestamp": "20190310120000" } },
+    "drift": { "max": 0.3 },
+    "attempts": 1
+  }
+}

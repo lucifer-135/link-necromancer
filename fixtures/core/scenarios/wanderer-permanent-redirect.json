@@ -1,0 +1,34 @@
+{
+  "name": "wanderer-permanent-redirect",
+  "description": "The page moved permanently (301) to a new path on the same host, which answers 200.",
+  "url": "https://docs.wanderer-permanent-redirect.alt/v1/install",
+  "http": [
+    {
+      "url": "https://docs.wanderer-permanent-redirect.alt/v1/install",
+      "status": 301,
+      "headers": { "location": "/v2/install" }
+    },
+    {
+      "url": "https://docs.wanderer-permanent-redirect.alt/v2/install",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Install guide</title></head><body><main><h1>Install guide</h1><p>This guide explains how to install the command line tool on Linux, macOS and Windows. Download the release archive for your platform, check its signature against the published key, and unpack it into a folder on your path. Run the version command to confirm the install worked. The next sections cover configuration files, proxy settings, shell completion and how to upgrade an existing installation without losing settings.</p></main></body></html>"
+    },
+    {
+      "url": "https://docs.wanderer-permanent-redirect.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "wanderer",
+    "reasonCode": "permanent-redirect",
+    "confidence": 0.9,
+    "evidence": {
+      "httpStatus": 200,
+      "redirectChain": [{ "url": "https://docs.wanderer-permanent-redirect.alt/v1/install", "status": 301 }]
+    },
+    "attempts": 1
+  }
+}

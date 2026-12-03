@@ -1,0 +1,53 @@
+{
+  "name": "vampire-reregistered-verified",
+  "description": "RDAP says the domain was registered after the link was committed, and the séance shows the page now says something else entirely (drift >= 0.8).",
+  "url": "https://www.vampire-reregistered-verified.alt/docs/install",
+  "linkedAt": "2019-03-12T10:00:00Z",
+  "rdap": {
+    "vampire-reregistered-verified.alt": {
+      "status": "registered",
+      "registrationDate": "2023-06-01T00:00:00Z",
+      "expirationDate": "2027-06-01T00:00:00Z",
+      "nameservers": []
+    }
+  },
+  "http": [
+    {
+      "url": "https://www.vampire-reregistered-verified.alt/docs/install",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Spring sale</title></head><body><main><h1>Spring sale</h1><p>Our spring sale is here with discounts on garden furniture, outdoor lighting and barbecue tools. Free delivery applies to every order over fifty pounds placed before the end of the month. Join the mailing list to hear about new arrivals, seasonal recipes and weekend events in our stores near you. Gift cards are available in any amount and never expire.</p></main></body></html>"
+    },
+    {
+      "url": "https://www.vampire-reregistered-verified.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "wayback": {
+    "captures": [
+      { "timestamp": "20190310120000", "status": 200, "url": "https://www.vampire-reregistered-verified.alt/docs/install" }
+    ],
+    "bodies": {
+      "20190310120000": {
+        "status": 200,
+        "headers": { "content-type": "text/html; charset=utf-8" },
+        "body": "<!doctype html><html><head><title>Install guide</title></head><body><main><h1>Install guide</h1><p>This guide explains how to install the command line tool on Linux, macOS and Windows. Download the release archive for your platform, check its signature against the published key, and unpack it into a folder on your path. Run the version command to confirm the install worked. The next sections cover configuration files, proxy settings, shell completion and how to upgrade an existing installation without losing settings.</p></main></body></html>"
+      }
+    }
+  },
+  "expect": {
+    "verdict": "vampire",
+    "reasonCode": "domain-reregistered",
+    "confidence": 0.9,
+    "unverified": false,
+    "evidence": {
+      "rdapRegistrationDate": "2023-06-01T00:00:00.000Z",
+      "seance": { "snapshotTimestamp": "20190310120000" },
+      "archiveHistory": "captured"
+    },
+    "drift": { "min": 0.8 },
+    "attempts": 1
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "zombie-fragment-missing",
+  "description": "The page answers 200 but no element on it has the id or name the link's #fragment points at.",
+  "url": "https://docs.zombie-fragment-missing.alt/reference#legacy-options",
+  "http": [
+    {
+      "url": "https://docs.zombie-fragment-missing.alt/reference",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Reference</title></head><body><main><h1 id='reference'>Reference</h1><h2 id='options'>Options</h2><p>Every option the tool accepts is listed here with its default value and an example.</p><h2 id='environment'>Environment</h2><p>Environment variables override the configuration file.</p></main></body></html>"
+    },
+    {
+      "url": "https://docs.zombie-fragment-missing.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "zombie",
+    "reasonCode": "fragment-missing",
+    "confidence": 0.95,
+    "evidence": { "httpStatus": 200 },
+    "attempts": 1
+  }
+}

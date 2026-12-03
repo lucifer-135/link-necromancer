@@ -1,0 +1,29 @@
+{
+  "name": "vampire-hostile-redirect",
+  "description": "A deep link redirects to another registrable domain that is a parking marketplace.",
+  "url": "https://docs.vampire-hostile-redirect.alt/manual/chapter-3",
+  "ns": { "parking-marketplace.alt": ["ns1.sedoparking.com", "ns2.sedoparking.com"] },
+  "http": [
+    {
+      "url": "https://docs.vampire-hostile-redirect.alt/manual/chapter-3",
+      "status": 302,
+      "headers": { "location": "https://lander.parking-marketplace.alt/?domain=vampire-hostile-redirect.alt" }
+    },
+    {
+      "url": "https://lander.parking-marketplace.alt/?domain=vampire-hostile-redirect.alt",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>vampire-hostile-redirect.alt is for sale</title></head><body><h1>Buy this domain</h1></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "vampire",
+    "reasonCode": "hostile-redirect",
+    "confidence": 0.85,
+    "evidence": {
+      "httpStatus": 200,
+      "redirectChain": [{ "url": "https://docs.vampire-hostile-redirect.alt/manual/chapter-3", "status": 302 }]
+    },
+    "attempts": 1
+  }
+}

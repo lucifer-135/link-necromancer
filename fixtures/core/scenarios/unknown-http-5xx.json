@@ -1,0 +1,14 @@
+{
+  "name": "unknown-http-5xx",
+  "description": "The server answers 503 on every attempt. A server error never makes a link dead.",
+  "url": "https://status.unknown-http-5xx.alt/incidents",
+  "http": [
+    {
+      "url": "https://status.unknown-http-5xx.alt/incidents",
+      "status": 503,
+      "headers": { "content-type": "text/html", "retry-after": "0" },
+      "body": "<html><body><h1>503 Service Temporarily Unavailable</h1></body></html>"
+    }
+  ],
+  "expect": { "verdict": "unknown", "reasonCode": "http-5xx", "confidence": 0, "evidence": { "httpStatus": 503 }, "attempts": 3 }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "vampire-reregistered-unverified",
+  "description": "RDAP says the domain was registered after the link was committed, but the archive has no capture, so the séance cannot run and the finding stays unverified at 0.6.",
+  "url": "https://www.vampire-reregistered-unverified.alt/docs/install",
+  "linkedAt": "2019-03-12T10:00:00Z",
+  "rdap": {
+    "vampire-reregistered-unverified.alt": {
+      "status": "registered",
+      "registrationDate": "2023-06-01T00:00:00Z",
+      "expirationDate": "2027-06-01T00:00:00Z",
+      "nameservers": []
+    }
+  },
+  "http": [
+    {
+      "url": "https://www.vampire-reregistered-unverified.alt/docs/install",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Spring sale</title></head><body><main><h1>Spring sale</h1><p>Our spring sale is here with discounts on garden furniture, outdoor lighting and barbecue tools. Free delivery applies to every order over fifty pounds placed before the end of the month. Join the mailing list to hear about new arrivals, seasonal recipes and weekend events in our stores near you. Gift cards are available in any amount and never expire.</p></main></body></html>"
+    },
+    {
+      "url": "https://www.vampire-reregistered-unverified.alt/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "wayback": { "captures": [] },
+  "expect": {
+    "verdict": "vampire",
+    "reasonCode": "domain-reregistered",
+    "confidence": 0.6,
+    "unverified": true,
+    "evidence": { "rdapRegistrationDate": "2023-06-01T00:00:00.000Z", "archiveHistory": "never-captured" },
+    "attempts": 1
+  }
+}

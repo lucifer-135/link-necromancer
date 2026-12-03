@@ -1,0 +1,21 @@
+{
+  "name": "vampire-parked-page",
+  "description": "The nameservers look ordinary, but the page itself is a short for-sale lander.",
+  "url": "https://vampire-parked-page.alt/",
+  "ns": { "vampire-parked-page.alt": ["ns1.registrar-dns.alt", "ns2.registrar-dns.alt"] },
+  "http": [
+    {
+      "url": "https://vampire-parked-page.alt/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>vampire-parked-page.alt is for sale</title></head><body><h1>This domain is for sale</h1><p>Make an offer on this domain today.</p></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "vampire",
+    "reasonCode": "parked",
+    "confidence": 0.9,
+    "evidence": { "httpStatus": 200, "parkingNs": false, "pageSignatureMatch": true },
+    "attempts": 1
+  }
+}

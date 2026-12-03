@@ -1,0 +1,14 @@
+{
+  "name": "unknown-http-999",
+  "description": "A social site answers automated requests with its non-standard status 999.",
+  "url": "https://www.unknown-http-999.alt/company/necromancer",
+  "http": [
+    {
+      "url": "https://www.unknown-http-999.alt/company/necromancer",
+      "status": 999,
+      "headers": { "content-type": "text/html", "retry-after": "0" },
+      "body": ""
+    }
+  ],
+  "expect": { "verdict": "unknown", "reasonCode": "http-999", "confidence": 0, "evidence": { "httpStatus": 999 }, "attempts": 3 }
+}

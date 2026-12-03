@@ -1,0 +1,112 @@
+{
+  "description": "Responses for every link in examples/haunted-docs, replayed by packages/core/tests/integration/haunted-docs.test.ts. Status codes, Location and Content-Type headers, nameservers and Wayback CDX answers were recorded from the live network on 2026-12-03 with User-Agent LinkNecromancer/0.0.1. Bodies are cut down to the parts the checks read (title, headings, anchors, a few sentences); the original pages are much longer. A `/*` URL answers every other path on that origin, which is how the soft-404 probes were answered on the day.",
+  "http": [
+    {
+      "url": "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md",
+      "status": 404,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Page not found · GitHub</title></head><body><h1>404</h1><p>This is not the web page you are looking for.</p></body></html>"
+    },
+    {
+      "url": "https://github.com/nodejs/node.git",
+      "status": 301,
+      "headers": { "content-type": "text/html", "location": "https://github.com/nodejs/node" }
+    },
+    {
+      "url": "https://github.com/nodejs/node",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>GitHub - nodejs/node: Node.js JavaScript runtime · GitHub</title></head><body><main><h1>nodejs/node</h1><article id='readme'><h2 id='user-content-nodejs'>Node.js</h2><p>Node.js is an open-source, cross-platform JavaScript runtime environment. For information on using Node.js, see the Node.js website. The Node.js project uses an open governance model. The OpenJS Foundation provides support for the project. Contributors are expected to act in a collaborative manner to move the project forward.</p></article></main></body></html>"
+    },
+    {
+      "url": "https://github.com/actions/checkout",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>GitHub - actions/checkout: Action for checking out a repo · GitHub</title></head><body><main><h1>actions/checkout</h1><article id='readme'><h2 id='user-content-checkout-v4'>Checkout V4</h2><p>This action checks out your repository under the workspace directory, so your workflow can access it. Only a single commit is fetched by default, for the ref or SHA that triggered the workflow. Set fetch-depth to zero to fetch all history for all branches and tags.</p></article></main></body></html>"
+    },
+    {
+      "url": "https://github.com/*",
+      "status": 404,
+      "headers": { "content-type": "text/plain; charset=utf-8" },
+      "body": "Not Found"
+    },
+    {
+      "url": "https://coolstuff.org/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=UTF-8" },
+      "body": "<!doctype html><html><head><title>coolstuff.org&nbsp;-&nbsp;cool stuff Resources and Information.</title></head><body><div id='container'><div id='related'>Related searches</div></div></body></html>"
+    },
+    {
+      "url": "https://www.ibm.com/developerworks/library/gone-article/",
+      "status": 301,
+      "headers": { "location": "https://developer.ibm.com/" }
+    },
+    {
+      "url": "https://developer.ibm.com/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>IBM Developer</title></head><body><main><h1>IBM Developer</h1><p>Tutorials, code patterns and articles for developers.</p></main></body></html>"
+    },
+    {
+      "url": "https://docs.docker.com/engine/installation/",
+      "status": 301,
+      "headers": { "location": "/engine/install/" }
+    },
+    {
+      "url": "https://docs.docker.com/engine/install/",
+      "status": 200,
+      "headers": { "content-type": "text/html" },
+      "body": "<!doctype html><html><head><title>Install Docker Engine | Docker Docs</title></head><body><main><h1 id='install-docker-engine'>Install Docker Engine</h1><p>This section describes how to install Docker Engine on Linux, also known as Docker CE. Docker Engine is also available for Windows, macOS, and Linux, through Docker Desktop. Choose your distribution from the list of supported platforms and follow the instructions for it. Each page covers the prerequisites, the installation methods and how to uninstall the engine.</p></main></body></html>"
+    },
+    {
+      "url": "https://docs.docker.com/*",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<!doctype html><html><head><title>Page not found | Docker Docs</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "url": "https://www.rfc-editor.org/rfc/rfc2606.html",
+      "status": 200,
+      "headers": { "content-type": "text/html" },
+      "body": "<!doctype html><html><body><pre>Network Working Group                                    D. Eastlake\nRequest for Comments: 2606                                     A. Panitz\nBCP: 32                                                        June 1999\n\n                   Reserved Top Level DNS Names\n</pre><h2 id='section-1'>1. Introduction</h2><p>The global Internet Domain Name System is documented in a number of RFCs. It defines a tree of names starting with root and continuing with top level domain names. To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like.</p><h2 id='section-2'>2. TLDs for Testing, and Documentation Examples</h2><p>There is a need for top level domain names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code.</p><h2 id='section-3'>3. Reserved Example Second Level Domain Names</h2><h2 id='section-4'>4. IANA Considerations</h2><h2 id='section-5'>5. Security Considerations</h2></body></html>"
+    },
+    {
+      "url": "https://www.rfc-editor.org/",
+      "status": 200,
+      "headers": { "content-type": "text/html;charset=utf-8" },
+      "body": "<!doctype html><html><head><title>RFC Editor</title></head><body><main><h1>RFC Editor</h1><p>The RFC Series is the archive of Internet technical documents.</p></main></body></html>"
+    },
+    {
+      "url": "https://www.rfc-editor.org/*",
+      "status": 404,
+      "headers": { "content-type": "text/plain;charset=utf-8" },
+      "body": "File not found"
+    },
+    {
+      "url": "https://www.researchgate.net/",
+      "status": 403,
+      "headers": { "content-type": "text/html; charset=UTF-8" },
+      "body": ""
+    },
+    {
+      "url": "https://sh.rustup.rs/",
+      "status": 200,
+      "headers": { "content-type": "application/x-sh" },
+      "body": "#!/bin/sh\n# shellcheck shell=dash\n# rustup-init script, cut down for this fixture\n"
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js",
+      "status": 200,
+      "headers": { "content-type": "application/javascript; charset=utf-8" },
+      "body": "/* marked v15.0.12, cut down for this fixture */\n"
+    }
+  ],
+  "ns": { "coolstuff.org": ["ns1.sedoparking.com", "ns2.sedoparking.com"] },
+  "github": { "owners": { "nodejs": "exists" } },
+  "wayback": {
+    "captures": [
+      { "timestamp": "20031002010041", "status": 200, "url": "http://coolstuff.org:80/" },
+      { "timestamp": "20190721230101", "status": 200, "url": "http://www.rfc-editor.org/rfc/rfc2606.html" }
+    ]
+  }
+}

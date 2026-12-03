@@ -1,0 +1,21 @@
+{
+  "name": "ghost-dns-nxdomain",
+  "description": "The host does not resolve (NXDOMAIN) but RDAP says the domain is still registered, so the site is gone and the name is not for sale.",
+  "url": "https://wiki.ghost-dns-nxdomain.alt/Main_Page",
+  "dns": { "wiki.ghost-dns-nxdomain.alt": { "status": "nxdomain" } },
+  "rdap": {
+    "ghost-dns-nxdomain.alt": {
+      "status": "registered",
+      "registrationDate": "2009-04-02T00:00:00Z",
+      "expirationDate": "2027-04-02T00:00:00Z",
+      "nameservers": []
+    }
+  },
+  "expect": {
+    "verdict": "ghost",
+    "reasonCode": "dns-nxdomain",
+    "confidence": 0.95,
+    "evidence": { "dnsResult": "nxdomain", "rdapRegistrationDate": "2009-04-02T00:00:00.000Z" },
+    "attempts": 0
+  }
+}

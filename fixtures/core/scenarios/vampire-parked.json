@@ -1,0 +1,21 @@
+{
+  "name": "vampire-parked",
+  "description": "The domain answers 200, but its nameservers belong to a parking provider (Sedo).",
+  "url": "https://www.vampire-parked.alt/",
+  "ns": { "vampire-parked.alt": ["ns1.sedoparking.com", "ns2.sedoparking.com"] },
+  "http": [
+    {
+      "url": "https://www.vampire-parked.alt/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>vampire-parked.alt</title></head><body><div id='lander'></div></body></html>"
+    }
+  ],
+  "expect": {
+    "verdict": "vampire",
+    "reasonCode": "parked",
+    "confidence": 0.9,
+    "evidence": { "httpStatus": 200, "parkingNs": true, "pageSignatureMatch": false },
+    "attempts": 1
+  }
+}

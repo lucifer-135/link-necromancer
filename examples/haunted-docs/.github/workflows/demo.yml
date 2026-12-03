@@ -1,0 +1,11 @@
+# Starts only by hand, so the copy in the public demo repository never runs
+# on its own. Link Necromancer labels the `uses:` line Runs code.
+name: demo
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
