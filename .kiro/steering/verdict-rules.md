@@ -9,7 +9,7 @@ fileMatchPattern: "packages/core/**"
 
 | Verdict | SARIF severity | Reason codes | Meaning |
 |---|---|---|---|
-| `vampire` | error | `domain-available`, `domain-reregistered`, `parked`, `hostile-redirect` | The domain is buyable now, changed owner after the link was added, is parked, or redirects to an unrelated registrable domain that looks parked or like a marketplace |
+| `vampire` | error | `domain-available`, `domain-reregistered`, `parked`, `hostile-redirect`, `page-hijacked`, `namespace-available` | The domain is buyable now, changed owner after the link was added, is parked, redirects to an unrelated registrable domain that looks parked or like a marketplace, the page now shows gambling, adult, pharmacy or payday-loan spam that its archived copy did not have, or the GitHub owner name is free |
 | `ghost` | warning | `http-404`, `http-410`, `dns-nxdomain`, `connection-refused` | The resource is gone |
 | `zombie` | warning | `soft-404`, `redirect-to-root`, `content-drift`, `fragment-missing` | Answers 200 but dead inside: error page with status 200, deep link that now redirects to the home page, content that has drifted beyond the threshold since the link was added, or a `#fragment` whose anchor no longer exists |
 | `wanderer` | note | `permanent-redirect`, `https-upgrade` | Moved permanently (301/308) on the same registrable domain, or http-to-https |
@@ -52,6 +52,7 @@ When more than one verdict could apply to a URL, use the first that matches in t
 | Soft-404 Jaccard threshold | 0.9 | Main-text similarity between the page and a sibling 404 probe |
 | `domain-reregistered` verified confidence | 0.9 | When séance drift ≥ 0.8 or parked check matches |
 | `domain-reregistered` unverified confidence | 0.6 | When séance did not run; marked `unverified` in reports |
+| `page-hijacked` | drift ≥ 0.8, confidence 0.9 | The live page strongly matches one spam category (several distinct terms, one in the title or the start of the text) and the archived copy does not |
 
 ## Required property-based tests (minimum)
 

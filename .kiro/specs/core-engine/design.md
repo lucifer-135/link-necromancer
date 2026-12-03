@@ -151,6 +151,8 @@ export type ReasonCode =
   | 'domain-reregistered'
   | 'parked'
   | 'hostile-redirect'
+  | 'page-hijacked'
+  | 'namespace-available'
   // ghost
   | 'http-404'
   | 'http-410'
@@ -853,6 +855,10 @@ Dispatch on the **final hop's** status after following the full redirect chain v
 - A mixed chain (e.g. a 301 followed by a 302) is judged by the final response status only; it does **not** qualify for `wanderer/permanent-redirect` because not every hop is 301/308.
 - A redirect chain ending in 404 or 410 produces `ghost` with reason code `http-404` or `http-410`.
 - If the redirect chain leads to a final URL with path `/` (root) on the same registrable domain (private suffixes treated as public) and the original URL had a deeper path: add `zombie/redirect-to-root` as a candidate regardless of redirect code; continue to Step 7 on the final page. Not added when the original path is an index page (`/index.<ext>`, e.g. `/index.html`, `/index.php`) or a bare language path (`/en`, `/en-us/`, `/pt-BR`, `/zh_CN/`), since those already point at the home page; and not added when the registrable domain changed (e.g. `octocat.github.io/project/` → `example.org/`), which is a move judged by the cross-domain rule below.
+- Exceptions to `redirect-to-root` and `permanent-redirect` (Requirements 5.22 to 5.24, implemented in `classifyOutcome` in `src/check/http-check.ts` with `finalPageWall` and `movedToOwnSubdomain`):
+  - **Sign-in and consent pages.** When a redirect ends with 200 on a sign-in or cookie consent page, neither candidate is added, Step 7 and the séance do not run on that page, and the link is judged by the final status (`alive/ok` unless another check applies). `wallUrlKind` recognises the final URL by a sign-in or consent path segment (`login`, `signin`, `sign_in`, `sso`, `oauth`, `authorize`, `consent`, …) or by a first host label (`login`, `signin`, `auth`, `accounts`, `id`, `sso`, `consent`) on a host of at least three labels; `documentWall` recognises the document by a password field, a sign-in title, or a consent title or first heading. Example: `https://ollama.com/settings` → `https://signin.ollama.com/?client_id=…`. `http → https` upgrades still give `wanderer/https-upgrade`.
+  - **Pages that moved to their own subdomain.** When the redirect stays within the registrable domain, changes host, and the first label of the final host contains the original URL's last path segment (both lower-cased with `-` and `_` removed; segments under two characters ignored), `redirect-to-root` is not added. An all-301/308 chain is `wanderer/permanent-redirect` (0.9); any other chain is judged by the final status. Examples: `hexdocs.pm/nimble_options` → `nimble-options.hexdocs.pm/`, `e2b.dev/docs` → `docs.e2b.dev/`. `gitter.im/vuejs/vue` → `app.gitter.im/` stays `redirect-to-root`.
+  - **Bot challenges with status 200.** A final 200 HTML page that is a bot challenge, with or without a redirect, gives `unknown/skipped` (confidence 0) and nothing else: no `redirect-to-root`, no `wanderer`, no Step 7 and no séance. Only `vampire/hostile-redirect`, decided before the wall check, still applies. Without a redirect, only a challenge is recognised; a link may point at a sign-in page on purpose. What counts as a challenge is listed under Step 7.
 - Cross-domain redirect: run the parked check on the redirect destination. If the destination matches parked or marketplace patterns: `vampire/hostile-redirect` with confidence 0.85. Otherwise, if **every** hop in the chain was 301 or 308 and the final status is 200: add a `wanderer/permanent-redirect` candidate with confidence 0.60 and continue to Step 7 on the final page. If the chain is not all-301/308: judge by the final response status only (no wanderer candidate).
 
 **Non-redirect final status table**:
@@ -882,6 +888,14 @@ For a 200 response with an HTML content type (including final pages reached via 
 **Soft-404 probe** (`src/check/soft-404.ts`):
 Append a random 20-character alphanumeric segment to the same scheme and host, send a GET request via `guardedFetch`, and compute Shingle Jaccard similarity between the main text of both pages. If the probe also returns 200 and similarity ≥ 0.9, flag as potential `zombie/soft-404` with confidence 0.85.
 
+Soft-404 exceptions: no candidate when `detectWall` finds the page is a sign-in wall (password field, sign-in title or sign-in URL), a cookie consent page or a bot challenge, or when the probe was redirected to a sign-in or consent URL. A site that answers every path with one of these pages says nothing about the linked page.
+
+Bot challenge recognition (`documentWall` in `src/check/soft-404.ts`), used by the soft-404 exception and by Step 6:
+- Always a challenge: a challenge element (`#challenge-form`, `#challenge-running`, `#challenge-stage`, `#cf-challenge-running`, `#cf-please-wait`, `.cf-browser-verification`, `#px-captcha`, `#sec-if-cpt-container`); a script or iframe source containing `/cdn-cgi/challenge-platform/`, `challenges.cloudflare.com` or `captcha-delivery.com`; an inline script containing `_cf_chl_opt` or `__cf_chl_`.
+- A captcha widget (reCAPTCHA, hCaptcha, Turnstile, `#captcha`) is a challenge on an archive.today host, or on a page with fewer than 80 words of body text (`CAPTCHA_PAGE_MAX_WORDS`). A sign-up form with a captcha on a page with real content is not.
+- Challenge wording (`CHALLENGE_TEXT` in the title, such as "Just a moment", "Attention Required", "Client Challenge", "Security check"; `CHALLENGE_HEADING` in the first `h1` or `h2`, such as "One more step") is a challenge only on a page with fewer than 150 words of body text (`CHALLENGE_TEXT_MAX_WORDS`). Interstitials carry a few sentences at most (Imperva's "Pardon Our Interruption" is about 90 words); an article titled "How CAPTCHA works" has hundreds and is checked as usual. Khan Academy's "Client Challenge" page and Cloudflare's "Just a moment..." page have almost no other text and are found.
+- Body words are counted over the first 4,000 characters of visible body text.
+
 **Parked check** (`src/check/parked.ts`):
 Call `dns.resolveNs(etld1)` and compare against the known list of parking nameservers (Sedo, Bodis, ParkingCrew, Above, Afternic, Dan, and others). Also scan the buffered page body for parking signature strings such as "this domain is for sale". If either matches, flag as potential `vampire/parked` with confidence 0.9.
 
@@ -909,6 +923,7 @@ If eligible and allocated, the séance procedure is:
 6. Tokenise each text to lowercase words, build 5-word shingles, compute Jaccard similarity `J`. Drift = `1 − J`. Define `J(empty, empty) = 1`.
 7. Compute séance confidence: `confidence = 0.5 + 0.5 * (drift / 1.0) * closeness` where `closeness = 1 - min(daysDiff, 365) / 365`.
 8. If drift ≥ `seance.driftThreshold` (default 0.6) and no higher-precedence verdict applies: flag as potential `zombie/content-drift`.
+8a. Hijack check (`src/seance/hijack.ts`): when both texts are non-empty, drift ≥ 0.8, the live title and text strongly match one spam category (gambling with the common Indonesian, Turkish, Thai and Vietnamese terms, adult content, pharmacy spam, payday loans) and the archived copy is not about that category, flag `vampire/page-hijacked` with confidence 0.9 and set `evidence.hijack = { category, terms }` (at most five terms, from the term list, never copied from the page). A strong match: at least three distinct terms, at least four matches, at least one match per 200 words, and one term in the title or the first 1,000 characters of the text; longer terms are counted first and their spans blanked, so a phrase is not counted twice. The archived copy is about the category when it has two or more distinct terms of it or one in its title. The check runs in `applySeance`, so it applies to direct links and to same-domain and cross-domain redirects alike, and is rebuilt whenever séance evidence changes.
 9. Store both texts and the word-level diff (from the `diff` package) in `evidence.seance`.
 
 Séance and resurrection code calls `ports.wayback` directly. The production `WaybackClient` (`src/ports/wayback-impl.ts`) takes the process-wide `web.archive.org` slot itself (1 concurrent, 2 s gap, exponential backoff on 429); wrapping its calls in `Scheduler.run('web.archive.org', ...)` as well would wait forever for the slot it already holds.
@@ -942,7 +957,7 @@ Apply the first matching verdict from the candidates collected above:
 5. `alive`
 6. `unknown`
 
-Within the `vampire` verdict, reason codes are prioritised in this order: `domain-available` > `parked` > `hostile-redirect` > `domain-reregistered`.
+Within the `vampire` verdict, reason codes are prioritised in this order: `domain-available` > `parked` > `hostile-redirect` > `page-hijacked` > `domain-reregistered` > `namespace-available`.
 
 If no candidate verdict was set, the result is `alive/ok`.
 
@@ -1332,7 +1347,7 @@ For `zombie/content-drift` with `fix.pinDrift = true`: propose snapshot pin (aut
 
 Live-redirect is also tried for `wanderer` verdicts, but NOT for `zombie/redirect-to-root`.
 
-For `vampire` verdicts: pin to the last Wayback capture before the domain changed hands if one exists (use CDX with `before: rdapRegistrationDate` when the registration date is after the earliest `linkedAt`, otherwise `before: linkedAt`); otherwise propose `unlink` (auto-apply eligible). Vampire fixes are listed first for review in every report format and in any pull request body.
+For `vampire` verdicts: pin to the last Wayback capture before the domain changed hands if one exists (use CDX with `before: rdapRegistrationDate` when the registration date is after the earliest `linkedAt`, otherwise `before: linkedAt`); otherwise propose `unlink` (auto-apply eligible). For `vampire/page-hijacked`, pin the séance capture (`evidence.seance.snapshotTimestamp`), which was checked not to be spam; the live page and the live redirect target are never proposed. Vampire fixes are listed first for review in every report format and in any pull request body.
 
 The Patcher never rewrites a URL to a domain carrying a `vampire` verdict. Remaining candidates are sorted by descending confidence, ties broken by pipeline source order.
 
@@ -1361,6 +1376,7 @@ For unlink (vampire fallback), the patcher replaces the bytes at `nodeRange` wit
 | `domain-reregistered` | 0.9 / 0.6 | verified / unverified |
 | `parked` | 0.9 | NS match or page signature |
 | `hostile-redirect` (parked destination) | 0.85 | destination matched parking check |
+| `page-hijacked` | 0.9 | séance drift ≥ 0.8 and the live page is spam its archived copy was not |
 | `permanent-redirect` (cross-domain, all-301/308) | 0.60 | destination not parked |
 | `http-404` | 1.0 | authoritative |
 | `http-410` | 1.0 | authoritative |
