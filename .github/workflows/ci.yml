@@ -11,6 +11,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # check:docs verifies Evidence commits, so it needs the full history.
+          fetch-depth: 0
 
       - name: Enable corepack
         run: corepack enable
@@ -23,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Doc paths
+        run: pnpm check:docs
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -31,3 +37,43 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+  action-dist:
+    name: Action bundle is up to date and self-contained
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the Action
+        run: pnpm --filter @link-necromancer/action build
+
+      - name: Committed dist/ matches a fresh build
+        run: |
+          git diff --exit-code -- packages/action/dist
+          test -z "$(git status --porcelain -- packages/action/dist)"
+
+      - name: Bundle runs with no node_modules
+        run: |
+          smoke="$(mktemp -d)"
+          cp packages/action/action.yml "$smoke/"
+          cp -R packages/action/dist "$smoke/dist"
+          cd "$smoke"
+          set +e
+          INPUT_MODE=pr GITHUB_EVENT_NAME=push node dist/index.mjs > out.txt
+          code=$?
+          set -e
+          cat out.txt
+          test "$code" -eq 2
+          grep -q '^::error::' out.txt

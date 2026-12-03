@@ -1,0 +1,59 @@
+name: Links
+
+on:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  pr:
+    name: Check links on changed lines
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Blame dates and the base branch's links.lock need the full history.
+          fetch-depth: 0
+
+      - name: Link Necromancer
+        id: necro
+        uses: ./packages/action
+        with:
+          mode: pr
+          lock-check: "true"
+
+      - name: Upload SARIF
+        if: ${{ !cancelled() && steps.necro.outputs.sarif-file != '' }}
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps.necro.outputs.sarif-file }}
+          category: link-necromancer
+
+  patrol:
+    name: Patrol every link and open a Resurrection PR
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Blame dates feed the séance, so the history must be complete.
+          fetch-depth: 0
+
+      - name: Link Necromancer
+        id: necro
+        uses: ./packages/action
+        with:
+          mode: patrol
