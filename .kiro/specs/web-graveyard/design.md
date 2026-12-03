@@ -394,7 +394,7 @@ type ScanEvent = PlanStarted | PlanReady | FindingReceived | FixesReceived | Fix
 export function scanReducer(s: ScanState, e: ScanEvent): ScanState;
 ```
 
-Merge rules: a live finding replaces a saved one for the same key; a saved one never replaces a live one; a repeated identical event is a no-op. `RecallDone` with `want=both` and `seance.ran` calls core `applySeance(finding, seance, WEB_CONFIG)` and records `previousVerdict` when the verdict changes. Until a `Selected` event, `FindingReceived`, `RecallDone` and `SavedLoaded` set `selected` to the top ledger row whenever that row is decided and not `alive`, so the comparison follows the most severe finding; `Selected` always wins, sets `selectedBy: 'user'` and ends the following. `RecallStarted` with `auto: true` counts toward `autoRecalls`, the 25-recall budget.
+Merge rules: a live finding replaces a saved one for the same key; a saved one never replaces a live one; a repeated identical event is a no-op. `RecallDone` with `want=both` and `seance.ran` calls core `applySeance(finding, seance, WEB_CONFIG)` and records `previousVerdict` when the verdict changes. Until a `Selected` event, `FindingReceived`, `RecallDone` and `SavedLoaded` set `selected` to the top ledger row whenever that row is decided and not `alive`, so the comparison follows the most severe finding; `Selected` always wins, sets `selectedBy: 'user'` and ends the following. A `RecallDone` that raises a verdict to `vampire` (with `previousVerdict`) selects that row when the user has not selected one, and the following does not move away from it. `RecallStarted` with `auto: true` counts toward `autoRecalls`, the 25-recall budget, and toward `autoGhostRecalls` when the finding is a ghost.
 
 ### Selectors (`lib/scan/selectors.ts`)
 
@@ -408,7 +408,7 @@ export function pickRecalls(entries: Map<string, Entry>, targets: PlanTarget[], 
 export function nextRecall(queue: string[], selected: string | undefined, entries: Map<string, Entry>): string | undefined;
 ```
 
-`pickRecalls` returns at most `budget` eligible keys (target has `linkedAt`, recall `none` or `queued`, `accept` passes), the most severe first: ledger verdict order, then runs-code, `reRegistrationSignal` desc, `linkedAt` asc, key. `nextRecall` returns the selected key first when its recall is `none` or `queued`, outside the budget.
+`pickRecalls` returns at most `budget` eligible keys (target has `linkedAt`, recall `none` or `queued`, `accept` passes) by `recallGroup` (0: zombie or `reRegistrationSignal`, not a ghost; 1: vampire; 2: ghost; 3: the rest), then ledger verdict order, runs-code, `reRegistrationSignal` desc, `linkedAt` asc, key. `acceptWhileChecking(autoGhostRecalls)` accepts groups 0 and 1, and group 2 while `autoGhostRecalls < LIMITS.recallGhostsWhileChecking` (10). `nextRecall` returns the selected key first when its recall is `none` or `queued`, outside the budget.
 
 ### Controller (`lib/scan/controller.ts`)
 
@@ -418,7 +418,7 @@ export function nextRecall(queue: string[], selected: string | undefined, entrie
 2. Two lanes run side by side until both are empty.
 3. Check lane: a queue of pending targets in plan order. Up to `CHECK_CONCURRENCY = 4` batches decide at once. A batch takes targets in queue order, at most 20, skipping a target whose host key already has 4 undecided targets in flight or in the batch; a target's host slot frees when its `finding` or `unchecked` event arrives, and the batch's slot frees once every target in it has one, while the request stays open for its `fixes` and `fix-timeout` events. Check and recall requests open at once never exceed `ctx.maxOpenRequests`: `openRequestLimit(nextHopProtocol)` is `MAX_OPEN_REQUESTS = 6` (a browser's connections per origin over HTTP/1.1) or 10 over `h2`/`h3`. One place is kept for the recall of the row on screen; checks and the automatic recall share the rest. The scan is done only when every check stream has ended. A new batch waits until it can be as large as the queue allows (the sum over hosts of `min(4, queued)`, capped at 20), unless no batch runs, so requests are not split into small pieces and the request count stays near targets ÷ 20. Each batch reads NDJSON with `lib/scan/ndjson.ts` (buffers partial lines, ignores blank lines, rejects lines over 4 MB) to the end of the stream, past `done`, and dispatches events; failures per Requirement 3.7. When every target is decided, `time-limit` keys are queued once more.
 4. A pending row the user selects (`selectionChanged(ctx)` wakes the controller) moves to the front of the queue and goes out in the next batch, or alone in one extra request when all 4 slots are busy, its host has a free slot and a shared place is free.
-5. Recall lane: one automatic recall at a time. While checks run it takes the most severe decided dead finding (`pickRecalls(…, 1, dead)`), while `autoRecalls < 25`; when the check lane ends it dispatches `recall-queued` with the rest of the budget in the same order and works through it. The row on screen (`state.selected`) is recalled first, whoever chose it: a row the page followed goes in the automatic lane when it is free (counted in the budget while budget remains) and otherwise in the second lane; a row the user selected goes in the second lane, outside the budget, and a recall still running there for a row no longer on screen moves to the automatic lane when that lane is free. Each recall has a 60 s client timeout (20 s for the demo before the saved recall).
+5. Recall lane: one automatic recall at a time. While checks run it takes the first decided finding `acceptWhileChecking` lets through (`pickRecalls(…, 1, acceptWhileChecking(autoGhostRecalls))`), while `autoRecalls < 25`; when the check lane ends it dispatches `recall-queued` with the rest of the budget in the same order and works through it. The row on screen (`state.selected`) is recalled first, whoever chose it: a row the page followed goes in the automatic lane when it is free (counted in the budget while budget remains, and for a ghost while checks run only while ghosts have places left) and otherwise in the second lane; a row the user selected goes in the second lane, outside the budget, and a recall still running there for a row no longer on screen moves to the automatic lane when that lane is free. Each recall has a 60 s client timeout (20 s for the demo before the saved recall).
 
 All requests share the scan's `AbortController`; a batch failure that ends the scan (401, 429, a 4xx) aborts the other batches. Cancel, unmount, route change or a new scan calls `abort()`; the controller checks `signal.aborted` before every send. Resume reuses the plan and token and sends only keys that are neither decided nor unchecked-after-retry.
 
@@ -493,7 +493,7 @@ Behaviour once the core exports exist (names to be reconciled with that spec; se
 
 ### Principles
 
-The mood comes from the content. The old text is warm and steady, the text that replaced it is cold, and text that no longer exists fades once. Typography carries the design. There are no tombstones, gravestones, graves, candles or cemetery scenery, no glow, neon, decorative gradients, card shadows, floating cards or textures. Every styled element has a function:
+The mood comes from the content. On the scan page the old text is warm and steady, the text that replaced it is cold, and text that no longer exists fades once. On the landing page the archived page is a bright white living web page and the same address today is in the dark. Typography carries the design: sans is the tool speaking, serif is only for words a page said. Colour is flat. There are no tombstones, gravestones, graves, candles or cemetery scenery, no glow, neon, gradients, card shadows, floating cards or textures. Every styled element has a function:
 
 | Element | Function |
 |---|---|
@@ -504,6 +504,10 @@ The mood comes from the content. The old text is warm and steady, the text that 
 | Date line | Proven moments in the link's life |
 | Verdict icon + word | Verdict |
 | Thin progress bar in the header | Share of targets decided |
+| White paper layer (landing) | The archived page as it was |
+| Dark layer (landing) | The same address today |
+| Blue handle and date scale (landing) | Where then ends and now begins; the moments it spans |
+| Headline underline in the link colour (landing) | The pitch reads as a link |
 
 ### Fonts (`app/fonts.ts`)
 
@@ -517,30 +521,40 @@ Total font payload stays under 200 KB. Numbers use `tabular-nums`; URLs use `ove
 
 ### Colour tokens (`app/theme.css`)
 
-WCAG 2.x contrast ratios computed for this spec; `tests/theme.test.ts` recomputes them from `theme.css`.
+WCAG 2.x contrast ratios computed for this spec; `tests/theme.test.ts` recomputes them from `theme.css`. The surfaces are the visited-link purple `#551A8B` taken down into night (hue within 12° of it, luminance under 0.04).
 
 | Token | Hex | Use | on `ground` | on `panel` | on `raised` | on `gone-bg` | on `new-bg` |
 |---|---|---|---|---|---|---|---|
-| `ground` | `#0F1113` | Page background | — | — | — | — | — |
-| `panel` | `#15181C` | Ledger and comparison surface | — | — | — | — | — |
-| `raised` | `#1E2227` | Menus, sheets, selected row | — | — | — | — | — |
-| `gone-bg` | `#2A2419` | Background of text no longer on the page | — | — | — | — | — |
-| `new-bg` | `#14222E` | Background of new text | — | — | — | — | — |
-| `ink` | `#E6E4DF` | Tool text, unchanged now text | 14.89 | 14.01 | 12.58 | 12.11 | 12.73 |
-| `muted` | `#A7ABB1` | Secondary text, sources, dates | 8.20 | 7.72 | 6.93 | 6.67 | 7.01 |
-| `then` | `#E8D5AE` | Then text (warm); fade start | 13.12 | 12.35 | 11.09 | 10.67 | 11.22 |
-| `gone` | `#B8A27E` | Fade end for text no longer there | 7.67 | 7.21 | 6.48 | 6.23 | 6.55 |
-| `cold` | `#9CC3E6` | New text, now-side headline | 10.24 | 9.63 | 8.65 | 8.33 | 8.75 |
-| `rule` | `#69727C` | Borders, date line, underlines (non-text, ≥ 3:1) | 3.87 | 3.65 | 3.27 | 3.15 | 3.31 |
-| `focus` | `#F4F4F4` | 2 px focus outline, 2 px `ground` offset | 17.20 | 16.19 | 14.54 | 13.99 | 14.71 |
-| `vampire` | `#FF7A7A` | Vampire icon and word | 7.49 | 7.05 | 6.33 | 6.09 | 6.41 |
-| `ghost` | `#BCC8DA` | Ghost | 11.18 | 10.53 | 9.45 | 9.09 | 9.56 |
-| `zombie` | `#9FD46E` | Zombie | 10.92 | 10.27 | 9.23 | 8.88 | 9.33 |
-| `wanderer` | `#82B6FF` | Wanderer | 9.09 | 8.55 | 7.68 | 7.39 | 7.77 |
-| `alive` | `#F2C14E` | Alive | 11.27 | 10.61 | 9.53 | 9.17 | 9.64 |
-| `unknown` | `#BBB0CC` | Unknown and unchecked | 9.19 | 8.64 | 7.76 | 7.47 | 7.85 |
+| `ground` | `#1B1030` | Page background, the landing's now layer | — | — | — | — | — |
+| `panel` | `#231739` | Ledger and comparison surface | — | — | — | — | — |
+| `raised` | `#2E2147` | Menus, sheets, selected row | — | — | — | — | — |
+| `gone-bg` | `#33241E` | Background of text no longer on the page | — | — | — | — | — |
+| `new-bg` | `#17213F` | Background of new text | — | — | — | — | — |
+| `ink` | `#EEEAF4` | Tool text, unchanged now text | 15.22 | 14.13 | 12.43 | 12.54 | 13.36 |
+| `muted` | `#B9B0CB` | Secondary text, sources, dates | 8.71 | 8.09 | 7.11 | 7.18 | 7.64 |
+| `then` | `#E8D5AE` | Then text (warm); fade start | 12.52 | 11.62 | 10.22 | 10.31 | 10.98 |
+| `gone` | `#BFA884` | Fade end for text no longer there | 7.86 | 7.30 | 6.42 | 6.48 | 6.90 |
+| `cold` | `#A3C6EA` | New text, now-side headline | 10.16 | 9.43 | 8.30 | 8.37 | 8.92 |
+| `rule` | `#8A7BA6` | Borders, date line, underlines (non-text, ≥ 3:1) | 4.70 | 4.36 | 3.84 | 3.87 | 4.12 |
+| `focus` | `#F4F4F4` | 2 px focus outline, 2 px `ground` offset | 16.41 | 15.24 | 13.40 | 13.52 | 14.40 |
+| `link-night` | `#B3BEFF` | Links and the headline underline on the dark ground | 10.08 | 9.36 | 8.23 | 8.31 | 8.84 |
+| `vampire` | `#FF7A7A` | Vampire icon and word | 7.15 | 6.64 | 5.84 | 5.89 | 6.27 |
+| `ghost` | `#BCC8DA` | Ghost | 10.67 | 9.91 | 8.71 | 8.79 | 9.36 |
+| `zombie` | `#9FD46E` | Zombie | 10.41 | 9.67 | 8.50 | 8.58 | 9.14 |
+| `wanderer` | `#82B6FF` | Wanderer | 8.67 | 8.05 | 7.08 | 7.14 | 7.61 |
+| `alive` | `#F2C14E` | Alive | 10.76 | 9.99 | 8.78 | 8.86 | 9.44 |
+| `unknown` | `#BBB0CC` | Unknown and unchecked | 8.76 | 8.14 | 7.16 | 7.22 | 7.69 |
 
-Every foreground token passes 4.5:1 on every surface, and both ends of the fade pass, so every frame between them passes. Primary buttons use `ground` text on `ink` (14.89). Verdict colours are used only for their verdict; `unknown` is a neutral grey-lilac so undecided links never look dead.
+The white page of the landing wipe has its own tokens, measured on `paper`:
+
+| Token | Hex | Use | on `paper` |
+|---|---|---|---|
+| `paper` | `#FFFFFF` | The archived page | — |
+| `paper-ink` | `#14121A` | Its text; the grip's border while focused | 18.56 |
+| `paper-muted` | `#5B5866` | Its archive line and large date | 6.92 |
+| `link` | `#0000EE` | The browser's link blue: links on paper, the wipe handle | 9.40 |
+
+Every foreground token passes 4.5:1 on every surface it is used on, and both ends of the fade pass, so every frame between them passes. Primary buttons use `ground` text on `ink` (15.22). Verdict colours keep their values and are used only for their verdict; `unknown` is a neutral grey-lilac so undecided links never look dead.
 
 ### Type scale
 
@@ -553,7 +567,11 @@ Every foreground token passes 4.5:1 on every surface, and both ends of the fade 
 | `text-base` | 16 px / 1.5 | sans | Tool text |
 | `text-quote` | 18 px / 1.65 | serif | Then and now page text, max 68 characters per line |
 | `text-lg` | 20 px / 1.4 | serif 600 | Comparison sentence |
-| `text-xl` | 25 px / 1.3 | sans 600 | Scan page title |
+| `text-xl` | 25 px / 1.3 | sans 600 | Scan page title, landing section headings |
+| `text-title` | 26 px / 1.25 | serif 600 | Landing: the archived page's title |
+| `text-2xl` | 32 px / 1.2 | sans 600 | Landing: the hijacker's quote, census totals |
+| `text-display-sm` | 44 px / 1.1 | sans 600 | Landing: the headline below 768 px, the large dates |
+| `text-display` | 72 px / 1.05 | sans 600 | Landing: the headline |
 
 Spacing uses Tailwind steps `1 2 3 4 6 8 12 16`. Radius 4 px on controls, 0 on panels. Panels are separated by `rule` borders, never shadows.
 
@@ -594,15 +612,33 @@ Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Pending 12  [File
 ### Landing (`/`)
 
 ```
-Link Necromancer
-Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.
+[vampire] Link Necromancer                         Open the demo scan   Source on GitHub
+Links die quietly.                      (72 px sans 600, underlined in link-night)
+Link Necromancer shows what the page said when you linked it, and brings it back.
 [ https://github.com/owner/repo            ] [Scan]
-[featured comparison: header with "A popular interview guide on GitHub linked this page on 2 April 2017.",
- then | now as 60-word excerpts, date line, evidence]
-Checked 3 December 2026. Open the full demo scan
+A popular interview guide on GitHub linked this page on 20 September 2017.
+http://blog.example.com/…                (monospace, plain text)
+┌ white paper (then) ──────────────┃──────────── dark (now) ───────────────┐
+│ Archived title (serif 600)       ┃  The page now shows …  (cold, sans)   │
+│ about 60 words (serif) …         ●  “Hijacker's quote” (32 px sans 600)  │
+│ Archived by the Wayback Machine  ┃                                       │
+└──────────────────────────────────┃───────────────────────────────────────┘
+──────────────────────────────────┼────────────────────────────────────────
+Linked 20 September 2017   Archived 11 August 2018       Checked 3 December 2026
+What happened to the page   (four rows: 48 px glyph, word, sentence)
+It writes the repair        (two-line diff, "Nothing else in the file changes.")
+Use it where your links are (command line, GitHub Action, MCP server and Kiro Power)
+[census totals, only when demo/census.json holds a published census]
+footer
 ```
 
-The second line, the pitch, is the only prose. The form comes before the comparison so a visitor sees at once that they can scan: at 1280 × 800 the form and the first lines of both sides fit in the first screen (`py-8`, `gap-6`), and at 375 × 812 the form does. On this page each side shows an excerpt of about 60 words (`lib/compare/excerpt.ts`, cut at the end of a word, marks kept, an ellipsis when text was left out) with no inner scroll area and no tab stop. Below 768 px the featured comparison stacks. Nothing else is on the page apart from a one-line footer with the source link and licence.
+`components/landing/TimeWipe.tsx` is the page's one object. The frame (`h-[27rem]` from 768 px, `h-[34rem]` below) holds two absolutely placed layers of the same size: the then layer (`paper`, `paper-ink`, the archived title from the séance's `archiveTitle`, about 60 words through `lib/compare/excerpt.ts`, and "Archived by the Wayback Machine on `<date>`"), and the now layer (`ground`, the now statement's headline in `cold`, the quote of at most 14 words in `text-2xl` sans 600). The CSS variable `--cut` is the share of the frame that shows then; the then layer is clipped with `clip-path: inset(0 calc(100% - var(--cut)) 0 0)` and the now layer with `inset(0 0 0 var(--cut))`. Then text sits in the left half and now text in the right half, so both read with the cut in the middle; the free half of each layer carries its date in `text-display-sm`, `aria-hidden`. Below 768 px the cut runs across (`inset(0 0 calc(100% - var(--cut)) 0)` and `inset(var(--cut) 0 0 0)`), then above now, and the then text is clamped to five lines.
+
+The control is one `<input type="range" min="0" max="100">` labelled "Drag through time" (visually hidden label), transparent over the frame and the scale from 768 px and over the scale only below, with `touch-action: pan-y` so vertical swipes still scroll the page. `aria-valuetext` comes from `wipeValueText` (`lib/landing/story.ts`): "The page as archived on …", "The address as checked on …", or "Left n%: the page on …. Right m%: the address on …". `aria-describedby` points at the date scale, an `<ol>` of `<time>` items built by `wipeStory` from the saved data (the target's `linkedAt`, the then side's capture, `checkedAt`). The drawn handle is a 2 px `link` line through the frame and a 44 px `link` grip with a `paper` border; while the input has keyboard focus the grip's border turns `paper-ink` and it gets the 2 px `focus` outline, so the indicator shows on white and on the dark ground.
+
+Until script runs, `--cut` comes from `globals.css`: 50% by default, 0% for `.time-wipe[data-intro="pending"]` inside `@media (scripting: enabled) and (prefers-reduced-motion: no-preference)`. The server HTML has no inline `--cut`, so without JavaScript, or with reduced motion, the handle stands in the middle. All text is in the server HTML and the accessibility tree in the order then, now.
+
+The repair (`components/landing/RepairDiff.tsx`) comes from `featuredRepair`: the finding's own first replacing fix, or for `page-hijacked` the snapshot pin core's resurrection gives (the séance capture, `https://web.archive.org/web/<timestamp>/<url>`, confidence at most 0.9, `source: "snapshot-pin"`). The removed line uses `gone` on `gone-bg` and the added line `cold` on `new-bg`, as in the runs. The census section (`components/landing/CensusTotals.tsx`) renders only when `loadCensus(join(process.cwd(), "demo/census.json"))` returns a value: version 1, a real date, whole non-negative counts, at least one repository scanned and one link checked, and no part larger than its whole. It shows links checked, dead, vampire and repositories with a dead link, with the census date and "`<scanned>` of `<repos>`" repositories. The sections are left aligned with different shapes: a ruled list, a diff panel, an indented list, a row of totals. No all-caps labels, no small label above a heading, no arrows in button text, no middle dots joining facts, no emoji. Nothing else is on the page apart from the one-line footer with the source link and licence.
 
 ### Verdict icons (`components/icons/VerdictIcon.tsx`)
 
@@ -619,7 +655,9 @@ The second line, the pitch, is the only prose. The form comes before the compari
 
 ### Motion
 
-One motion only. In `TextSide`, `removed` runs get `class="run-gone"` and `added` runs get `class="run-new"` (`cold` on `new-bg`, solid `rule` underline, no animation). Each marked run starts with a visually hidden prefix, "no longer on the page:" or "new:", and the comparison shows a one-line legend ("dashed underline: no longer on the page · solid underline: new"). The CSS lives in `app/theme.css`:
+Two motions only: the fade on the scan page and the landing wipe's one handle movement.
+
+The fade: in `TextSide`, `removed` runs get `class="run-gone"` and `added` runs get `class="run-new"` (`cold` on `new-bg`, solid `rule` underline, no animation). Each marked run starts with a visually hidden prefix, "no longer on the page:" or "new:", and the comparison shows a one-line legend ("dashed underline: no longer on the page · solid underline: new"). The CSS lives in `app/theme.css`:
 
 ```css
 .run-gone { color: var(--color-gone); background: var(--color-gone-bg); text-decoration: underline dashed var(--color-rule); }
@@ -630,6 +668,8 @@ One motion only. In `TextSide`, `removed` runs get `class="run-gone"` and `added
 ```
 
 `Comparison` is keyed by `key + ':' + openCount`, so the fade plays once each time a comparison opens and not when the same comparison re-renders. There are no transitions on rows, panels, sheets, counters or the progress bar. Rows inserted above the viewport rely on `overflow-anchor: auto` so the reading position holds.
+
+The handle movement (`lib/landing/intro.ts`, driven by `TimeWipe`): 400 ms after load, `--cut` goes once from 0% (all now, dark) to 50% in 900 ms with an ease-out cubic, set inline on each animation frame, so the white page comes back over the dark one. A `pointerdown`, `keydown`, `wheel` or `touchstart` anywhere, or a change of the input, stops it where it is (at 50% when it had not started). With `prefers-reduced-motion: reduce` it does not run and the cut stays at 50%; without JavaScript the CSS default of 50% holds. It uses no CSS animation or transition, so `theme.css` and `globals.css` still hold only the fade.
 
 ### Keyboard
 
@@ -654,7 +694,7 @@ One motion only. In `TextSide`, `removed` runs get `class="run-gone"` and `added
 5. **Ledger order and counts**: rows follow Requirement 4.2; each entry appears once; counters equal row counts per verdict; decided + unchecked + pending = target count. Validates 4.2, 4.5.
 6. **Never dead by default**: `unknown` entries and unchecked targets are never counted in, coloured as, or given the icon of a dead verdict, and their now statement never says "Nothing". Validates 4.7, 5.6.
 7. **Selection follows the top row**: for any event sequence without a `Selected` event, after each event `selected` is the top ledger row when that row is decided and not `alive`, and is unset otherwise. Validates 4.4.
-8. **Recall selection**: `pickRecalls` returns at most `budget` keys, only eligible ones, most severe first in the stated order; `recallMode` is `both` iff `httpStatus === 200`; `nextRecall` returns the selected key first when it needs a recall; the row on screen starts its recall before any other waiting recall; at most one automatic and one on-screen recall are in flight. Validates 7.1–7.3.
+8. **Recall selection**: `pickRecalls` returns at most `budget` keys, only eligible ones, in the stated group order; `recallMode` is `both` iff `httpStatus === 200`; `nextRecall` returns the selected key first when it needs a recall; the row on screen starts its recall before any other waiting recall; at most one automatic and one on-screen recall are in flight. Validates 7.1–7.3.
 9. **Alignment fidelity**: for any two strings, if `alignTexts` returns `aligned`, joining the then runs gives the then text exactly, joining the now runs gives the now text exactly, the then side has no `added` runs, the now side has no `removed` runs, and the sequences of `same` runs are equal on both sides. Validates 5.3, 5.4.
 10. **Date line honesty**: every moment comes from a present input value with its exact date; removing an input removes only its moment; groups are in date order with no two groups on one day; `domain-changed` appears only when `reRegistrationSignal` is true and `rdapRegistrationDate` is present. Validates 6.1–6.4.
 11. **No record, only with proof**: `noArchiveRecord` is false whenever the archive status is `unavailable`, a capture exists, or the verdict is not dead. Validates 8.5.

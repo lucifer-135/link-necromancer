@@ -26,3 +26,19 @@
     display: none;
   }
 }
+
+/*
+ * The landing wipe (components/landing/TimeWipe.tsx). --cut is the share of
+ * the frame that shows the page then. Without script, or with reduced
+ * motion, the cut stands in the middle; with script it starts in the dark
+ * until the component moves it once. The component then sets --cut inline.
+ */
+.time-wipe {
+  --cut: 50%;
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .time-wipe[data-intro="pending"] {
+    --cut: 0%;
+  }
+}

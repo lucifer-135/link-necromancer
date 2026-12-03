@@ -10,21 +10,32 @@
 @theme {
   --color-*: initial;
 
-  /* Surfaces */
-  --color-ground: #0F1113;
-  --color-panel: #15181C;
-  --color-raised: #1E2227;
-  --color-gone-bg: #2A2419;
-  --color-new-bg: #14222E;
+  /*
+   * Surfaces: the colour of a visited link (#551A8B) taken down into night,
+   * with a panel and a raised step of the same hue.
+   */
+  --color-ground: #1B1030;
+  --color-panel: #231739;
+  --color-raised: #2E2147;
+  --color-gone-bg: #33241E;
+  --color-new-bg: #17213F;
 
-  /* Text and lines */
-  --color-ink: #E6E4DF;
-  --color-muted: #A7ABB1;
+  /* Text and lines on the night surfaces */
+  --color-ink: #EEEAF4;
+  --color-muted: #B9B0CB;
   --color-then: #E8D5AE;
-  --color-gone: #B8A27E;
-  --color-cold: #9CC3E6;
-  --color-rule: #69727C;
+  --color-gone: #BFA884;
+  --color-cold: #A3C6EA;
+  --color-rule: #8A7BA6;
   --color-focus: #F4F4F4;
+  /* Links on the night ground: a light tint of the browser's link blue */
+  --color-link-night: #B3BEFF;
+
+  /* The white page: an archived page as it was, with the browser's own link blue */
+  --color-paper: #FFFFFF;
+  --color-paper-ink: #14121A;
+  --color-paper-muted: #5B5866;
+  --color-link: #0000EE;
 
   /* Verdicts: each colour is used only for its own verdict */
   --color-vampire: #FF7A7A;
@@ -50,6 +61,15 @@
   --text-xl: 1.5625rem;
   --text-xl--line-height: 1.3;
   --text-xl--font-weight: 600;
+  /* Landing only: the archived page's title, the hijacker's quote and big dates, the headline */
+  --text-title: 1.625rem;
+  --text-title--line-height: 1.25;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.2;
+  --text-display-sm: 2.75rem;
+  --text-display-sm--line-height: 1.1;
+  --text-display: 4.5rem;
+  --text-display--line-height: 1.05;
 
   /* Quoted page text: at most 68 characters per line (max-w-quote) */
   --container-quote: 68ch;

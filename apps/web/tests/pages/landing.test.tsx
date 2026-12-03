@@ -1,11 +1,13 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { savedLabel } from "../../components/LedgerRow";
-import { checkedLine, featuredHeading, loadFeaturedLink, validateFeatured, validateSavedScan } from "../../lib/scan/demo";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { forLanding } from "../../lib/compare/comparison";
+import { featuredRepair } from "../../lib/landing/story";
+import { featuredHeading, loadFeaturedLink, validateFeatured, validateSavedScan } from "../../lib/scan/demo";
 
 const redirect = vi.hoisted(() =>
   vi.fn((path: string): never => {
@@ -19,10 +21,11 @@ const { default: Home } = await import("../../app/page");
 const webDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const saved = validateSavedScan(JSON.parse(readFileSync(join(webDir, "demo/saved-scan.json"), "utf8")));
 const link = validateFeatured(JSON.parse(readFileSync(join(webDir, "demo/featured.json"), "utf8")));
-const featured = loadFeaturedLink(link);
+const featured = forLanding(loadFeaturedLink(link));
 
 const PITCH = "Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.";
 const SECRET = "s".repeat(48);
+const REPO = "octocat/link-necromancer";
 
 async function landing(params: Record<string, string | string[] | undefined> = {}): Promise<string> {
   const element: ReactElement = await Home({ searchParams: Promise.resolve(params) });
@@ -35,6 +38,19 @@ function scansOn(): void {
 }
 
 const escapeHtml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+function order(html: string, parts: string[]): void {
+  let last = -1;
+  for (const p of parts) {
+    const i = html.indexOf(p, last + 1);
+    expect(i, p).toBeGreaterThan(last);
+    last = i;
+  }
+}
+
+const tmp = mkdtempSync(join(tmpdir(), "landing-page-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 beforeEach(() => {
   vi.unstubAllEnvs();
@@ -46,116 +62,160 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe("landing page /", () => {
-  it("puts the name, the pitch, the form, then the featured comparison, its checked line and the demo link", async () => {
+  it("puts the header, the headline, the rest of the pitch, the form, the wipe, then the sections and the footer", async () => {
     scansOn();
     const html = await landing();
-    const at = (s: string) => {
-      const i = html.indexOf(s);
-      expect(i, s).toBeGreaterThanOrEqual(0);
-      return i;
-    };
-    const name = at(">Link Necromancer</h1>");
-    const pitch = at(PITCH);
-    const form = at("<form");
-    const heading = at(escapeHtml(featuredHeading(link)));
-    const line = at(escapeHtml(checkedLine(link)));
-    const demo = at(">Open the full demo scan</a>");
-    expect(name).toBeLessThan(pitch);
-    expect(pitch).toBeLessThan(form);
-    expect(form).toBeLessThan(heading);
-    expect(heading).toBeLessThan(line);
-    expect(line).toBeLessThan(demo);
+    order(html, [
+      "<header",
+      ">Link Necromancer<",
+      ">Open the demo scan</a>",
+      "</header>",
+      ">Links die quietly.</h1>",
+      ">Link Necromancer shows what the page said when you linked it, and brings it back.</p>",
+      "<form",
+      escapeHtml(featuredHeading(link)),
+      "8 Things You Need to Know Before a System Design Interview",
+      escapeHtml(featured.now.statement.headline),
+      ">What happened to the page</h2>",
+      ">It writes the repair</h2>",
+      ">Use it where your links are</h2>",
+      "<footer",
+    ]);
   });
 
-  it("states the pitch once, word for word, and no other marketing prose", async () => {
+  it("states the pitch once, word for word, as the headline and the line after it", async () => {
     const html = await landing();
-    expect(html.split(PITCH).length - 1).toBe(1);
-    // One <h1>, the comparison heading as the only <h2>, and no other sections.
+    expect(html.match(/<h1[^>]*>([^<]*)<\/h1>\s*<p[^>]*>([^<]*)<\/p>/)?.slice(1).join(" ")).toBe(PITCH);
+    expect(text(html).split("Links die quietly.").length - 1).toBe(1);
     expect(html.match(/<h1/g)?.length).toBe(1);
-    expect(html.match(/<h2/g)?.length).toBe(1);
-    expect(html.match(/<section aria-labelledby/g)?.length).toBe(1);
-    expect(html.match(/<footer/g)?.length).toBe(1);
-    expect(html).not.toMatch(/<(img|video|canvas|ul class="[^"]*feature)/);
   });
 
-  it("features a real link without naming its repository, with the date it was linked", async () => {
+  it("underlines the whole headline like a link, thick, in the link colour", async () => {
     const html = await landing();
-    expect(featuredHeading(link)).toMatch(/^A popular interview guide on GitHub linked this page on \d{1,2} [A-Z][a-z]+ \d{4}\.$/);
-    expect(html).toContain(`<h2 id="comparison-heading" tabindex="-1" class="max-w-quote font-serif text-lg text-ink">${escapeHtml(featuredHeading(link))}</h2>`);
+    const h1 = /<h1 class="([^"]*)"/.exec(html)?.[1] ?? "";
+    for (const c of ["underline", "decoration-link-night", "font-semibold", "text-display"]) expect(h1.split(" ")).toContain(c);
+    expect(h1).toMatch(/decoration-\[?\d/);
+  });
+
+  it("shows the product name with the vampire glyph in the header", async () => {
+    const html = await landing();
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(header).toMatch(/<svg[^>]*class="[^"]*text-vampire[^"]*"[^>]*aria-hidden="true"/);
+    expect(header).toContain(">Link Necromancer<");
+  });
+
+  it("features a real link without naming its repository, with the address as plain text", async () => {
+    const html = await landing();
+    expect(featuredHeading(link)).toBe("A popular interview guide on GitHub linked this page on 20 September 2017.");
+    expect(html).toContain(escapeHtml(featured.header.url));
     for (const name of [link.repo.owner, link.repo.repo, link.plan.occurrences[0].file]) expect(html).not.toContain(name);
   });
 
-  it("quotes the first words of the hijacked page as plain text after the now sentence", async () => {
-    const html = await landing();
-    const quote = featured.now.statement.quote;
-    expect(link.finding.reasonCode).toBe("page-hijacked");
-    expect(quote).toBe("Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025");
-    const sentence = html.indexOf(escapeHtml(featured.now.statement.headline));
-    const quoted = html.indexOf(`“${escapeHtml(quote ?? "")}”`);
-    expect(sentence).toBeGreaterThanOrEqual(0);
-    expect(quoted).toBeGreaterThan(sentence);
-    // Plain text: no element starts inside the quotation marks.
-    expect(html.slice(quoted, html.indexOf("”", quoted))).not.toContain("<");
-  });
-
-  it("leaves out what a first-time visitor cannot use: Changed from, the redirect row and the drift marks", async () => {
-    const html = await landing();
-    // The full comparison (the scan page) has all three.
-    expect(featured.header.changedFrom).toBeDefined();
-    expect(featured.evidence.some((l) => l.label === "Redirect")).toBe(true);
-    expect(html).not.toContain("Changed from");
-    expect(html).not.toContain(">Redirect<");
-    expect(html).not.toMatch(/mark for|marks:|strong drift/);
-    expect(html).toContain("100% of the text changed<");
-  });
-
-  it("renders the featured comparison from the saved file on the server, labelled saved", async () => {
-    const html = await landing();
-    expect(featured.then.kind).toBe("text");
-    expect(html).toContain(">Then</span>");
-    expect(html).toContain(">Now</span>");
-    expect(html).toContain(escapeHtml(featured.header.reason));
-    expect(html).toContain(escapeHtml(savedLabel({ source: "saved", savedAt: link.savedAt }) ?? "Saved"));
-    expect(html).not.toContain("Today");
-    expect(html).toContain(`<ol aria-label="Dates in this link`);
-  });
-
-  it("shows a short excerpt of each side, cut at a word with an ellipsis, and no inner scrollbar", async () => {
-    const html = await landing();
-    const sides = [...html.matchAll(/<div role="region" aria-label="(Then|Now)"[^>]*>/g)].map((m) => m[0]);
-    expect(sides).toHaveLength(2);
-    for (const s of sides) {
-      expect(s).not.toContain("overflow-y-auto");
-      expect(s).not.toContain("max-h-");
-      expect(s).not.toContain("tabindex");
-    }
-    expect(html).not.toContain("Show all");
-    if (featured.then.kind === "text" && featured.then.text.split(/\s+/).length > 60) expect(html).toContain("…");
-  });
-
-  it("never makes a hijacked page's address clickable; the archived copy stays a link", async () => {
+  it("never makes the hijacked page's address clickable", async () => {
     const html = await landing();
     const host = new URL(link.plan.targets[0].url).hostname;
-    if (featured.header.verdict === "vampire") {
-      for (const m of html.matchAll(/href="([^"]*)"/g)) {
-        const href = m[1].replaceAll("&amp;", "&");
-        if (href.startsWith("/")) continue;
-        expect(new URL(href).hostname, href).not.toBe(host);
-      }
+    expect(featured.header.verdict).toBe("vampire");
+    for (const m of html.matchAll(/href="([^"]*)"/g)) {
+      const href = m[1].replaceAll("&amp;", "&");
+      if (href.startsWith("/")) continue;
+      expect(new URL(href).hostname, href).not.toBe(host);
     }
-    if (featured.then.kind === "text") expect(html).toMatch(/href="https:\/\/web\.archive\.org\/web\/[^"]+"[^>]*>Archived copy/);
   });
 
-  it("links the demo scan to the saved repository's scan page", async () => {
+  it("drags through time with one native range input, and puts the dates on its scale", async () => {
     const html = await landing();
-    const { owner, repo } = saved.plan.repo;
-    expect(html).toContain(`href="/scan/${owner}/${repo}"`);
+    expect(html.match(/<input[^>]*type="range"/g)).toHaveLength(1);
+    expect(html).toMatch(/<label[^>]*>Drag through time<\/label>/);
+    for (const d of ["Linked 20 September 2017", "Archived 11 August 2018", "Checked 3 December 2026"]) expect(html).toContain(d);
+    // The scale replaces the separate date line on this page.
+    expect(html).not.toContain(`<ol aria-label="Dates in this link&#x27;s life" style`);
+    expect(html).not.toContain("Open the full demo scan");
   });
 
-  it("works with scans off: the comparison stays, Scan is disabled and the message is beside it", async () => {
+  it("quotes the hijacker's first words after the plain sentence, as plain text", async () => {
+    const html = await landing();
+    const quote = featured.now.statement.quote ?? "";
+    expect(quote).toBe("Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025");
+    order(html, [escapeHtml(featured.now.statement.headline), `“${escapeHtml(quote)}”`]);
+  });
+
+  it("names the four verdicts, each with its glyph in its colour and one sentence from the product", async () => {
+    const html = await landing();
+    const start = html.indexOf(">What happened to the page</h2>");
+    const section = html.slice(start, html.indexOf("</section>", start));
+    const sentences = {
+      vampire: "The domain is buyable, changed owner after the link was added, is parked, or redirects to an unrelated or hostile site.",
+      ghost: "The resource is gone (404, 410, DNS NXDOMAIN).",
+      zombie:
+        "The page answers 200 but is dead inside: a soft-404 page, a deep link that now lands on the home page, content that has drifted since the link was added, or a missing #fragment.",
+      wanderer: "A permanent redirect or an http-to-https upgrade on the same domain.",
+    };
+    order(section, ["Vampire", "Ghost", "Zombie", "Wanderer"]);
+    for (const [verdict, sentence] of Object.entries(sentences)) {
+      expect(section).toMatch(new RegExp(`<svg[^>]*width="(4[0-9]|5[0-9])"[^>]*class="[^"]*text-${verdict}`));
+      expect(section.replace(/<[^>]+>/g, "")).toContain(sentence);
+    }
+    expect(section).not.toMatch(/text-(alive|unknown)/);
+  });
+
+  it("shows the repair as a two-line diff: the old address removed and the archived copy added", async () => {
+    const html = await landing();
+    const repair = featuredRepair(link);
+    expect(repair).toBeDefined();
+    const start = html.indexOf(">It writes the repair</h2>");
+    const section = html.slice(start, html.indexOf("</section>", start));
+    const lines = [...section.matchAll(/<(?:del|ins)[^>]*>(.*?)<\/(?:del|ins)>/g)].map((m) => text(m[1]).trim());
+    expect(lines).toEqual([`- ${repair?.removed}`, `+ ${repair?.fix.url}`]);
+    expect(section).toContain("Nothing else in the file changes.");
+    expect(section).not.toContain("href=");
+  });
+
+  it("lists where to use it, linking each folder only when NEXT_PUBLIC_ACTION_REPO is set", async () => {
+    const without = await landing();
+    const start = without.indexOf(">Use it where your links are</h2>");
+    const section = without.slice(start, without.indexOf("</section>", start));
+    order(section, ["necro scan", "GitHub Action", "MCP server", "Kiro Power"]);
+    expect(section).not.toContain("href=");
+
+    vi.stubEnv("NEXT_PUBLIC_ACTION_REPO", REPO);
+    const html = await landing();
+    for (const folder of ["packages/cli", "packages/action", "packages/mcp", "powers/link-necromancer"])
+      expect(html).toContain(`href="https://github.com/${REPO}/tree/HEAD/${folder}"`);
+  });
+
+  it("leaves the census out when demo/census.json does not exist", async () => {
+    vi.spyOn(process, "cwd").mockReturnValue(join(tmp, "no-census"));
+    const html = await landing();
+    expect(html).not.toContain("census");
+    expect(html).not.toContain("Measured");
+  });
+
+  it("shows three or four census totals with the date and the sample size when demo/census.json holds them", async () => {
+    const root = join(tmp, "with-census");
+    mkdirSync(join(root, "demo"), { recursive: true });
+    const census = {
+      censusVersion: 1,
+      date: "2027-01-15",
+      sample: { repos: 10, scanned: 8, failed: 2, method: "Test sample.", selectedAt: "2027-01-14" },
+      totals: { checked: 4321, dead: 37, byVerdict: { vampire: 3 }, reposWithDead: 6 },
+    };
+    writeFileSync(join(root, "demo", "census.json"), JSON.stringify(census));
+    vi.spyOn(process, "cwd").mockReturnValue(root);
+    const html = await landing();
+    const start = html.indexOf("<section aria-labelledby=\"census-heading\"");
+    expect(start).toBeGreaterThan(-1);
+    const section = text(html.slice(start, html.indexOf("</section>", start)));
+    for (const n of ["4,321", "37", "3", "6"]) expect(section).toContain(n);
+    expect(section).toContain("15 January 2027");
+    expect(section).toContain("8 of 10");
+    expect(html.indexOf("census-heading")).toBeGreaterThan(html.indexOf(">Use it where your links are</h2>"));
+  });
+
+  it("works with scans off: the wipe stays, Scan is disabled and the message is beside it", async () => {
     const html = await landing();
     expect(html).toContain(escapeHtml(featuredHeading(link)));
     expect(html).toMatch(/<button type="submit" disabled=""/);
@@ -166,7 +226,6 @@ describe("landing page /", () => {
     scansOn();
     const html = await landing();
     expect(html).toMatch(/<button type="submit"[^>]*>Scan<\/button>/);
-    expect(html).not.toMatch(/<button type="submit" disabled/);
     expect(html).not.toContain("Scans are off");
     expect(html).not.toContain(SECRET);
     expect(html).not.toContain("ghp_landingTestToken");
@@ -192,30 +251,48 @@ describe("landing page /", () => {
     expect(html).toContain('value="https://github.com/octocat/missing-repo"');
   });
 
+  it("links the demo scan in the header to the saved repository's scan page", async () => {
+    const html = await landing();
+    const { owner, repo } = saved.plan.repo;
+    expect(html).toMatch(new RegExp(`<a href="/scan/${owner}/${repo}"[^>]*>Open the demo scan</a>`));
+  });
+
   it("links the source only when NEXT_PUBLIC_ACTION_REPO names a valid repository", async () => {
     const without = await landing();
     expect(without).toContain("Apache-2.0");
     expect(without).not.toContain('href="https://github.com/');
-    vi.stubEnv("NEXT_PUBLIC_ACTION_REPO", "octocat/link-necromancer");
+    expect(without).not.toContain("Source on GitHub");
+    vi.stubEnv("NEXT_PUBLIC_ACTION_REPO", REPO);
     const withRepo = await landing();
-    expect(withRepo).toContain('href="https://github.com/octocat/link-necromancer"');
+    expect(withRepo).toMatch(new RegExp(`<a href="https://github.com/${REPO}"[^>]*>Source on GitHub</a>`));
     vi.stubEnv("NEXT_PUBLIC_ACTION_REPO", "-bad/x");
     expect(await landing()).not.toContain('href="https://github.com/');
   });
 
-  it("uses only design tokens: no gradients, shadows, glows or blur", async () => {
+  it("keeps the page flat and plain: no gradients, shadows, capitals labels, arrows, joining dots or emoji", async () => {
     const html = await landing();
-    expect(html).not.toMatch(/gradient|shadow|glow|blur|drop-shadow/i);
+    expect(html).not.toMatch(/gradient|shadow|glow|blur|uppercase|tracking-/i);
+    expect(text(html)).not.toMatch(/[→←↗·•]|->/);
+    expect(text(html)).not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(html).not.toMatch(/tombstone|grave|cemetery|coffin/i);
     const source = readFileSync(join(webDir, "app/page.tsx"), "utf8");
     expect(source).not.toMatch(/gradient|shadow|glow|blur|#[0-9a-f]{3,6}\b/i);
   });
 
-  it("sends only the rendered comparison to the browser, not the saved file", () => {
+  it("sets the tool's words in sans and only the page's own words in serif", async () => {
+    const html = await landing();
+    const serif = [...html.matchAll(/<(\w+)[^>]*class="[^"]*font-serif[^"]*"[^>]*>(.*?)<\/\1>/g)].map((m) => text(m[2]).trim());
+    expect(serif.length).toBeGreaterThan(0);
+    const archive = link.finding.evidence.seance?.archiveText ?? "";
+    const title = link.finding.evidence.seance?.archiveTitle ?? "";
+    for (const s of serif) expect(title === s || archive.startsWith(s.replace(/…$/, "")), s).toBe(true);
+  });
+
+  it("sends only the rendered page to the browser, not the saved files", () => {
     const page = readFileSync(join(webDir, "app/page.tsx"), "utf8");
     expect(page).not.toContain('"use client"');
     expect(page).toMatch(/export const dynamic = "force-dynamic"/);
-    // No client component imports the saved file statically.
-    for (const file of ["components/RepoForm.tsx", "components/ActionInstall.tsx", "components/ScanScreen.tsx"]) {
+    for (const file of ["components/RepoForm.tsx", "components/ActionInstall.tsx", "components/ScanScreen.tsx", "components/landing/TimeWipe.tsx"]) {
       const source = readFileSync(join(webDir, file), "utf8");
       expect(source, file).not.toMatch(/^import[^;]*saved-scan\.json/m);
       expect(source, file).not.toMatch(/^import[^;]*featured\.json/m);

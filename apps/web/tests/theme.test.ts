@@ -60,33 +60,71 @@ function blockAt(css: string, start: number): { body: string; end: number } {
 
 const SURFACES = ["ground", "panel", "raised", "gone-bg", "new-bg"] as const;
 
+// The night ground: the visited-link purple #551A8B taken down to night, with a panel and a raised step of the same hue.
 const DESIGN: Record<string, { hex: string; ratios?: number[]; floor?: number }> = {
-  ground: { hex: "#0F1113" },
-  panel: { hex: "#15181C" },
-  raised: { hex: "#1E2227" },
-  "gone-bg": { hex: "#2A2419" },
-  "new-bg": { hex: "#14222E" },
-  ink: { hex: "#E6E4DF", ratios: [14.89, 14.01, 12.58, 12.11, 12.73], floor: 4.5 },
-  muted: { hex: "#A7ABB1", ratios: [8.2, 7.72, 6.93, 6.67, 7.01], floor: 4.5 },
-  then: { hex: "#E8D5AE", ratios: [13.12, 12.35, 11.09, 10.67, 11.22], floor: 4.5 },
-  gone: { hex: "#B8A27E", ratios: [7.67, 7.21, 6.48, 6.23, 6.55], floor: 4.5 },
-  cold: { hex: "#9CC3E6", ratios: [10.24, 9.63, 8.65, 8.33, 8.75], floor: 4.5 },
-  rule: { hex: "#69727C", ratios: [3.87, 3.65, 3.27, 3.15, 3.31], floor: 3 },
-  focus: { hex: "#F4F4F4", ratios: [17.2, 16.19, 14.54, 13.99, 14.71], floor: 3 },
-  vampire: { hex: "#FF7A7A", ratios: [7.49, 7.05, 6.33, 6.09, 6.41], floor: 4.5 },
-  ghost: { hex: "#BCC8DA", ratios: [11.18, 10.53, 9.45, 9.09, 9.56], floor: 4.5 },
-  zombie: { hex: "#9FD46E", ratios: [10.92, 10.27, 9.23, 8.88, 9.33], floor: 4.5 },
-  wanderer: { hex: "#82B6FF", ratios: [9.09, 8.55, 7.68, 7.39, 7.77], floor: 4.5 },
-  alive: { hex: "#F2C14E", ratios: [11.27, 10.61, 9.53, 9.17, 9.64], floor: 4.5 },
-  unknown: { hex: "#BBB0CC", ratios: [9.19, 8.64, 7.76, 7.47, 7.85], floor: 4.5 },
+  ground: { hex: "#1B1030" },
+  panel: { hex: "#231739" },
+  raised: { hex: "#2E2147" },
+  "gone-bg": { hex: "#33241E" },
+  "new-bg": { hex: "#17213F" },
+  ink: { hex: "#EEEAF4", ratios: [15.22, 14.13, 12.43, 12.54, 13.36], floor: 4.5 },
+  muted: { hex: "#B9B0CB", ratios: [8.71, 8.09, 7.11, 7.18, 7.64], floor: 4.5 },
+  then: { hex: "#E8D5AE", ratios: [12.52, 11.62, 10.22, 10.31, 10.98], floor: 4.5 },
+  gone: { hex: "#BFA884", ratios: [7.86, 7.3, 6.42, 6.48, 6.9], floor: 4.5 },
+  cold: { hex: "#A3C6EA", ratios: [10.16, 9.43, 8.3, 8.37, 8.92], floor: 4.5 },
+  rule: { hex: "#8A7BA6", ratios: [4.7, 4.36, 3.84, 3.87, 4.12], floor: 3 },
+  focus: { hex: "#F4F4F4", ratios: [16.41, 15.24, 13.4, 13.52, 14.4], floor: 3 },
+  "link-night": { hex: "#B3BEFF", ratios: [10.08, 9.36, 8.23, 8.31, 8.84], floor: 4.5 },
+  vampire: { hex: "#FF7A7A", ratios: [7.15, 6.64, 5.84, 5.89, 6.27], floor: 4.5 },
+  ghost: { hex: "#BCC8DA", ratios: [10.67, 9.91, 8.71, 8.79, 9.36], floor: 4.5 },
+  zombie: { hex: "#9FD46E", ratios: [10.41, 9.67, 8.5, 8.58, 9.14], floor: 4.5 },
+  wanderer: { hex: "#82B6FF", ratios: [8.67, 8.05, 7.08, 7.14, 7.61], floor: 4.5 },
+  alive: { hex: "#F2C14E", ratios: [10.76, 9.99, 8.78, 8.86, 9.44], floor: 4.5 },
+  unknown: { hex: "#BBB0CC", ratios: [8.76, 8.14, 7.16, 7.22, 7.69], floor: 4.5 },
+};
+
+// The white page of the landing wipe: text and links on paper, the browser's own link blue.
+const PAPER: Record<string, { hex: string; ratio?: number; floor?: number }> = {
+  paper: { hex: "#FFFFFF" },
+  "paper-ink": { hex: "#14121A", ratio: 18.56, floor: 4.5 },
+  "paper-muted": { hex: "#5B5866", ratio: 6.92, floor: 4.5 },
+  link: { hex: "#0000EE", ratio: 9.4, floor: 4.5 },
 };
 
 const tokens = colorTokens(stripComments(theme));
 
 describe("colour tokens", () => {
   it("defines exactly the design tokens with the design values", () => {
-    expect([...tokens.keys()].sort()).toEqual(Object.keys(DESIGN).sort());
-    for (const [name, { hex }] of Object.entries(DESIGN)) expect(tokens.get(name), name).toBe(hex);
+    expect([...tokens.keys()].sort()).toEqual([...Object.keys(DESIGN), ...Object.keys(PAPER)].sort());
+    for (const [name, { hex }] of Object.entries({ ...DESIGN, ...PAPER })) expect(tokens.get(name), name).toBe(hex);
+  });
+
+  it("keeps the ground in the hue of a visited link (#551A8B), very dark", () => {
+    const hue = (hex: string) => {
+      const n = Number.parseInt(hex.slice(1), 16);
+      const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const d = max - min;
+      const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    for (const surface of ["ground", "panel", "raised"]) {
+      const hex = tokens.get(surface) ?? "";
+      expect(Math.abs(hue(hex) - hue("#551A8B")), surface).toBeLessThan(12);
+      expect(luminance(hex), surface).toBeLessThan(0.04);
+    }
+  });
+
+  describe("text on the white page", () => {
+    for (const [name, spec] of Object.entries(PAPER)) {
+      if (spec.ratio === undefined) continue;
+      it(`${name} meets ${spec.floor}:1 on paper and matches the design table`, () => {
+        const ratio = contrast(tokens.get(name) ?? "", tokens.get("paper") ?? "");
+        expect(ratio).toBeGreaterThanOrEqual(spec.floor ?? 4.5);
+        expect(Math.abs(ratio - (spec.ratio ?? 0))).toBeLessThan(0.01);
+      });
+    }
   });
 
   it("drops the default Tailwind palette so only these tokens exist", () => {
@@ -179,6 +217,17 @@ describe("run styles and motion", () => {
     const outside = css.slice(0, mediaStart) + css.slice(media.end);
     expect(outside).not.toMatch(/animation/);
     expect(media.body.match(/animation/g)?.length).toBe(1);
+  });
+
+  it("starts the landing wipe in the dark only when script runs and motion is allowed; otherwise it stands in the middle", () => {
+    const css = stripComments(globals);
+    const base = blockAt(css, css.indexOf(".time-wipe {")).body;
+    expect(base).toContain("--cut: 50%");
+    const mediaStart = css.indexOf("@media (scripting: enabled) and (prefers-reduced-motion: no-preference)");
+    expect(mediaStart).toBeGreaterThan(-1);
+    const media = blockAt(css, mediaStart).body;
+    expect(media).toMatch(/\.time-wipe\[data-intro="pending"\]\s*\{\s*--cut:\s*0%;?\s*\}/);
+    expect(css.match(/--cut:\s*0%/g)?.length).toBe(1);
   });
 
   it("has no transition or other animation in theme.css or globals.css", () => {
