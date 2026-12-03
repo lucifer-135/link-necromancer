@@ -1,0 +1,81 @@
+{
+  "censusVersion": 1,
+  "date": "2026-12-04",
+  "engineVersion": "0.0.1+d766ef60cf3073440ed291ace4364d379c77d135",
+  "limits": [
+    "Shallow clones: drift and re-registration are not measured.",
+    "At most 100 links per repository were checked.",
+    "Unknown means the site blocked or did not answer, and is not counted as dead.",
+    "A missing Wayback capture does not prove a page never existed.",
+    "One network location and one date were used.",
+    "Popular GitHub repositories are not representative of all repositories.",
+    "`namespace-available` is unverified."
+  ],
+  "methodology": {
+    "driftMeasured": false,
+    "historyChecked": true,
+    "maxUrlsPerRepo": 100,
+    "sampling": "lowest SHA-256 of repo and URL"
+  },
+  "sample": {
+    "failed": 3,
+    "method": "The 100 public GitHub repositories with the most stars, in the order returned by the GitHub repository search API on the selection date (query \"stars:>=1000 fork:false is:public\", sorted by stars, descending, 100 per page). Forks are excluded and archived repositories are included. Repeats across pages and names that fail the census slug rules are skipped. No repository was added or removed by hand.",
+    "repos": 100,
+    "scanned": 97,
+    "selectedAt": "2026-12-03"
+  },
+  "totals": {
+    "byReason": {
+      "connection-refused": 4,
+      "content-drift": 0,
+      "dns-nxdomain": 9,
+      "domain-available": 0,
+      "domain-reregistered": 0,
+      "fragment-missing": 0,
+      "hostile-redirect": 0,
+      "http-403": 286,
+      "http-404": 135,
+      "http-410": 4,
+      "http-429": 17,
+      "http-5xx": 5,
+      "http-999": 4,
+      "https-upgrade": 47,
+      "namespace-available": 5,
+      "ok": 7047,
+      "page-hijacked": 0,
+      "parked": 1,
+      "permanent-redirect": 859,
+      "redirect-to-root": 12,
+      "skipped": 298,
+      "soft-404": 2,
+      "timeout": 113,
+      "tls-error": 7
+    },
+    "byVerdict": {
+      "alive": 7047,
+      "ghost": 152,
+      "unknown": 730,
+      "vampire": 6,
+      "wanderer": 906,
+      "zombie": 14
+    },
+    "checked": 8855,
+    "dead": 172,
+    "neverCaptured": 61,
+    "ownerLookupFailed": 0,
+    "reposWithDead": 60,
+    "reposWithVampire": 6,
+    "runsCode": {
+      "byKind": {
+        "git-clone": 27,
+        "package-install": 12,
+        "pipe-to-shell": 32,
+        "script-src": 8,
+        "workflow-uses": 258
+      },
+      "checked": 337,
+      "dead": 0
+    },
+    "uniqueUrlsSeen": 266423
+  }
+}

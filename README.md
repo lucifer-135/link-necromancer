@@ -49,11 +49,11 @@ links.lock is a file that `necro lock` writes and you commit. It records each ex
 
 ## Measured results
 
-No figure below is a measurement yet. A value labelled Target is the goal from [.kiro/steering/tech.md](.kiro/steering/tech.md), not a result.
+A value labelled Target is the goal from [.kiro/steering/tech.md](.kiro/steering/tech.md), not a result.
 
 | Figure | Value | Command | Date |
 |---|---|---|---|
-| Census of popular repositories | The totals follow when the current census run is finished. | `pnpm --filter @link-necromancer/census census run` | Not finished |
+| Census of the 100 most-starred repositories | 172 of 8,855 checked links are dead, in 60 of the 97 repositories that could be scanned. On a second look 13 of the 172 are doubtful, for example API addresses that only answer a POST request. Without them, 56 of 97 repositories still have a dead link. Totals and limits: [tools/census/out/census.md](tools/census/out/census.md). | `pnpm --filter @link-necromancer/census census run` | 2026-12-04 |
 | False dead rate on the labelled set | Target: under 2 % | `pnpm --filter @link-necromancer/accuracy start` | No confirmed run |
 | Scan time | Target: under 90 s for 500 links, séance off, warm network | `pnpm --filter @link-necromancer/accuracy start` | No confirmed run |
 
