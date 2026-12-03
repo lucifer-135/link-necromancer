@@ -1,4 +1,4 @@
-﻿# Design Document: Core Engine (`packages/core`)
+# Design Document: Core Engine (`packages/core`)
 
 ## Overview
 
@@ -59,6 +59,13 @@ graph TD
 packages/core/src/
   verdicts.ts              # Verdict, ReasonCode union types; VERDICT_SARIF_LEVEL map
   index.ts                 # Re-exports public API functions and all shared types
+  pure.ts                  # Browser-safe entry (@link-necromancer/core/pure)
+  testing.ts               # Mock ports entry (@link-necromancer/core/testing)
+  scan.ts                  # scan(): extraction and the three-phase scan
+  runtime.ts               # Runtime, CheckTarget, CheckOptions, LockReference
+  domain.ts                # registrableDomain / icannRegistrableDomain (the only PSL lookups)
+  wildcard.ts              # ignoreUrls wildcard matcher
+  history.ts               # NO_HISTORY_SENTENCE
 
   ports/
     index.ts               # Re-exports all port interfaces
@@ -81,7 +88,7 @@ packages/core/src/
     idn.ts                 # punycode / ACE helpers
 
   check/
-    index.ts               # classifyUrl() — full pipeline per canonical URL
+    index.ts               # createClassifier(), checkUrls(), checkUrl(), createTargetVerifier()
     ssrf.ts                # ssrfGuard() — IP range checks, reserved-name checks
     dns-rdap.ts            # DNS NXDOMAIN → RDAP branch
     http-check.ts          # HTTP GET, redirect handling, body buffering
@@ -483,7 +490,7 @@ export interface Finding {
 ```typescript
 export type FixSource =
   | 'live-redirect'      // 301/308 on same registrable domain — confidence 0.98
-  | 'archived-redirect'  // CDX 3xx inspection — confidence 0.90
+  | 'archived-redirect'  // CDX 3xx inspection — confidence 0.90 (0.60 suggestion, not auto-applied)
   | 'github-rename'      // repo rename/transfer — confidence 0.90
   | 'github-move'        // file moved to new path — confidence 0.75
   | 'sitemap'            // sitemap slug match — confidence 0.60–0.85
@@ -547,8 +554,10 @@ export type ReportFormat = 'json' | 'sarif' | 'markdown' | 'patch';
 
 export interface NecroConfig {
   /**
-   * List of regex strings (compiled with new RegExp(pattern)).
-   * URLs matching any pattern are recorded as unknown/skipped.
+   * Wildcard patterns (src/wildcard.ts), never regular expressions, because a
+   * config file can come from a hostile repository: `*` matches any run of
+   * characters, everything else is literal, and a pattern must match the whole
+   * canonical URL (linear-time matching). Matching URLs are recorded as unknown/skipped.
    */
   ignoreUrls?:           string[];
   seance?:               SeanceConfig;
@@ -595,11 +604,16 @@ export class NecroError extends Error {
   }
 }
 
-/** Runtime dependencies that can be overridden per call. */
+/** Runtime dependencies that can be overridden per call (src/runtime.ts). */
 export interface Runtime {
-  cache?:     Cache;       // defaults to new InMemoryCache()
-  scheduler?: Scheduler;  // defaults to new Scheduler(config)
-  signal?:    AbortSignal; // propagated to every fetch
+  cache?:         Cache;           // defaults to new InMemoryCache()
+  scheduler?:     SchedulerLike;   // defaults to new Scheduler(config.concurrency)
+  signal?:        AbortSignal;     // propagated to every fetch; see "Abort" below
+  rootDir?:       string;          // Occurrence.file and lineFilter keys are relative to it; default process.cwd()
+  readFile?(path: string): Promise<Buffer>; // called with the absolute path; default fs.readFile
+  onFinding?(finding: Finding): void;       // once per finding, as soon as it is decided
+  maxUrls?:       number;          // unique canonical URLs a scan fetches; later ones become unknown/skipped
+  lockReference?: LockReference;   // links.lock fingerprints, used for drift instead of a séance
 }
 
 /** Scan a set of files and return all findings. */
@@ -633,7 +647,10 @@ export interface CheckTarget {
 }
 
 export interface CheckOptions {
-  seance?: SeanceConfig;
+  seance?:      SeanceConfig;
+  timeoutMs?:   number;
+  ignoreUrls?:  string[];                  // wildcard patterns, as in NecroConfig
+  concurrency?: NecroConfig['concurrency']; // used when no runtime.scheduler is given
 }
 
 /** Check one URL and return its finding. */
@@ -675,11 +692,16 @@ export function applySeance(
   config:       NecroConfig,
 ): Finding;
 
-/** Find fix candidates for a finding. */
+/**
+ * Find fix candidates for a finding. Candidates are verified with the full
+ * classifier (createTargetVerifier) unless options.verifyTarget is given.
+ * Pass one createResurrectCache() to every call of a scan.
+ */
 export function resurrect(
-  finding: Finding,
-  ports:   Ports,
-  config:  NecroConfig,
+  finding:  Finding,
+  ports:    Ports,
+  config:   NecroConfig,
+  options?: ResurrectOptions, // verifyTarget, scheduler, signal, cache
 ): Promise<FixCandidate[]>;
 
 /** Apply fixes to files; returns a summary of patched files. */
@@ -687,6 +709,7 @@ export function applyFixes(
   findings: Finding[],
   config:   FixConfig,
   dryRun:   boolean,
+  io?:      PatchIo,          // default nodeFileIo(process.cwd())
 ): Promise<PatchSummary>;
 
 /**
@@ -715,6 +738,38 @@ export function shouldFail(
 ): boolean;
 ```
 
+### Call contracts
+
+**`scan`**
+- Honours every `Runtime` field. `Occurrence.file` and the keys of `lineFilter` (`"<file>:<line>"`) are POSIX paths relative to `rootDir`. Files outside `rootDir` are not read. Files are read through `readFile` when given.
+- One file that cannot be read or parsed, or one URL whose check throws, never aborts the scan: the file is skipped, the URL becomes `unknown/skipped`.
+- Same-page work is shared: one page check (DNS, HTTP, soft-404 probe, parked check) per canonical URL, one DNS answer per hostname, one RDAP lookup per ICANN registrable domain (at most 4 in parallel, `RDAP_CONCURRENCY`), one séance per canonical URL. Page checks that decided something are kept in `Runtime.cache` under `http:<canonicalUrl>` with the body of a final 200 HTML page.
+- Every finding carries `runsCode` (sorted, possibly empty).
+
+**`checkUrls` / `checkUrl`**
+- A target URL may carry a `#fragment`; the fragment check runs and `Finding.fragment` is set.
+- With `linkedAt` and the séance enabled, the séance runs for every page that answers 200 with HTML and fills `evidence.seance` whatever the drift (no `maxLinks` budget in `checkUrls`).
+- `occurrences` is always empty. `evidence.httpStatus` is the final hop's status.
+- `ignoreUrls`, `timeoutMs` and `concurrency` from `CheckOptions` apply as in a scan.
+
+**Fixes.** Neither `scan` nor `checkUrls` fills `Finding.fixes`; surfaces call `resurrect` (with one `createResurrectCache()` per scan). An `unlink` candidate has `url: ''`.
+
+**Abort.** When `Runtime.signal` aborts, every unfinished target or URL resolves as `unknown/timeout`; neither `scan` nor `checkUrls` rejects for it.
+
+**Config.** `scan` and `checkUrls` run `validateConfig` on the config keys core knows before any file read or network activity and throw `NecroError('INVALID_CONFIG')`.
+
+**Registrable domains.** `src/domain.ts` is the only module that asks the Public Suffix List: `registrableDomain` (private suffixes such as `github.io` count, used for same-site decisions, fix targets and vampire domains) and `icannRegistrableDomain` (ICANN suffixes only, used for RDAP, NS lookups and the Scheduler key).
+
+### Entry points and production ports
+
+| Entry | Contents |
+|---|---|
+| `@link-necromancer/core` | Everything below: the public API above, `extractUrlsWithSkipped`, `resolveConfig`, `validateConfig`, `createResurrectCache`, `createTargetVerifier`, `planFileEdits`, `InMemoryCache`, `DiskCache`, `Scheduler`, `guardedFetch`, `extractMainText`, `sanitizeTitle`, the `links.lock` and runs-code APIs, and the production port factories `createHttpClient`, `createDnsResolver`, `createRdapClient`, `createWaybackClient`, `createGitHubClient` |
+| `@link-necromancer/core/pure` | Browser-safe: all types, `VERDICT_PRECEDENCE`, `compareVerdicts`, `resolveConfig`, `validateConfig`, `applySeance`, `NO_HISTORY_SENTENCE`, `parseLock`, `serializeLock`, `estimateJaccard`, the lock types, `ExecutionKind`, the wildcard matcher. A test walks its imports and fails on any Node built-in or `Buffer` |
+| `@link-necromancer/core/node` | Git, file selection, containment, blame, baseline, config file, `createNodePorts` |
+| `@link-necromancer/core/testing` | The mock ports from `src/ports/mocks/` |
+
+`createNodePorts` builds every production port from one HTTP client and one scheduler (`options.scheduler`, which should be the one the scan's `Runtime` uses).
 ## Classification Pipeline
 
 The classifier in `src/check/index.ts` processes one canonical URL at a time. The steps run in order; each step may short-circuit with a final verdict.
@@ -755,7 +810,7 @@ Store all approved IPs as `approvedIps: string[]` and register them in the share
 
 If `DnsResolver.resolve()` returned `nxdomain`:
 
-1. Call `RdapClient.lookup(etld1)`.
+1. Call `RdapClient.lookup(etld1)`, where `etld1` is the ICANN registrable domain (`tldts` with private suffixes off; `foo.herokuapp.com` → `herokuapp.com`). Private-suffix hosts are not registry objects, so looking them up would return `notFound` for a domain nobody can buy.
 2. If RDAP returns `notFound` (authoritative 404 — domain not found): record `vampire/domain-available` with confidence 0.95.
 3. If RDAP returns `registered` (domain exists but DNS is broken): record `ghost/dns-nxdomain` with confidence 0.95.
 4. If RDAP returns `unsupportedTld` or `error`: record `unknown/skipped`.
@@ -775,13 +830,13 @@ All outbound HTTP requests go through `guardedFetch` (`src/check/ssrf.ts` or `sr
 No module calls `ports.http.fetch` directly; all go through `guardedFetch`.
 
 The main GET sends:
-- `User-Agent: LinkNecromancer/<version> (+<repo url>)`
+- `User-Agent: LinkNecromancer/<version>` (no URL until the project's public repository exists; a caller may pass a full `User-Agent` string instead)
 - `signal`: AbortSignal with 10-second timeout
 - `approvedIps`: the IPs approved by the SSRF guard for the current hop's hostname
 
 Buffer the final response body up to 2 MB. The buffered body is reused by all subsequent checks (soft-404 probe, parked check, fragment check, séance) without issuing a second request.
 
-**Retry policy**: On status 403, 429, 999, any 5xx, or timeout — retry up to 2 more times with exponential backoff. If a `Retry-After` header is present, wait at most 30 seconds before the next attempt. Backoff sleeps happen outside any Scheduler permit; a fresh permit is acquired for each attempt.
+**Retry policy**: On status 403, 429, 999, any 5xx, timeout, or refused connection — retry up to 2 more times with exponential backoff. If a `Retry-After` header is present, wait at most 30 seconds before the next attempt. Backoff sleeps happen outside any Scheduler permit; a fresh permit is acquired for each attempt.
 
 ### Step 6 — Status Dispatch
 
@@ -789,11 +844,12 @@ Dispatch on the **final hop's** status after following the full redirect chain v
 
 **Redirect chain classification**:
 - A chain is `wanderer/permanent-redirect` only when **every** hop was 301 or 308 AND the final URL shares the same eTLD+1 as the original AND the final status is 200.
+- A permanent chain whose final URL differs from the original only by a removed trailing `.git`, an added or removed trailing slash, or the letter case of the host (same scheme, port and query) is **not** a finding: no `wanderer` candidate, the link is `alive/ok` unless another check applies, and the Resurrector proposes nothing. GitHub answers every `https://github.com/owner/repo.git` (the usual `package.json` repository URL) with such a 301.
 - An `http → https` upgrade on the same host (any redirect code) with a final status of 200 is `wanderer/https-upgrade`.
 - 302/307 chains are judged entirely by the final response status and **never** produce `wanderer`.
 - A mixed chain (e.g. a 301 followed by a 302) is judged by the final response status only; it does **not** qualify for `wanderer/permanent-redirect` because not every hop is 301/308.
 - A redirect chain ending in 404 or 410 produces `ghost` with reason code `http-404` or `http-410`.
-- If the redirect chain leads to a final URL with path `/` (root) and the original URL had a deeper path: add `zombie/redirect-to-root` as a candidate regardless of redirect code; continue to Step 7 on the final page.
+- If the redirect chain leads to a final URL with path `/` (root) on the same registrable domain (private suffixes treated as public) and the original URL had a deeper path: add `zombie/redirect-to-root` as a candidate regardless of redirect code; continue to Step 7 on the final page. Not added when the original path is an index page (`/index.<ext>`, e.g. `/index.html`, `/index.php`) or a bare language path (`/en`, `/en-us/`, `/pt-BR`, `/zh_CN/`), since those already point at the home page; and not added when the registrable domain changed (e.g. `user.github.io/project/` → `project.dev/`), which is a move judged by the cross-domain rule below.
 - Cross-domain redirect: run the parked check on the redirect destination. If the destination matches parked or marketplace patterns: `vampire/hostile-redirect` with confidence 0.85. Otherwise, if **every** hop in the chain was 301 or 308 and the final status is 200: add a `wanderer/permanent-redirect` candidate with confidence 0.60 and continue to Step 7 on the final page. If the chain is not all-301/308: judge by the final response status only (no wanderer candidate).
 
 **Non-redirect final status table**:
@@ -802,7 +858,7 @@ Dispatch on the **final hop's** status after following the full redirect chain v
 |---|---|---|---|
 | 404 | `ghost` | `http-404` | 1.0 |
 | 410 | `ghost` | `http-410` | 1.0 |
-| TCP connection refused | `ghost` | `connection-refused` | 0.8 |
+| TCP connection refused on every attempt | `ghost` | `connection-refused` | 0.8 |
 | 403 | `unknown` | `http-403` | 0 |
 | 429 | `unknown` | `http-429` | 0 |
 | 999 | `unknown` | `http-999` | 0 |
@@ -831,7 +887,7 @@ Fragment checks run **per occurrence** (not per canonical URL), each using the o
 
 ### Step 8 — Re-Registration Check
 
-Runs only when `linkedAt` is known. Retrieve the RDAP record for the eTLD+1. If RDAP returns `registered` and `registrationDate` is non-null and after `linkedAt`, record a re-registration signal. If `registrationDate` is null, skip this check.
+Runs only when `linkedAt` is known. Retrieve the RDAP record for the ICANN eTLD+1 (private suffixes off, as in Step 4). If RDAP returns `registered` and `registrationDate` is non-null and after `linkedAt`, record a re-registration signal. If `registrationDate` is null, skip this check.
 
 The re-registration signal is not resolved to a final verdict in the per-URL pipeline; it is carried forward for Phase C resolution (see Three-Phase Scan below).
 
@@ -852,7 +908,7 @@ If eligible and allocated, the séance procedure is:
 8. If drift ≥ `seance.driftThreshold` (default 0.6) and no higher-precedence verdict applies: flag as potential `zombie/content-drift`.
 9. Store both texts and the word-level diff (from the `diff` package) in `evidence.seance`.
 
-Séance jobs go through the Scheduler with `host = 'web.archive.org'` to enforce the 1-concurrent / 2 s gap / exponential-backoff-on-429 policy.
+Séance and resurrection code calls `ports.wayback` directly. The production `WaybackClient` (`src/ports/wayback-impl.ts`) takes the process-wide `web.archive.org` slot itself (1 concurrent, 2 s gap, exponential backoff on 429); wrapping its calls in `Scheduler.run('web.archive.org', ...)` as well would wait forever for the slot it already holds.
 
 ### Three-Phase Scan
 
@@ -972,7 +1028,7 @@ export class Scheduler {
 - Before releasing control to `fn()`, waits until `Date.now() - lastRequestAt >= 2000`.
 - On 429 from the Wayback client, applies exponential backoff starting at 2 s, doubling on each retry, capped at 30 s. Backoff sleeps are outside the permit.
 
-All five injectable ports that make network calls (HTTP, DNS, RDAP, WaybackClient, GitHubClient) are called through the Scheduler. Each call to `Scheduler.run()` wraps exactly one network attempt. The Scheduler is constructed once per `scan()` call (or passed in via `Runtime`) and shared across all concurrent pipeline steps.
+HTTP requests (through `guardedFetch`, including RDAP and sitemap fetches) and GitHub API calls go through the Scheduler; DNS lookups run outside it, and Wayback calls go straight to `ports.wayback`, whose production client takes the shared `web.archive.org` slot itself. Each call to `Scheduler.run()` wraps exactly one network attempt. The Scheduler is constructed once per `scan()` call (or passed in via `Runtime`) and shared across all concurrent pipeline steps.
 
 ## Cache Interface and Implementations (`src/cache/`)
 
@@ -1141,7 +1197,7 @@ interface Resurrector {
 - Live-redirect is also tried for `wanderer` verdicts (not just `ghost`/`zombie`), but NOT for `zombie/redirect-to-root` (the site root is not the right fix).
 - Stop after the first verified candidate (first-verified-wins), but retain all subsequent candidates as alternatives.
 - Sort alternatives by confidence descending; ties broken by pipeline source order (`live-redirect` first, `snapshot-pin` last).
-- Verify candidate URLs are live and do not carry a `vampire` verdict before proposing them.
+- Verify candidate URLs with the full classifier (`createTargetVerifier` in `src/check/index.ts`: Steps 1–7 and 10, no fragment, no séance) before proposing them, so no fix points at a parked, hijacked, soft-404 or dead page; only `alive` targets are accepted.
 - Never propose a URL on a `vampire` domain.
 - For `vampire` findings: pin to last pre-takeover capture or propose `unlink`.
 - All resurrection HTTP calls go through `guardedFetch`.
@@ -1221,7 +1277,7 @@ interface ReportFormatter {
 - JSON: full `Finding[]` with all fields.
 - SARIF 2.1.0: rules per reason code (`NECRO-<VERDICT>-<REASON-CODE>`), severity via `VERDICT_SARIF_LEVEL`, `unverified` in properties bag.
 - Markdown: grouped by verdict, vampire group first, `[unverified]` marker.
-- Unified diff patch: one hunk per finding with a `FixCandidate`, using the `PatchRange` byte offsets.
+- Unified diff patch: the edits `applyFixes` would make (`planFileEdits`), as hunks.
 
 ---
 
@@ -1248,7 +1304,7 @@ Groups findings by verdict. Vampire findings appear before all other groups. Wit
 
 ### Unified Diff Patch Formatter (`src/report/patch.ts`)
 
-Produces a unified diff where each hunk replaces exactly the original URL bytes (from `PatchRange`) with the highest-confidence `FixCandidate` URL. `fileContents` is **required** for the patch formatter; when absent, `formatReport` throws `NecroError` with `code: 'UNSUPPORTED_FORMAT'`. When provided, the formatter includes 3 context lines each side. `unverified` markers go in the diff **preamble** (before the first `@@` line), not inside a hunk (a comment inside a hunk causes `git apply` to reject). Findings with no `FixCandidate` are omitted.
+Produces a preview of `applyFixes`: the edits come from `planFileEdits` in `src/patch`, so the fix selection (only `autoApply` candidates at or above `fix.minConfidence`, never a vampire domain, never an unsafe URL, never a bare URL) and the edits (replace, unlink, annotate, Robust Links) are the patcher's own, and `git apply` of the report gives the bytes `applyFixes` writes. A file that no longer matches its offsets throws `NecroError('PATCH_CONFLICT')`, as in `applyFixes`. Line breaks and other control characters in URLs and file names are escaped in the preamble. `fileContents` is **required** for the patch formatter; when absent, `formatReport` throws `NecroError` with `code: 'UNSUPPORTED_FORMAT'`. When provided, the formatter includes 3 context lines each side. `unverified` markers go in the diff **preamble** (before the first `@@` line), not inside a hunk (a comment inside a hunk causes `git apply` to reject). Findings with no `FixCandidate` are omitted.
 
 ## Resurrection Pipeline (`src/resurrect/`)
 
@@ -1257,21 +1313,23 @@ The Resurrector tries fix sources in this fixed pipeline order. The first source
 | Order | Source | Module | Confidence | Auto-apply |
 |---|---|---|---|---|
 | 1 | Live 301/308 redirect, same registrable domain | `live-redirect.ts` | 0.98 | yes |
-| 2 | CDX 3xx archived redirect, target verified live and not vampire | `archived-redirect.ts` | 0.90 | yes |
+| 2 | CDX 3xx archived redirect, target verified live and not vampire: 301/308 on the same registrable domain / any other redirect | `archived-redirect.ts` | 0.90 / 0.60 | yes / no |
 | 3 | GitHub repository rename or transfer, renamed URL is live | `github-rename.ts` | 0.90 | yes |
 | 4 | GitHub file moved to new path in default branch tree | `github-move.ts` | 0.75 | no |
 | 5 | Sitemap slug match (robots.txt + `/sitemap.xml`, depth 2, max 5 000 URLs) | `sitemap.ts` | 0.60–0.85 | no |
 | 6 | Wayback snapshot pin (nearest 200 capture to linkedAt, or newest if unknown) | `snapshot-pin.ts` | 0.90 | yes |
 
-The archived-redirect source (`archived-redirect.ts`) reads the `Location` header from `CaptureResponse.headers` returned by `WaybackClient.fetchCapture()`.
+The archived-redirect source (`archived-redirect.ts`) reads the `Location` header from `CaptureResponse.headers` returned by `WaybackClient.fetchCapture()`. A dead domain may have been re-registered by someone who redirected every page elsewhere, and the archive records that redirect too. So only a permanent redirect (301 or 308 in both the CDX listing and the raw capture) to the original registrable domain is auto-applied at 0.90. Every other redirect, including all temporary ones (302, 303, 307, typically login or region pages), is a suggestion at 0.60 with `autoApply: false`. Captures newer than a known takeover date (`rdapRegistrationDate` when it is after the earliest `linkedAt`, or `linkedAt` is unknown) are skipped for both tiers. The first auto-applicable target wins; otherwise the newest suggestion is returned.
 
-For `ghost` verdicts with no live redirect or archived redirect found (sources 1–2 exhausted): propose snapshot pin.
+For `ghost` verdicts with no live redirect or auto-applicable archived redirect found (sources 1–2 exhausted): propose snapshot pin. An archived-redirect suggestion does not suppress the pin.
+
+`ResurrectOptions.cache` (a `ResurrectCache` from `createResurrectCache()`) shares lookups across the findings of one scan: sitemap discovery and crawl results by URL origin (robots.txt and every sitemap file), and GitHub renames and trees by repository. Entries are promises, so lookups still in progress are shared, and failed lookups stay cached rather than being retried. Without it, each `resurrect()` call uses a fresh cache.
 
 For `zombie/content-drift` with `fix.pinDrift = true`: propose snapshot pin (auto-apply eligible). With `fix.pinDrift = false` or unset: do not propose snapshot pin.
 
 Live-redirect is also tried for `wanderer` verdicts, but NOT for `zombie/redirect-to-root`.
 
-For `vampire` verdicts: pin to the last Wayback capture before the domain changed hands if one exists (use CDX with `before: rdapRegistrationDate`); otherwise propose `unlink` (auto-apply eligible). Vampire fixes are listed first for review in every report format and in any pull request body.
+For `vampire` verdicts: pin to the last Wayback capture before the domain changed hands if one exists (use CDX with `before: rdapRegistrationDate` when the registration date is after the earliest `linkedAt`, otherwise `before: linkedAt`); otherwise propose `unlink` (auto-apply eligible). Vampire fixes are listed first for review in every report format and in any pull request body.
 
 The Patcher never rewrites a URL to a domain carrying a `vampire` verdict. Remaining candidates are sorted by descending confidence, ties broken by pipeline source order.
 

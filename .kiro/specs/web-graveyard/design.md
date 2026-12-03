@@ -1,0 +1,682 @@
+# Design: Then and Now (`apps/web`)
+
+## Overview
+
+`apps/web` is a Next.js App Router app on Vercel Hobby with three server routes and two pages. The server does all network work through `packages/core` and the web-owned port wiring. The browser orchestrates batches, keeps scan state, applies séance results, builds the then-and-now view model and builds exports. Fetched HTML never leaves the server: routes return `Finding`, `SeanceResult` and archive facts, whose page content is plain text.
+
+The screen has one idea. For the selected link, the comparison shows the then side (archived text, or what `links.lock` recorded) beside the now side (live text, or a plain statement of what took its place), a date line of proven moments under it, and a compact ledger of every finding beside it.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant P as POST /api/plan
+    participant C as POST /api/check
+    participant S as GET /api/seance
+    participant G as GitHub (REST, GraphQL, raw)
+    participant W as Open web + RDAP + Wayback
+    B->>P: { repoUrl }
+    P->>G: repo, branch SHA, tree, raw files, links.lock, batched blame (date + commit)
+    P-->>B: PlanResponse (targets + tags + scan token + commits)
+    B->>B: ledger lists every target as pending
+    loop one batch at a time (≤20 targets, ≤4 per host)
+        B->>C: { scanToken, targets }
+        C->>W: core checkUrls + resurrect (SSRF-guarded)
+        C-->>B: NDJSON finding (+checkedAt) / fixes / unchecked / done
+    end
+    loop recall queue, one at a time; selected row jumps the queue
+        B->>S: ?url&date&key&scan&tag&want=both|then
+        S->>W: core runSeance or then-only recall; newest capture lookup
+        S-->>B: RecallResponse
+        B->>B: core applySeance (both), buildComparison, re-place row
+    end
+```
+
+## Module layout
+
+```
+apps/web/
+  package.json  next.config.ts  tsconfig.json  vitest.config.ts  postcss.config.mjs
+  middleware.ts                 CSP nonce and security headers
+  instrumentation.ts            startup warning when scans are off
+  app/
+    layout.tsx  globals.css  theme.css (Tailwind @theme tokens)  fonts.ts (next/font/local)
+    fonts/                      SourceSerif4 and IBMPlexSans woff2 (Latin subset) + OFL licence texts
+    page.tsx                    landing: featured saved comparison, then RepoForm
+    scan/[owner]/[repo]/page.tsx
+    api/plan/route.ts  api/check/route.ts  api/seance/route.ts   thin wiring only
+  components/
+    RepoForm.tsx  ScanScreen.tsx  Ledger.tsx  LedgerRow.tsx  CounterBar.tsx  Filters.tsx  Progress.tsx
+    Comparison.tsx  TextSide.tsx  NowStatement.tsx  DateLine.tsx  EvidenceList.tsx
+    StateNotice.tsx  ExportMenu.tsx  ActionInstall.tsx  ShortcutHelp.tsx
+    icons/VerdictIcon.tsx
+  lib/
+    config.ts                   WEB_CONFIG, LIMITS
+    server-config.ts            env reading, secret checks, HKDF key derivation
+    api-types.ts                PlanResponse, PlanTarget, CheckEvent, RecallResponse (types only)
+    repo-url.ts  wire.ts  scan-token.ts  rate-limit.ts
+    http/guard.ts  http/errors.ts
+    ports/api-fetch.ts  ports/raw.ts  ports/github-plan.ts  ports/blame.ts  ports/index.ts
+    server/plan.ts  server/check.ts  server/seance.ts  server/then-recall.ts
+    compare/align.ts  compare/now-statement.ts  compare/timeline.ts  compare/archive-facts.ts
+    compare/comparison.ts  compare/unbreakable.ts
+    scan/batches.ts  scan/recall-queue.ts  scan/state.ts  scan/selectors.ts  scan/ndjson.ts
+    scan/api-client.ts  scan/controller.ts  scan/demo.ts  scan/export.ts
+    ui/safe-href.ts  ui/reasons.ts  ui/focus.ts  ui/shortcuts.ts
+  demo/saved-scan.json          saved result for the demo repository
+  scripts/save-demo.ts          regenerates the saved result (NECRO_LIVE=1 only)
+  tests/                        mirrors lib/ and components/
+fixtures/web/                   recorded GitHub, raw, RDAP, CDX, capture and page responses
+```
+
+No file, component, route or CSS class is named after tombstones, graves or graveyards. The folder name `web-graveyard` exists only under `.kiro/specs/`.
+
+## Core API used
+
+Names are from `.kiro/specs/core-engine/design.md` and `packages/core/src`. Items marked † are not exported from `src/index.ts` yet; see Core changes needed.
+
+| Use | Core API |
+|---|---|
+| Plan: extraction | `extractUrls(content: Buffer, filePath: string, blame: BlameProvider, config: NecroConfig): Promise<Occurrence[]>` |
+| Check | `checkUrls(targets: CheckTarget[], options: CheckOptions, ports: Ports, runtime?: Runtime): Promise<Finding[]>` with `{ seance: { enabled: false } }` |
+| Fixes | `resurrect(finding, ports, config, options?: ResurrectOptions): Promise<FixCandidate[]>` with `{ scheduler, signal }` (source signature, `src/resurrect/index.ts`) |
+| Production ports | `createHttpClient`, `createDnsResolver`, `createRdapClient`, `createWaybackClient`, `createGitHubClient` † (`src/ports/*-impl.ts`) |
+| Raw reads | `guardedFetch(url, options, { http, dns }, scheduler, maxHops)` † (`src/check/ssrf.ts`) |
+| Séance (both sides) | `runSeance(url, linkedAt, ports, config: SeanceConfig, runtime?): Promise<SeanceResult>` |
+| Then-only recall | `ports.wayback.cdxQuery`, `ports.wayback.fetchCapture`, `extractMainText(html)` † (`src/seance/readability.ts`) |
+| Apply séance (browser) | `applySeance(finding, seanceResult, config): Finding` † browser-safe entry |
+| Exports (browser) | `formatReport(findings, format: ReportFormat, config, fileContents?)` † browser-safe entry |
+| Config | `resolveConfig`, `NecroConfig`, `SeanceConfig`, `ReportFormat`, `NecroError` |
+| Types | `Verdict`, `ReasonCode`, `VERDICT_PRECEDENCE`, `compareVerdicts`, `Finding`, `Occurrence`, `Evidence`, `SeanceEvidence`, `FixCandidate`, `FixSource`, `SeanceResult`, `Ports`, `BlameProvider`, `GitHubClient`, `TreeEntry`, `WaybackClient`, `CdxQueryOptions`, `CdxCapture`, `CaptureResponse`, `RateLimitedError`, `HttpClient` |
+| Runtime | `Runtime { cache?, scheduler?, signal? }`, `Scheduler` †, `InMemoryCache` † |
+
+`lib/ports/index.ts` builds one `Ports` per request: `http = createHttpClient()`, `dns = createDnsResolver()`, `rdap = createRdapClient({ http, dns, scheduler })`, `wayback = createWaybackClient({ http, dns })` (process-wide Wayback slot), `github = createGitHubClient({ token, fetch: apiFetch })`, and `blame` = the prefetched provider (plan) or one returning `null` (check, séance). Wayback calls are never wrapped in `scheduler.run('web.archive.org')`: the production client already takes the single Wayback slot, and wrapping it deadlocks.
+
+```ts
+// lib/config.ts
+export const WEB_CONFIG: NecroConfig = { seance: { enabled: true, driftThreshold: 0.6, maxLinks: 25 } };
+export const LIMITS = {
+  maxFiles: 300, maxFileBytes: 1_048_576, maxTotalBytes: 31_457_280, maxTargets: 1000, maxOccurrences: 5000,
+  lockMaxBytes: 2_097_152, batchSize: 20, perHostPerBatch: 4, recallAuto: 25,
+  planDeadlineMs: 150_000, checkDeadlineMs: 120_000, fixDeadlineMs: 200_000,
+  recallDeadlineMs: 60_000, demoRecallMs: 20_000, demoPlanMs: 10_000, demoFirstFindingMs: 20_000,
+  tokenTtlMs: 1_800_000, githubReserve: 500, textCap: 20_000,
+  align: { maxChars: 60_000, timeoutMs: 400, absorbSameWords: 2 },
+  rate: { plan: [3, 600_000], check: [160, 600_000], seance: [90, 600_000] },
+} as const;
+```
+
+Each route sets `export const runtime = 'nodejs'` and `export const maxDuration = 300`.
+
+## Server configuration and secret (`lib/server-config.ts`)
+
+```ts
+type Missing = 'NECRO_SERVER_SECRET' | 'GITHUB_TOKEN';
+export type ServerConfig =
+  | { ok: true; githubToken: string; keys: { token: Buffer; tag: Buffer }; demoRepo: string }
+  | { ok: false; missing: Missing[]; message: string };
+export function loadServerConfig(env: Record<string, string | undefined>): ServerConfig; // memoised per process
+export function deriveKeys(secret: string): { token: Buffer; tag: Buffer };
+```
+
+- `deriveKeys` uses `node:crypto` `hkdfSync('sha256', secret, 'link-necromancer/web', label, 32)` with label `scan-token/v1` for the token key and `target-tag/v1` for the tag key. Distinct labels mean a tag can never verify as a token.
+- `NECRO_SERVER_SECRET` shorter than 32 characters counts as missing. The README says to generate it with `openssl rand -base64 48`, store it only in Vercel environment variables, and that rotating it ends every open scan (tokens live 30 min).
+- `message` is `Scans are off: this server has no <names joined by " or "> set. See apps/web/README.md.` It names variables, never values.
+- The guard returns `503 misconfigured` with `message` on all three routes before any other work. Server components call `loadServerConfig(process.env)` and pass only `{ scansEnabled, message }` to `RepoForm`, which disables "Scan" and shows the message.
+- `instrumentation.ts` `register()` calls `loadServerConfig` once and logs `console.warn(message)` when `ok` is false.
+
+## Wire types (`lib/wire.ts`)
+
+JSON turns `Date` into strings. The codec revives exactly the core `Date` fields: `Occurrence.linkedAt` and `Evidence.rdapRegistrationDate`.
+
+```ts
+export type Wire<T> = T extends Date ? string
+  : T extends readonly (infer U)[] ? Wire<U>[]
+  : T extends object ? { [K in keyof T]: Wire<T[K]> } : T;
+export type WireFinding = Wire<Finding>;
+export type WireOccurrence = Wire<Occurrence>;
+export type WireSeanceResult = Wire<SeanceResult>;
+export function encodeFinding(f: Finding): WireFinding;
+export function decodeFinding(w: WireFinding): Finding;
+export function decodeOccurrence(w: WireOccurrence): Occurrence;
+export function findingKey(canonicalUrl: string, fragment: string | undefined): string; // canonicalUrl + '#' + (fragment ?? '')
+```
+
+## Routes
+
+Request, response and event types below live in `lib/api-types.ts` so the server, browser and compare modules share them. Handlers are built by factories in `lib/server/*.ts` taking `{ ports, github, raw, limiter, config, now }`, so tests inject fakes; `route.ts` files only wire production dependencies. Every handler first runs `lib/http/guard.ts`: method (405), `Content-Type: application/json` for POST (415), `Origin` equal to the app origin when present (403), body size (400), server config `ok` (503 `misconfigured`), then the rate limiter (429). Client IP is `x-real-ip` (set by Vercel), else the first `x-forwarded-for` entry, else the shared key `unknown`.
+
+### `POST /api/plan`
+
+```ts
+interface PlanRequest  { repoUrl: string }                       // body ≤ 2 KB
+interface PlanTarget   { key: string; url: string; linkedAt?: string; hostKey: string; tag: string; lock?: LockView }
+interface PlanResponse {
+  scanToken: string; expiresAt: string;
+  repo: { owner: string; repo: string; ref: string; commitSha: string };
+  files: { path: string; occurrences: number }[];
+  occurrences: WireOccurrence[];
+  commits: Record<string, string>;      // "file:line" → blamed commit oid, only for lines with a URL
+  targets: PlanTarget[];
+  lock: 'absent' | 'valid' | 'invalid' | 'unsupported';   // 'unsupported' until unbreakable-links lands
+  limits: { filesOverCap: number; filesTooLarge: number; targetsOverCap: number;
+            occurrencesOverCap: number; filesWithoutBlame: number; treeTruncated: boolean };
+}
+```
+
+Steps, under one 150 s deadline:
+
+1. `parseRepoUrl(repoUrl)` returns `{ owner, repo }` or throws `400 invalid-repo-url`. Owner matches `^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$`; repo matches `^[A-Za-z0-9._-]{1,100}$` and is not `.` or `..`; host is `github.com` or `www.github.com`.
+2. Check the GitHub budget (`x-ratelimit-remaining` from the last response, refreshed via `GET /rate_limit` when older than 60 s). Below 500 REST requests or GraphQL points: `503 github-budget` with `Retry-After` from the reset time.
+3. `repos.get`: 404 or `private: true` gives `404 repo-not-found`. Read `default_branch`.
+4. `repos.getBranch` gives the commit SHA. `git.getTree(sha, recursive)` gives blobs with `size` and mode; `truncated` is reported.
+5. Scannable files: extensions `.md .mdx .markdown .html .htm .txt .rst .adoc`, and any file named `package.json`; skip paths containing `node_modules/`, symlinks (mode `120000`) and submodules; skip blobs over 1 MB; order and cap per Requirement 2.4–2.5.
+6. Read each file with `lib/ports/raw.ts`: `https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<encoded path>`, host checked before the call, then core `guardedFetch(url, { method: 'GET', redirect: 'manual' }, { http, dns }, scheduler, 0)` so no redirect is followed; concurrency 8; stop adding files past 30 MB total.
+7. Files whose bytes match `/https?:/i` need blame. `ports/blame.ts` sends one aliased GraphQL query per 10 files (`blame(path) { ranges { startingLine endingLine commit { oid authoredDate } } }`), concurrency 3, 20 s per query, 60 s overall. Failed files count toward `filesWithoutBlame`. The prefetched `BlameProvider.getLinkedAt` returns `authoredDate`; the plan keeps `oid` aside for `commits`.
+8. For each file, `extractUrls(bytes, path, prefetchedBlame, WEB_CONFIG)`. Extraction errors skip the file.
+9. Group occurrences by `findingKey`. Keep the first 1,000 keys in file order, then cap occurrences at 5,000. A target's `url` is its first occurrence's `url`; `linkedAt` is the earliest known `linkedAt`; `hostKey` is `tldts.getDomain(hostname) ?? hostname`.
+10. `links.lock` handling is in the unbreakable-links section; until it lands the route sets `lock: 'unsupported'` and reads nothing.
+11. Sign the scan token and one tag per target, then respond.
+
+### `POST /api/check`
+
+```ts
+interface CheckRequest { scanToken: string; targets: { key: string; url: string; linkedAt?: string; tag: string }[] } // ≤ 32 KB, ≤ 20
+type CheckEvent =
+  | { type: 'finding'; key: string; finding: WireFinding; checkedAt: string }
+  | { type: 'fixes'; key: string; fixes: FixCandidate[] }
+  | { type: 'unchecked'; key: string; reason: 'time-limit' }
+  | { type: 'fix-timeout'; key: string }
+  | { type: 'done' };
+```
+
+Response: `200`, `Content-Type: application/x-ndjson`, one `CheckEvent` per line, streamed with a `ReadableStream`.
+
+1. Verify the token (401 `bad-token`, `expired-token`) and every tag (401 `bad-tag`); validate sizes and `linkedAt` (400).
+2. Build one `Runtime`: `new Scheduler()`, `new InMemoryCache()`, `signal = AbortSignal.any([request.signal, AbortSignal.timeout(fixDeadlineMs)])`. A second signal stops deciding at 120 s.
+3. For each target, call `checkUrls([{ url, linkedAt }], { seance: { enabled: false } }, ports, runtime)`, so each finding streams as soon as it settles while the shared scheduler and cache keep the core politeness limits. Set `finding.occurrences = []` before streaming; the browser owns occurrences. `checkedAt` is the server's ISO time when the call settled.
+4. When a finding settles with verdict `vampire`, `ghost`, `zombie` or `wanderer` and no `fixes`, run `resurrect(finding, ports, WEB_CONFIG, { scheduler, signal })` and stream a `fixes` event.
+5. At 120 s, stream `unchecked` for every undecided target; at 200 s, `fix-timeout` for every pending resurrection; then `done`. A rejected `checkUrls` call also yields `unchecked`; the server never invents a verdict.
+
+### `GET /api/seance` (recall)
+
+Query: `url`, `date` (ISO `linkedAt`), `key`, `scan` (token), `tag`, `want` (`both` | `then`). The tag binds `key`, `url` and `date`. `want` only selects the cheaper path for pages that do not answer 200; it changes no trust decision.
+
+```ts
+type ThenRecall = { ran: false } | { ran: true; snapshotTimestamp: string; snapshotUrl: string; archiveText: string };
+interface RecallResponse {
+  key: string; want: 'both' | 'then';
+  seance?: WireSeanceResult;                 // want=both
+  then?: ThenRecall;                         // want=then
+  archive: { status: 'ok'; newest?: { timestamp: string; status: number } } | { status: 'unavailable' };
+  lockEstimate?: number;                     // unbreakable-links only
+  reason?: 'archive-unavailable';
+}
+```
+
+1. `want=both`: `runSeance(url, new Date(date), ports, WEB_CONFIG.seance, { signal })`.
+2. `want=then`: `lib/server/then-recall.ts`: `ports.wayback.cdxQuery(url, { statusFilter: [200], nearDate, windowDays: 365, sort: 'closest', limit: 1 })`, then `fetchCapture(timestamp, url)` and `extractMainText(body)`. No live fetch.
+3. Both modes then run `ports.wayback.cdxQuery(url, { sort: 'newest', limit: 1 })` with no status filter and no date window. Success with no rows sets `archive: { status: 'ok' }` with no `newest`; any error or `RateLimitedError` sets `status: 'unavailable'`.
+4. All work shares one signal: 60 s deadline joined to `request.signal`. An abort or Wayback failure in step 1 or 2 responds `200` with `seance: { ran: false }` or `then: { ran: false }`, `archive: { status: 'unavailable' }` and `reason: 'archive-unavailable'`, so the queue keeps moving.
+
+## Scan token and target tags (`lib/scan-token.ts`)
+
+```ts
+interface TokenPayload { v: 1; sid: string; o: string; r: string; sha: string; exp: number }
+export function signToken(p: TokenPayload, key: Buffer): string;          // base64url(json) + '.' + base64url(HMAC-SHA256)
+export function verifyToken(t: string, key: Buffer, now: number): TokenPayload | 'bad' | 'expired';
+export function tagTarget(sid: string, key: string, url: string, linkedAt: string | undefined, tagKey: Buffer): string;
+export function verifyTag(sid: string, key: string, url: string, linkedAt: string | undefined, tag: string, tagKey: Buffer): boolean; // timingSafeEqual
+```
+
+Tags are the first 16 bytes of `HMAC(tagKey, 'tag\nv1\n' + sid + '\n' + key + '\n' + url + '\n' + (linkedAt ?? ''))`. Routes are stateless, so tokens and tags work across Vercel instances; only rate limits are per instance.
+
+## Abuse controls
+
+| Threat | Control |
+|---|---|
+| Using `/api/check` or `/api/seance` as an open checker or proxy | Only URLs from a plan of a public GitHub repo are accepted, proven by tags; tokens expire after 30 min |
+| Scan flooding | 3 plans per IP per 10 min; check 160 and séance 90 requests per IP per 10 min; sliding-window log per key in a `Map` capped at 10,000 keys (oldest evicted) |
+| Draining the GitHub token | Blame batched 10 files per query and only for files with URLs; raw files via `raw.githubusercontent.com`; 500-unit reserve gives `503 github-budget` |
+| Large or slow repos | 300 files, 1 MB per file, 30 MB total, 2 MB lock, 1,000 targets, 5,000 occurrences, 150 s plan deadline |
+| Hammering one host through a crafted repo | ≤ 4 targets per host per batch, batches serial per scan, core per-host concurrency 2, identifying `User-Agent` |
+| Hammering the Wayback Machine | Recalls serial per scan, 25 automatic per scan, core Wayback slot (1 at a time, 2 s gap, back-off on 429) |
+| Oversized or malformed bodies | Size caps before parsing; hand-written guards (no schema library) |
+| Cross-site use | `Origin` check on all routes |
+| Information leaks | Errors are `{ code, message }` only; secrets never logged; `Cache-Control: no-store` |
+| ReDoS through repo config | Repo `necromancer.config.json` is ignored in v1 |
+
+Residual risk: rate limits are per instance, so the effective limit grows with warm instances. Accepted for v1.
+
+## SSRF and content safety
+
+- Link checks, soft-404 probes, resurrection and séance live fetches run inside core through `guardedFetch` and the production `HttpClient` with pinned, guard-approved IPs. RDAP and Wayback use the core production clients.
+- `lib/ports/raw.ts` refuses any host but `raw.githubusercontent.com` and calls `guardedFetch` with `maxHops = 0`.
+- `lib/ports/api-fetch.ts` is the `fetch` given to Octokit and `createGitHubClient`: it throws unless the URL starts with `https://api.github.com/`, applies a 20 s timeout, and records `x-ratelimit-remaining` and `x-ratelimit-reset` per resource (`core`, `graphql`).
+- Rendering is React text nodes only. ESLint `no-restricted-syntax` bans `dangerouslySetInnerHTML` and assignments to `innerHTML`/`outerHTML` in `apps/web`. `safeHref(url, { verdict, hostile })` returns a string only for parsed `http:`/`https:` URLs and `null` for a `vampire` verdict or a hostile final host; components then render text plus "Copy".
+- The now side never shows text of a `parked` or `hostile-redirect` page; `buildComparison` drops `liveText` for those reasons.
+- `middleware.ts` sets the CSP from Requirement 11.6 with a per-request nonce, plus `Referrer-Policy`, `X-Content-Type-Options`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()`. Fonts are self-hosted, so `font-src 'self'`.
+
+## Then-and-now model (`lib/compare/`)
+
+All modules here are pure, run in the browser and in server components, and import only browser-safe core types.
+
+### Alignment (`align.ts`)
+
+```ts
+export type Run = { text: string; change: 'same' | 'removed' | 'added' };
+export type Alignment = { status: 'aligned'; then: Run[]; now: Run[] } | { status: 'too-different' };
+export function alignTexts(thenText: string, nowText: string, limits = LIMITS.align): Alignment;
+```
+
+Uses `diffWordsWithSpace` from `diff` with `{ timeout: 400, maxEditLength }`. It returns `too-different` when either text exceeds 60,000 characters or the diff gives up. The then side gets `same` and `removed` runs; the now side gets `same` and `added` runs. A `same` run of at most 2 words between two changes is absorbed into the change on both sides, so marks read as passages rather than scattered words. Adjacent runs of one kind are merged. `SeanceEvidence.wordDiff` is not parsed; it stays in exports.
+
+### Now statements (`now-statement.ts`)
+
+```ts
+export interface EvidenceLine { label: string; value: string; href: string | null }
+export interface NowStatement { headline: string; evidence: EvidenceLine[]; showsText: boolean }
+export const NOW_STATEMENTS: Record<ReasonCode, (f: Finding) => NowStatement>;
+```
+
+`Record<ReasonCode, …>` makes a missing code a compile error.
+
+| Reason | Headline | Evidence shown | Text shown |
+|---|---|---|---|
+| `domain-available` | "Nothing. The domain `<host>` is not registered; anyone can buy it." | DNS result, RDAP lookup | no |
+| `domain-reregistered` | "A different site. `<host>` was registered again on `<date>`, after this link was added." | RDAP date, drift | yes |
+| `parked` | "A parking page. `<host>` shows a domain-parking page." | parking NS, page signature | no |
+| `hostile-redirect` | "A different site. The link now sends visitors to `<final host>`." | redirect chain as text | no |
+| `http-404` | "Nothing. The server answers 404 Not Found." | status, redirect chain | no |
+| `http-410` | "Nothing. The server answers 410 Gone: the page was removed on purpose." | status | no |
+| `dns-nxdomain` | "Nothing. The name `<host>` no longer exists in DNS." | DNS result | no |
+| `connection-refused` | "Nothing. The server at `<host>` refuses connections." | — | no |
+| `soft-404` | "An error page that answers 200 OK." | probe status, similarity | yes |
+| `redirect-to-root` | "The home page. This deep link now lands on `<final URL>`." | redirect chain | yes |
+| `content-drift` | "The page is still there, but its text has changed." | drift with 0.6 / 0.8 marks | yes |
+| `fragment-missing` | "The page is there, but the section `#<fragment>` is gone." | status | yes |
+| `permanent-redirect`, `https-upgrade` | "The page moved to `<final URL>`." | redirect chain | yes |
+| `ok` | "The page still answers." | status | yes |
+| `http-403`, `http-429`, `http-999`, `http-5xx`, `timeout`, `tls-error` | "Could not read the page now (`<cause>`). This does not mean it is gone." | status | no |
+| `skipped` | "Not checked: `<private address, reserved name or unsupported scheme>`." | SSRF rejection | no |
+
+Plain-language reason labels for the header and ledger ("domain changed hands", "page gone", …) live in `lib/ui/reasons.ts` as `Record<ReasonCode, string>`.
+
+### Date line (`timeline.ts`)
+
+```ts
+export type MomentKind = 'linked' | 'last-archived' | 'domain-changed' | 'checked';
+export interface Moment { kind: MomentKind; date: string /* YYYY-MM-DD, UTC */; label: string; source: string }
+export interface MomentGroup { date: string; moments: Moment[]; offsetPct: number }
+export interface TimelineInput {
+  linkedAt?: Date; linkedCommit?: string; lockWrittenAt?: string;
+  newestCapture?: { timestamp: string; status: number };
+  finding: Finding; checkedAt?: string; provenance: Provenance;
+}
+export function buildTimeline(i: TimelineInput): MomentGroup[];
+```
+
+| Moment | Source value | Label / source text |
+|---|---|---|
+| `linked` | `linkedAt`, else `lockWrittenAt` | "Linked" / "git blame, commit `abc1234`" or "links.lock" |
+| `last-archived` | `newestCapture` | "Last archived" (+ " (status 404)" when not 200) / "Wayback Machine" |
+| `domain-changed` | `finding.evidence.rdapRegistrationDate`, only when `finding.reRegistrationSignal` | "Domain changed hands" / "RDAP registration date" |
+| `checked` | `checkedAt` | "Today" (live) or "Checked `<date>`" (saved) / "Link Necromancer check" |
+
+A moment whose source value is absent is omitted. Groups are sorted by date and merged by day. `offsetPct` is proportional to time between the first and last group, then spread so neighbours are at least 12% apart; with one group it is 0. Rendered as `<ol>` of `<li><time dateTime>`; the line itself is a CSS border.
+
+### Archive facts (`archive-facts.ts`)
+
+```ts
+export function noArchiveRecord(f: Finding, archive: RecallResponse['archive'] | undefined, coreFlag?: boolean): boolean;
+```
+
+True only when the verdict is dead and either the core flag (unbreakable-links) is true or `archive.status === 'ok'` with no `newest`. False when the archive is unavailable, unknown, or the verdict is `wanderer`, `alive` or `unknown`. This mirrors the core rule; when core exports its own flag the web uses it and keeps this function as the fallback.
+
+### Comparison (`comparison.ts`)
+
+```ts
+export type Provenance = { source: 'live' } | { source: 'saved'; savedAt: string };
+export type ThenSide =
+  | { kind: 'text'; capturedAt: string; snapshotUrl: string; text: string }
+  | { kind: 'lock'; lock: LockView; estimate?: number }
+  | { kind: 'fetching' }
+  | { kind: 'missing'; why: 'no-date' | 'no-capture-near-date' | 'no-record' | 'archive-unavailable' | 'over-budget' | 'not-yet' };
+export type NowSide =
+  | { kind: 'text'; checkedAt: string; text: string; statement: NowStatement }
+  | { kind: 'statement'; checkedAt?: string; statement: NowStatement }
+  | { kind: 'fetching'; statement: NowStatement };
+export interface Comparison {
+  key: string;
+  header: { verdict: Verdict; reason: string; confidence: number; sentence: string;
+            runsCode?: string; unverified: boolean; changedFrom?: Verdict; provenance: Provenance };
+  then: ThenSide; now: NowSide; alignment?: Alignment;
+  timeline: MomentGroup[]; evidence: EvidenceLine[]; fixes: FixCandidate[];
+}
+export interface ComparisonInput {        // lib/scan/state.ts Entry satisfies this structurally
+  key: string; finding: Finding; checkedAt?: string; provenance: Provenance; previousVerdict?: Verdict;
+  recall?: RecallResponse; recallStatus: 'none' | 'queued' | 'running' | 'done' | 'failed'; overBudget: boolean;
+}
+export type PlanView = Pick<PlanResponse, 'occurrences' | 'commits' | 'targets'>;
+export function buildComparison(input: ComparisonInput, plan: PlanView): Comparison;
+```
+
+- `sentence`: "`<file>` line `<line>` linked this page on `<d Month yyyy>` (commit `<oid7>`)." using the occurrence whose `linkedAt` is earliest; without a date: "`<file>` line `<line>` links this page; the date it was added is unknown."
+- Then side: `seance.evidence.archiveText` or `then.archiveText` → `text`; `ran: false` → `missing`, refined to `no-record` when `noArchiveRecord` holds; lock entry with no archive text → `lock`.
+- Now side: `text` when the statement's `showsText` and `seance.evidence.liveText` is present; else `statement`; `fetching` while a both-sides recall runs.
+- `alignment` only when both sides are `text`.
+
+## Browser scan flow
+
+### State (`lib/scan/state.ts`)
+
+```ts
+type RecallState =
+  | { status: 'none' | 'queued' | 'running' }
+  | { status: 'done'; response: RecallResponse; provenance: Provenance }
+  | { status: 'failed' };
+interface Entry { key: string; finding: Finding; checkedAt: string; provenance: Provenance; recall: RecallState;
+                  fixes: 'pending' | 'done' | 'timeout'; previousVerdict?: Verdict }
+type Phase = 'idle' | 'planning' | 'checking' | 'recalling' | 'done' | 'cancelled' | 'error' | 'rate-limited';
+interface ScanState {
+  phase: Phase; plan?: PlanResponse; entries: Map<string, Entry>;
+  unchecked: Map<string, 'time-limit' | 'request-failed'>; pending: Set<string>;
+  selected?: string; autoSelected: boolean;
+  error?: { code: string; message: string; retryAfterS?: number };
+  savedBanner?: { savedAt: string; commitSha: string };
+}
+type ScanEvent = PlanStarted | PlanReady | FindingReceived | FixesReceived | FixTimeout | Unchecked
+  | RecallQueued | RecallStarted | RecallDone | RecallFailed | Selected | Cancelled | Failed | RateLimited | SavedLoaded;
+export function scanReducer(s: ScanState, e: ScanEvent): ScanState;
+```
+
+Merge rules: a live finding replaces a saved one for the same key; a saved one never replaces a live one; a repeated identical event is a no-op. `RecallDone` with `want=both` and `seance.ran` calls core `applySeance(finding, seance, WEB_CONFIG)` and records `previousVerdict` when the verdict changes. `FindingReceived` sets `selected` to the top ledger row once, when `autoSelected` is false and the verdict is not `alive`; `Selected` always wins and sets `autoSelected`.
+
+### Selectors (`lib/scan/selectors.ts`)
+
+`ledgerRows(state, filters)` returns rows in the order of Requirement 4.2 (runs-code, then `LEDGER_ORDER = ['vampire','ghost','zombie','wanderer','unknown','alive']`, confidence desc, first `file:line`; unchecked rows with `unknown`). `counters(state)`, `filtersFromQuery(search)` and `filtersToQuery(filters)` cover the header and query string (`v`, `file`, `link`).
+
+### Recall queue (`lib/scan/recall-queue.ts`)
+
+```ts
+export function recallMode(f: Finding): 'both' | 'then';                // 'both' iff evidence.httpStatus === 200
+export function pickRecalls(entries: Map<string, Entry>, targets: PlanTarget[], budget: number): string[];
+export function nextRecall(queue: string[], selected: string | undefined, entries: Map<string, Entry>): string | undefined;
+```
+
+`pickRecalls` returns at most 25 eligible keys (target has `linkedAt`, recall `none`), ordered by runs-code, `reRegistrationSignal` desc, `linkedAt` asc, key. `nextRecall` returns the selected key first when its recall is `none` or `failed`-and-retried, outside the budget.
+
+### Controller (`lib/scan/controller.ts`)
+
+`runScan({ owner, repo, api, dispatch, getState, signal, demo })`:
+
+1. Plan, with the 10 s demo timer (Requirement 13.3).
+2. `makeBatches(targets, 20, 4)`: greedy in plan order; a target goes into the first open batch whose count for its `hostKey` is below 4.
+3. For each batch, `api.check()` reads NDJSON with `lib/scan/ndjson.ts` (buffers partial lines, ignores blank lines, rejects lines over 4 MB) and dispatches events; failures per Requirement 3.7.
+4. Re-batch `time-limit` keys once.
+5. Recalls one at a time via `nextRecall`; each has a 60 s client timeout (20 s for the demo before the saved recall). A selection during the check pass starts that one recall between batches, never in parallel with another recall.
+
+All requests share the scan's `AbortController`. Cancel, unmount, route change or a new scan calls `abort()`; the controller checks `signal.aborted` before every send. Resume reuses the plan and token and sends only keys that are neither decided nor unchecked-after-retry.
+
+### Demo (`lib/scan/demo.ts`)
+
+```ts
+interface SavedScan { kind: 'saved-scan'; v: 2; savedAt: string; featuredKey: string;
+                      plan: Omit<PlanResponse, 'scanToken' | 'expiresAt'>;
+                      findings: { finding: WireFinding; checkedAt: string }[];
+                      recalls: Record<string, RecallResponse> }
+export function validateSavedScan(x: unknown): SavedScan;   // throws on any mismatch
+export function loadFeatured(saved: SavedScan): Comparison; // server component path
+```
+
+`app/page.tsx` imports the JSON in a server component, calls `loadFeatured`, and renders `Comparison` with `provenance: saved`; only the rendered HTML reaches the client. The scan page loads the full file with a dynamic `import()` only when it is needed. `scripts/save-demo.ts` runs the server handlers in-process against the live demo repository, picks `featuredKey` (first by: `vampire/domain-reregistered`, then `zombie/content-drift`, then any dead verdict, each requiring archive then text), writes the file, and refuses to run unless `NECRO_LIVE=1`.
+
+The demo repository named by `NEXT_PUBLIC_DEMO_REPO` is a copy of `examples/haunted-docs/` from this repository, created by the maintainer; that folder is the source of the demo.
+
+### Exports (`lib/scan/export.ts`)
+
+`buildExport(entries, format, plan, fetchRaw)` sorts findings in ledger order, calls core `formatReport(findings, format, WEB_CONFIG, fileContents)`, and returns `{ filename, blob }`. For `patch` it fetches only files with a finding that has fixes, from `raw.githubusercontent.com` at `commitSha`, concurrency 4. Unchecked targets are not findings; the menu states how many are missing.
+
+## links.lock, runs-code and missing history (unbreakable-links)
+
+`.kiro/specs/unbreakable-links/` does not exist yet. The web side is built against its own view types, so the UI and tests do not wait; a thin adapter (`lib/compare/unbreakable.ts`) maps core data into them once the core exports exist.
+
+```ts
+export interface LockView { writtenAt?: string; title?: string; finalUrl?: string; snapshotUrl?: string; hasFingerprint: boolean }
+export function lockViewFrom(entry: unknown): LockView | undefined;       // adapter; strings capped at 300 chars
+export function runsCodeLabel(o: Occurrence): string | undefined;        // e.g. "curl | sh", "git clone", "uses:"
+export function coreNoRecord(f: Finding): boolean | undefined;
+```
+
+Behaviour once the core exports exist (names to be reconciled with that spec; see Core changes needed, item 8):
+
+- Plan step 10: if the tree has `links.lock` at the root and it is at most 2 MB, read it with `raw.ts`, validate it with the core validator, and attach `lockViewFrom(entry)` to each matching target. Invalid gives `lock: 'invalid'` and a partial cause; nothing from it is used.
+- Séance route: for a target with a lock entry whose then recall found no capture, re-read the lock at the token's `sha` (cached per `sid`, 50 entries max), and when core offers a fingerprint comparison and the live text is available, set `lockEstimate`.
+- `ThenSide.lock` renders recorded fields as text, the snapshot link only when `safeHref` accepts it and its host is `web.archive.org`, the sentence "links.lock kept a fingerprint of this page, not its text.", and "About N% of the text changed (estimate from the fingerprint)" when `estimate` is set. It never renders passages.
+- `runsCodeLabel` feeds the ledger order and the "Runs code" label.
+
+## Error handling
+
+| Condition | Route response | Page behaviour |
+|---|---|---|
+| Invalid repo URL | 400 `invalid-repo-url` | Inline field error; on the scan page, link back to `/` with the value |
+| Private or missing repo | 404 `repo-not-found` | "Repository not found or not public" + edit URL |
+| GitHub 5xx or timeout during plan | 502 `github-unavailable` | Retry; demo shows saved result |
+| GitHub budget low | 503 `github-budget` + `Retry-After` | Rate-limited state |
+| Our rate limit | 429 `rate-limited` + `Retry-After` | Rate-limited state with countdown |
+| Bad or expired token | 401 `bad-token` / `expired-token` | "This scan expired. Start again" (counts as a new scan, stated) |
+| Bad tag | 401 `bad-tag` | Treated as a bug: error state, decided findings kept |
+| Secret or token missing | 503 `misconfigured` | The message from `loadServerConfig`; Scan disabled; saved comparison stays |
+| Check batch network error or 5xx | n/a | Retry policy, then `request-failed` unchecked |
+| Recall failure | 200, `reason: 'archive-unavailable'` | "Not compared: the archive was slow or unavailable" + "Try again" |
+| Invalid `links.lock` | 200, `lock: 'invalid'` | Partial notice "links.lock is not valid and was ignored" |
+| Browser offline | n/a | "You are offline"; Resume when back online |
+
+## Visual design
+
+### Principles
+
+The mood comes from the content. The old text is warm and steady, the text that replaced it is cold, and text that no longer exists fades once. Typography carries the design. There are no tombstones, gravestones, graves, candles or cemetery scenery, no glow, neon, decorative gradients, card shadows, floating cards or textures. Every styled element has a function:
+
+| Element | Function |
+|---|---|
+| Warm serif text (`then`) | What the page said when it was linked |
+| Fading text (`then` → `gone`, dashed underline) | Text that is no longer on the page |
+| Cold text on `new-bg` (solid underline) | Text that took its place |
+| Cold headline on the now side | Statement of what replaced a missing page |
+| Date line | Proven moments in the link's life |
+| Verdict icon + word | Verdict |
+| Thin progress bar in the header | Share of targets decided |
+
+### Fonts (`app/fonts.ts`)
+
+Bundled with `next/font/local` (part of Next.js) from woff2 files in `app/fonts/`, Latin subset, `display: 'swap'`, with the SIL Open Font License texts committed beside them:
+
+- **Source Serif 4** (OFL 1.1), 400, 400 italic, 600: quoted page text, the comparison sentence, the landing line.
+- **IBM Plex Sans** (OFL 1.1), 400, 600: the tool's own text.
+- System monospace stack `ui-monospace, "SF Mono", Menlo, Consolas, monospace` for URLs, `file:line`, reason codes and commit ids.
+
+Total font payload stays under 200 KB. Numbers use `tabular-nums`; URLs use `overflow-wrap: anywhere`.
+
+### Colour tokens (`app/theme.css`)
+
+WCAG 2.x contrast ratios computed for this spec; `tests/theme.test.ts` recomputes them from `theme.css`.
+
+| Token | Hex | Use | on `ground` | on `panel` | on `raised` | on `gone-bg` | on `new-bg` |
+|---|---|---|---|---|---|---|---|
+| `ground` | `#0F1113` | Page background | — | — | — | — | — |
+| `panel` | `#15181C` | Ledger and comparison surface | — | — | — | — | — |
+| `raised` | `#1E2227` | Menus, sheets, selected row | — | — | — | — | — |
+| `gone-bg` | `#2A2419` | Background of text no longer on the page | — | — | — | — | — |
+| `new-bg` | `#14222E` | Background of new text | — | — | — | — | — |
+| `ink` | `#E6E4DF` | Tool text, unchanged now text | 14.89 | 14.01 | 12.58 | 12.11 | 12.73 |
+| `muted` | `#A7ABB1` | Secondary text, sources, dates | 8.20 | 7.72 | 6.93 | 6.67 | 7.01 |
+| `then` | `#E8D5AE` | Then text (warm); fade start | 13.12 | 12.35 | 11.09 | 10.67 | 11.22 |
+| `gone` | `#B8A27E` | Fade end for text no longer there | 7.67 | 7.21 | 6.48 | 6.23 | 6.55 |
+| `cold` | `#9CC3E6` | New text, now-side headline | 10.24 | 9.63 | 8.65 | 8.33 | 8.75 |
+| `rule` | `#69727C` | Borders, date line, underlines (non-text, ≥ 3:1) | 3.87 | 3.65 | 3.27 | 3.15 | 3.31 |
+| `focus` | `#F4F4F4` | 2 px focus outline, 2 px `ground` offset | 17.20 | 16.19 | 14.54 | 13.99 | 14.71 |
+| `vampire` | `#FF7A7A` | Vampire icon and word | 7.49 | 7.05 | 6.33 | 6.09 | 6.41 |
+| `ghost` | `#BCC8DA` | Ghost | 11.18 | 10.53 | 9.45 | 9.09 | 9.56 |
+| `zombie` | `#9FD46E` | Zombie | 10.92 | 10.27 | 9.23 | 8.88 | 9.33 |
+| `wanderer` | `#82B6FF` | Wanderer | 9.09 | 8.55 | 7.68 | 7.39 | 7.77 |
+| `alive` | `#F2C14E` | Alive | 11.27 | 10.61 | 9.53 | 9.17 | 9.64 |
+| `unknown` | `#BBB0CC` | Unknown and unchecked | 9.19 | 8.64 | 7.76 | 7.47 | 7.85 |
+
+Every foreground token passes 4.5:1 on every surface, and both ends of the fade pass, so every frame between them passes. Primary buttons use `ground` text on `ink` (14.89). Verdict colours are used only for their verdict; `unknown` is a neutral grey-lilac so undecided links never look dead.
+
+### Type scale
+
+16 px root, `rem` units.
+
+| Token | Size / line height | Font | Use |
+|---|---|---|---|
+| `text-xs` | 13 px / 1.4 | sans | Sources, meta |
+| `text-sm` | 14 px / 1.5 | mono / sans | URLs, `file:line`; ledger rows |
+| `text-base` | 16 px / 1.5 | sans | Tool text |
+| `text-quote` | 18 px / 1.65 | serif | Then and now page text, max 68 characters per line |
+| `text-lg` | 20 px / 1.4 | serif 600 | Comparison sentence |
+| `text-xl` | 25 px / 1.3 | sans 600 | Scan page title |
+
+Spacing uses Tailwind steps `1 2 3 4 6 8 12 16`. Radius 4 px on controls, 0 on panels. Panels are separated by `rule` borders, never shadows.
+
+### Scan screen (≥ 1024 px)
+
+```
+Link Necromancer · owner/repo @ abc1234                       [Cancel scan] [Export ▾]
+Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Unchecked 0  Pending 12  [Files ▾]
+┌ Ledger 360 px ───────────────┐┌ Comparison ─────────────────────────────────────────────┐
+│▌[icon] Vampire       90%     ││ [icon] Vampire · domain changed hands · 90% · Runs code  │
+│ README.md:14                 ││ README.md line 14 linked this page on 12 March 2019      │
+│ old-docs.example.io/guide    ││ (commit abc1234).                                        │
+│ → web.archive.org/web/2019…  │├ Then · archived 4 Mar 2019 ─────┬ Now · today ──────────┤
+│ [icon] Ghost         98%     ││ warm serif text; passages no    │ text; new passages    │
+│ docs/api.md:3 +2 more        ││ longer there fade, dashed line  │ cold, solid line      │
+│ …                            │├─────────────────────────────────┴───────────────────────┤
+└──────────────────────────────┘│ Linked ────── Last archived ── Domain changed ── Today   │
+                                │ 2019-02-28    2021-06-02       2023-05-10        today   │
+                                │ Evidence (dl) · Fixes (source, confidence, auto-apply)   │
+                                └──────────────────────────────────────────────────────────┘
+```
+
+- DOM and Tab order: skip link, header, counters, filters, ledger, comparison.
+- Ledger rows are `<li><button aria-current>`; the selected row uses `raised` and a 3 px left bar in the verdict colour. Vampire old URLs are text only.
+- Then and now columns scroll independently, each at most 70vh.
+- Comparison landmark: `<section aria-labelledby>` whose heading is the comparison sentence.
+
+### Phone and tablet (< 1024 px)
+
+- The ledger fills the screen. Selecting a row pushes `?link=<key>` and shows the comparison in place of the ledger, with "Back to all links" first; browser back does the same. Focus goes to the comparison heading and returns to the row on close (`lib/ui/focus.ts`).
+- 768–1023 px: then and now side by side. Below 768 px: stacked, then above now, marks kept.
+- Below 640 px: counter chips scroll horizontally with `scroll-snap`; "Filters" opens a sheet (modal dialog). Touch targets ≥ 44 × 44 px.
+
+### Landing (`/`)
+
+```
+Link Necromancer
+Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.
+[featured comparison: header, then | now, date line]
+From the demo repository owner/demo, saved 10 Jan 2026 at commit abc1234. Open the full demo scan
+[ https://github.com/owner/repo            ] [Scan]
+```
+
+The second line, the pitch, is the only prose. Below 768 px the featured comparison stacks. Nothing else is on the page apart from a one-line footer with the source link and licence.
+
+### Verdict icons (`components/icons/VerdictIcon.tsx`)
+
+24 × 24 `viewBox`, 2 px stroke, round caps and joins, `currentColor`. Beside a word they are `aria-hidden="true"`; standalone they are `role="img"` with `<title>`.
+
+| Verdict | Shape | Silhouette cue |
+|---|---|---|
+| `vampire` | Arc with two filled downward fangs | Wide top, two points down |
+| `ghost` | Sheet: dome head, three-wave hem, two eye dots | Round top, scalloped bottom |
+| `zombie` | Page outline with folded corner, split by a zigzag crack | Tall rectangle with a jagged line |
+| `wanderer` | Arrow curving out of an open box to the right | Hook to the right |
+| `alive` | Pulse line: flat, one sharp peak, flat | Horizontal with one spike |
+| `unknown` | Dashed circle with a question mark | Broken ring |
+
+### Motion
+
+One motion only. In `TextSide`, `removed` runs get `class="run-gone"` and `added` runs get `class="run-new"` (`cold` on `new-bg`, solid `rule` underline, no animation). Each marked run starts with a visually hidden prefix, "no longer on the page:" or "new:", and the comparison shows a one-line legend ("dashed underline: no longer on the page · solid underline: new"). The CSS lives in `app/theme.css`:
+
+```css
+.run-gone { color: var(--color-gone); background: var(--color-gone-bg); text-decoration: underline dashed var(--color-rule); }
+@media (prefers-reduced-motion: no-preference) {
+  .run-gone { animation: fade-to-gone 500ms ease-out 1 both; }
+}
+@keyframes fade-to-gone { from { color: var(--color-then); } to { color: var(--color-gone); } }
+```
+
+`Comparison` is keyed by `key + ':' + openCount`, so the fade plays once each time a comparison opens and not when the same comparison re-renders. There are no transitions on rows, panels, sheets, counters or the progress bar. Rows inserted above the viewport rely on `overflow-anchor: auto` so the reading position holds.
+
+### Keyboard
+
+| Key | Context | Action |
+|---|---|---|
+| Tab / Shift+Tab | Anywhere | Visual order |
+| Up / Down, Home / End | Ledger | Move focus between rows (roving `tabindex`) |
+| Enter / Space | Ledger row | Select; on phone, open the comparison |
+| `[` / `]` | Not in a text field | Select previous / next row |
+| `/` | Not in a text field | Focus the file filter |
+| Escape | Sheet, shortcut list, phone comparison | Close, return focus to the opener |
+| `?` | Not in a text field | Shortcut list dialog |
+
+`lib/ui/focus.ts` exports `nextRowIndex(current, key, count)`, `rowAfterFilter(selected, rows)` and `restoreTarget(openerKey, rows)`; `lib/ui/shortcuts.ts` exports `shortcutFor(event, targetIsTextField)`. Both are pure and unit-tested. The live region announces at most every 5 s ("Checked 340 of 1,000 links. 2 vampires, 12 ghosts, 4 zombies."), plus completion, cancellation, errors and keyboard selection changes ("Showing: Vampire, README.md line 14").
+
+## Correctness properties
+
+1. **Batch partition**: `makeBatches` puts every target in exactly one batch, keeps plan order, and no batch has more than 20 targets or more than 4 sharing a `hostKey`. Validates 3.1.
+2. **Merge order independence**: any permutation of the same live `FindingReceived` and `FixesReceived` events gives the same `ScanState` (ignoring `selected`); applying an event twice equals applying it once. Validates 3.3, 4.3.
+3. **Live beats saved**: after any interleaving of saved and live findings for a key, the entry is live if any live event arrived. Validates 13.3–13.6.
+4. **Saved is labelled**: every rendered ledger row and comparison whose provenance is saved contains "Saved" and the saved date, and its date line says "Checked", never "Today". Validates 6.1, 13.7.
+5. **Ledger order and counts**: rows follow Requirement 4.2; each entry appears once; counters equal row counts per verdict; decided + unchecked + pending = target count. Validates 4.2, 4.5.
+6. **Never dead by default**: `unknown` entries and unchecked targets are never counted in, coloured as, or given the icon of a dead verdict, and their now statement never says "Nothing". Validates 4.7, 5.6.
+7. **Auto-selection happens once**: for any event sequence, `selected` changes without a `Selected` event at most once. Validates 4.4.
+8. **Recall selection**: `pickRecalls` returns at most 25 keys, only eligible ones, in the stated order; `recallMode` is `both` iff `httpStatus === 200`; `nextRecall` returns the selected key first when it needs a recall. Validates 7.1–7.3.
+9. **Alignment fidelity**: for any two strings, if `alignTexts` returns `aligned`, joining the then runs gives the then text exactly, joining the now runs gives the now text exactly, the then side has no `added` runs, the now side has no `removed` runs, and the sequences of `same` runs are equal on both sides. Validates 5.3, 5.4.
+10. **Date line honesty**: every moment comes from a present input value with its exact date; removing an input removes only its moment; groups are in date order with no two groups on one day; `domain-changed` appears only when `reRegistrationSignal` is true and `rdapRegistrationDate` is present. Validates 6.1–6.4.
+11. **No record, only with proof**: `noArchiveRecord` is false whenever the archive status is `unavailable`, a capture exists, or the verdict is not dead. Validates 8.5.
+12. **Lock never invents text**: a comparison whose then side is `lock` renders no run of page text on the then side. Validates 8.1.
+13. **Now statement completeness**: every `ReasonCode` maps to a statement; `showsText` is false for `parked`, `hostile-redirect`, `domain-available`, every ghost code and every unknown code. Validates 5.5, 11.7.
+14. **Token and key integrity**: `verifyToken(signToken(p, k), k)` returns `p` before expiry and `'expired'` after; changing any byte of a token or tag fails; a token signed with keys from one secret fails under another; the token and tag keys differ for every secret. Validates 10.3, 19.1.
+15. **Scans off without a secret**: `loadServerConfig` returns `ok: false` naming exactly the missing variables when `NECRO_SERVER_SECRET` is absent or shorter than 32 characters or `GITHUB_TOKEN` is absent, and its message contains no variable value. Validates 19.2, 19.4.
+16. **Rate limit bound**: the limiter accepts at most N requests per key in any window, and `retryAfterS` is positive when it rejects. Validates 10.1, 10.2.
+17. **Repo URL parsing**: `parseRepoUrl` either throws or returns owner and repo matching the regexes, never accepts another host, and format-then-parse returns the same value. Validates 1.4, 1.5, 2.1.
+18. **Safe href**: `safeHref` returns `null` or a string whose parsed protocol is `http:`/`https:`, and `null` for every `vampire` verdict and hostile final host. Validates 11.4.
+19. **Text-only rendering**: for any string, including HTML markup, rendering `LedgerRow`, `Comparison`, `TextSide`, `NowStatement`, `DateLine` and `EvidenceList` with it as page text, link text, lock field, file path or URL produces markup where it appears only escaped. Validates 11.3.
+20. **Wire round trip**: `decodeFinding(JSON.parse(JSON.stringify(encodeFinding(f))))` deep-equals `f`. Validates 3.3, 7.4.
+21. **NDJSON framing**: for any event list and any split of its bytes into chunks, the parser yields exactly the original events. Validates 3.3.
+22. **No sends after cancel**: once the scan signal is aborted, the controller issues no further API calls. Validates 12.2.
+23. **Contrast floor**: every foreground token meets 4.5:1 and `rule`/`focus` meet 3:1 on every surface token, including `then` and `gone` on `gone-bg`. Validates 15.5.
+24. **No cemetery vocabulary**: no file under `apps/web/app`, `apps/web/components` or `apps/web/lib` contains, case-insensitively, `tombstone`, `gravestone`, `headstone`, `graveyard`, `cemetery`, `epitaph`, `coffin` or `R.I.P`, and no rendered string contains `grave`. Validates 15.1.
+
+## Test strategy
+
+- **Unit and property tests** (Vitest + fast-check, Node environment) for `lib/`: properties 1–3, 5, 7–11, 13–18, 20–23. Property 24 is a plain test that reads the source tree.
+- **Route integration tests** call handler factories with real core functions, the core production ports from `createWebPorts` with the `HttpClient` on an `undici` `MockAgent` dispatcher, an injected DNS resolver, and recorded fixtures in `fixtures/web/` (GitHub REST/GraphQL JSON, raw files, RDAP, CDX and capture bodies, link pages). Cases: happy path, private repo, caps, missing blame, commit oids, budget low, bad and expired tokens, bad tag, oversize body, wrong method/content type/origin, rate limit, `misconfigured` with each variable missing, deadlines yield `unchecked` and `fix-timeout`, aborted request stops outbound calls, internal-address link yields `unknown/skipped` with no connection, redirect to `169.254.169.254` rejected, `raw.ts` refuses another host and a host resolving to a private IP, `api-fetch.ts` refuses any host but `api.github.com`, recall `want=then` makes no live request, newest-capture query error gives `unavailable`.
+- **Render tests** use `react-dom/server` `renderToStaticMarkup` for properties 4, 6, 12 and 19, the vampire no-`href` rule, icon accessibility, statement copy, the landing page's featured comparison and the disabled Scan state.
+- **Lint rule test**: a fixture using `dangerouslySetInnerHTML` must fail ESLint.
+- **No DOM test environment** is added. Focus and keyboard logic is covered through `lib/ui/focus.ts` and `lib/ui/shortcuts.ts`. Everything else is checked by hand in a real browser with the checklist in `apps/web/README.md`: Tab order, ledger arrows, phone focus return, `/`, `[`, `]`, `?`, screen-reader announcements, the fade playing once and not at all with reduced motion, 320 px, 200% zoom, the five-second test (show the landing page to someone new for five seconds and ask what the tool does), and first-row timing (Requirement 3.9).
+- No test touches the network. `scripts/save-demo.ts` is the only live path and needs `NECRO_LIVE=1`.
+
+## Dependencies
+
+Stack (tech.md): `next`, `react`, `react-dom`, `tailwindcss` with `@tailwindcss/postcss`, TypeScript, ESLint, Prettier.
+Approved libraries: `@link-necromancer/core` (workspace), `@octokit/rest`, `@octokit/graphql`, `tldts`, `diff`, `undici` (MockAgent in tests), `vitest`, `fast-check`.
+Built-ins: `node:crypto`, `node:dns/promises`.
+Assets: Source Serif 4 and IBM Plex Sans woff2 files under SIL OFL 1.1, committed with their licence texts. They are font files, not packages. Fallback if bundling them is not accepted: system stacks `ui-serif, Georgia, serif` and `ui-sans-serif, system-ui, sans-serif`, with the same tokens.
+
+No dependency needs approval.
+
+## Core changes needed
+
+`packages/core/src/index.ts` is a placeholder today; the web app depends on the core public API being implemented as designed. Beyond that:
+
+1. **Exports for surfaces**: export from `src/index.ts` the production port factories in `src/ports/*-impl.ts`, `guardedFetch`, `Scheduler`, `InMemoryCache`, `Runtime`, `CheckTarget`, `CheckOptions`, `ResurrectOptions`, `extractMainText`, and all port and data types. No fallback: copying the SSRF guard into the web app would break the rule that it lives in core.
+2. **Browser-safe entry**: a subpath export such as `@link-necromancer/core/pure` with no Node built-in imports, exporting the types, `VERDICT_PRECEDENCE`, `compareVerdicts`, `resolveConfig`, `applySeance` and `formatReport`; and widen `formatReport`'s `fileContents` to `Map<string, Uint8Array>` (`Buffer` still fits). Fallback: add `POST /api/resolve` (runs `applySeance`) and `POST /api/report` (runs `formatReport`, reading raw files server-side), rate limited, body ≤ 4 MB.
+3. **Design doc drift**: `.kiro/specs/core-engine/design.md` shows `resurrect(finding, ports, config)`, while `src/resurrect/index.ts` adds `options?: ResurrectOptions`. This spec uses the source signature; the core design should match and should list the production port factories.
+4. **`checkUrls` contract**, to be stated in the core design: (a) a target URL may include a `#fragment` and the returned `Finding.fragment` is set; (b) what happens when `runtime.signal` aborts (reject, or resolve `unknown/timeout`); (c) whether `fixes` are filled (web assumes not); (d) `occurrences` content (web replaces it); (e) `evidence.httpStatus` is the final-hop status.
+5. **Then-only recall**: `runSeance` is defined for pages that answer 200. The comparison needs the archived text for gone pages too. Preferred: `recallThen(url, linkedAt, ports, runtime): Promise<ThenRecall>` in core (closest 200 capture within 365 days, main text). Fallback: `lib/server/then-recall.ts` composes `ports.wayback` and `extractMainText` (item 1).
+6. **Scannable-file rule**: export `isScannableFile(path)` so the CLI and web scan the same files. Fallback: the extension list in this design.
+7. **Test mocks** (optional): export `src/ports/mocks` from a `@link-necromancer/core/testing` subpath. Fallback: web fakes in `apps/web/tests/fakes/`.
+8. **Unbreakable-links exports** (provisional, names to match that spec when it exists): a `links.lock` validator over bytes that returns entries or an error without throwing; the entry fields the screen shows (written-at date, final URL, title, snapshot URL, fingerprint present); a fingerprint comparison that returns an estimated drift for an entry and a live text; a runs-code field on `Occurrence` with its kind; and a no-archive-record flag in `Evidence`. Fallback: until they exist, `lock` stays `'unsupported'`, no runs-code label shows, and `noArchiveRecord` uses the web's own newest-capture query.
+9. **Blame commit** (optional): `BlameRange.commit` has only `authoredDate`. The web reads `oid` in its own GraphQL query, so it needs nothing; adding `oid` to core would let the CLI show the same sentence.

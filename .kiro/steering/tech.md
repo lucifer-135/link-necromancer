@@ -7,6 +7,7 @@
 - **Monorepo packages**: `packages/core`, `packages/cli`, `packages/action`, `packages/mcp`.
 - **App**: `apps/web` — Next.js (App Router), Tailwind CSS, deployed on Vercel Hobby.
 - **Power**: `powers/link-necromancer`.
+- **Tools**: `tools/census` (private workspace package `@link-necromancer/census`).
 
 ## Approved libraries
 
@@ -25,7 +26,7 @@ The libraries below are approved for use. Any dependency not listed here needs t
 | GitHub API | `@octokit/rest`, `@octokit/graphql` |
 | MCP server | MCP TypeScript SDK |
 
-**Approved dev tooling**: TypeScript, ESLint, Prettier.
+**Approved dev tooling**: TypeScript, ESLint, Prettier, `esbuild` (direct dev dependency of `packages/action` only, to bundle the Action).
 
 ## Testing approach
 

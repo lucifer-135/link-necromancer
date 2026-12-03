@@ -38,3 +38,7 @@ This applies everywhere: web API routes, the séance drawer, MCP tool responses,
 - No secret, token, or key is ever written to a file tracked by git.
 - The `.kiro/` directory is committed; it must never contain credentials.
 - `.kiro/` must never appear in `.gitignore`.
+
+## Supply chain
+
+- Never add `minimumReleaseAgeExclude` entries or turn off other supply-chain checks; choose an older version of the package instead.

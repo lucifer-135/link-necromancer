@@ -183,11 +183,15 @@
   - Write integration tests that load fixtures, construct `MockAgent` / mock port implementations, run `scan()` or `checkUrl()` end-to-end, and assert the expected verdict, reason code, confidence, and evidence fields for each scenario
   - Cover at minimum: one fixture per verdict (all 6), one per `unknown` reason code (7 codes), séance with high and low drift, re-registration verified and unverified, resurrection live-redirect and snapshot-pin, patch non-interference, `shouldFail` threshold
   - Confirm that with all five ports mocked, zero live network calls are made (use mock `http.fetch` that throws on unexpected calls)
-  - Also add a labelled link set entry for each fixture scenario to validate the false-dead rate target
+  - Also add a fixture link set entry for each fixture scenario (`fixtures/core/fixture-link-set.json`) and check that its false dead rate stays under the 2 % target. The fixture link set is offline and synthetic; it is not the labelled list of real links confirmed by hand, which belongs to `tools/accuracy` (release spec)
+  - `domain-available` and `namespace-available` cases exist only in these offline fixtures with mocked ports, on names nobody can register, and each says why in its `note`; no published file may point at a domain or GitHub account name that anyone could register
   - Requirements: 14.6, 14.7, 14.8, 14.9, 14.10
 
 - [ ] 20. `haunted-docs` demo and smoke-test harness (`examples/haunted-docs/`)
-  - Create demo Markdown/HTML/`package.json` files planting exactly one link per verdict: a ghost (404), a vampire (domain-available), a zombie (soft-404), a wanderer (permanent redirect), an alive link, and an unknown (bot-wall)
-  - Write an offline smoke test that calls `scan()` on the `haunted-docs` directory using mock ports wired to the fixture responses from Task 19 and asserts each planted link receives its expected verdict
+  - Create demo Markdown/HTML/`package.json` files planting one ordinary link per verdict: a ghost (404), a vampire (a parked domain that someone owns, used as a plain link and never in a command), a zombie, a wanderer (permanent redirect), an alive link, and an unknown (bot-wall)
+  - This folder is the source of the demo; the public demo repository that the web app shows is a copy of it, created by the maintainer. Because it is published and scanned live, it holds no `domain-available` or `namespace-available` case and no link to a domain or GitHub account name that anyone could register; those cases live only in the Task 19 fixtures
+  - Write an offline smoke test that calls `scan()` on the `haunted-docs` directory using mock ports wired to responses recorded for its links (`fixtures/haunted-docs/`) and asserts each planted link receives the verdict its line promises
+  - Write a safety test that reads every link in the folder and fails if one uses a name on a list of registrable names, or if a link that runs code points at anything except the hosts it allows by name
+  - Check every live link once with the built core against the live network, outside the test suite, and record the expected and actual verdicts
   - Confirm the smoke test passes within CI (no live network, no extra dependencies)
   - Requirements: 2.1–2.5 (extraction coverage), 1.1 (all six verdicts represented)
