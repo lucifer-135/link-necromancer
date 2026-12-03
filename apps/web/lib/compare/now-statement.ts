@@ -202,6 +202,14 @@ const both =
 
 // ── Headlines ───────────────────────────────────────────────────────────────
 
+/** The spam category of a hijacked page in words; the page itself is never quoted. */
+const HIJACK_LABEL: Record<NonNullable<Evidence["hijack"]>["category"], string> = {
+  gambling: "gambling content",
+  adult: "adult content",
+  pharmacy: "pharmacy spam",
+  "payday-loans": "payday loan ads",
+};
+
 function statement(headline: string, evidence: EvidenceLine[], showsText: boolean): NowStatement {
   return { headline, evidence, showsText };
 }
@@ -219,6 +227,7 @@ function skippedWhy(f: Finding): string {
   const u = parseUrl(f.canonicalUrl);
   if (u && u.protocol !== "http:" && u.protocol !== "https:") return "unsupported scheme";
   if (f.evidence.ssrfRejected) return "private address or reserved name";
+  if (f.evidence.httpStatus === 200) return "the site answered with a bot challenge page";
   return "excluded by the scan settings";
 }
 
@@ -251,6 +260,14 @@ export const NOW_STATEMENTS: Record<ReasonCode, (f: Finding) => NowStatement> = 
     return statement(
       `A different site. The link now sends visitors to ${host ?? "another site"}.`,
       chain(f),
+      false,
+    );
+  },
+  "page-hijacked": (f) => {
+    const category = f.evidence.hijack?.category;
+    return statement(
+      `A different site. The page now shows ${category === undefined ? "spam" : HIJACK_LABEL[category]} that the archived copy did not have.`,
+      both(chain, drift)(f),
       false,
     );
   },

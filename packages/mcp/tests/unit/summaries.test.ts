@@ -67,6 +67,14 @@ describe("SUMMARIES", () => {
     expect(summarize("content-drift", { drift: 0.734 })).toContain("0.73");
   });
 
+  it("names the hijack category when it is known", () => {
+    expect(summarize("page-hijacked", { hijackCategory: "gambling" })).toBe(
+      "The page now shows gambling content that the archived copy did not have, so someone else has taken it over.",
+    );
+    expect(summarize("page-hijacked", { hijackCategory: "payday-loans" })).toContain("payday loan ads");
+    expect(summarize("page-hijacked", {})).toContain("gambling, adult, pharmacy or payday-loan spam");
+  });
+
   it("leaves out numbers that are not valid", () => {
     expect(summarize("http-5xx", { httpStatus: Number.NaN })).not.toMatch(/NaN|undefined|Infinity/);
     expect(summarize("http-5xx", { httpStatus: 42 })).not.toContain("42");

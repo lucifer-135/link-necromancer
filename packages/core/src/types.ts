@@ -129,6 +129,18 @@ export interface Evidence {
   archiveHistory?: "captured" | "never-captured";
   /** Drift against `links.lock`, when the lock had a fingerprint for this URL. */
   reference?: ReferenceEvidence;
+  /** Set with vampire/page-hijacked: the spam category the live page now shows. */
+  hijack?: HijackEvidence;
+}
+
+/** Spam categories of vampire/page-hijacked (see seance/hijack.ts). */
+export type HijackCategory = "gambling" | "adult" | "pharmacy" | "payday-loans";
+
+/** What `Evidence.hijack` holds for vampire/page-hijacked. */
+export interface HijackEvidence {
+  category: HijackCategory;
+  /** Matched terms from SPAM_TERMS in seance/hijack.ts, most frequent first, at most five. */
+  terms: string[];
 }
 
 export interface VerdictCandidate {

@@ -218,6 +218,14 @@ function earliestLinkedAt(f: PrettyFinding): Date | undefined {
   return best;
 }
 
+/** The spam category of vampire/page-hijacked in words; the page itself is never quoted. */
+const HIJACK_LABEL: Record<NonNullable<Evidence["hijack"]>["category"], string> = {
+  gambling: "gambling content",
+  adult: "adult content",
+  pharmacy: "pharmacy spam",
+  "payday-loans": "payday loan ads",
+};
+
 function status(e: Evidence, fallback: string): string {
   return e.httpStatus !== undefined ? `HTTP ${e.httpStatus}` : fallback;
 }
@@ -248,6 +256,11 @@ export function describeNow(f: PrettyFinding): string {
     case "hostile-redirect":
       parts.push(
         `It redirects${to ? ` to ${to}` : ""}, an unrelated site that looks parked or like a domain marketplace.`,
+      );
+      break;
+    case "page-hijacked":
+      parts.push(
+        `It${to ? ` redirects to ${to} and` : ""} now shows ${e.hijack ? HIJACK_LABEL[e.hijack.category] : "spam"} that the archived copy did not have; someone else has taken the page over.`,
       );
       break;
     case "namespace-available": {
@@ -326,7 +339,9 @@ export function describeNow(f: PrettyFinding): string {
       parts.push(
         e.ssrfRejected
           ? "Not checked: the address is private or reserved."
-          : "Not checked: not an http(s) link, a reserved name, or ignored by the config.",
+          : e.httpStatus === 200
+            ? "Not judged: the site answered with a bot challenge page."
+            : "Not checked: not an http(s) link, a reserved name, or ignored by the config.",
       );
       break;
   }

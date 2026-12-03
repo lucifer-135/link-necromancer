@@ -7,7 +7,8 @@
  *   because the newest capture of a drifted page is the drifted content.
  * - `vampire`: the last 200 capture before the domain changed hands (the RDAP
  *   registration date when it is after linkedAt, else linkedAt); when there
- *   is none, `unlink`. The
+ *   is none, `unlink`. For `page-hijacked`, the séance's capture, which was
+ *   checked not to be spam. The
  *   confidence never exceeds the finding's own, so an unverified vampire
  *   (0.6) is not applied at the default `fix.minConfidence`.
  *
@@ -52,6 +53,11 @@ function nearLinkedAt(linkedAt: Date | undefined): CdxQueryOptions {
 async function vampireFix(ctx: ResurrectContext): Promise<FixCandidate> {
   const { finding } = ctx;
   const confidence = Math.min(SNAPSHOT_PIN_CONFIDENCE, finding.confidence);
+  // A hijacked page: the séance's archived copy is the one shown not to be spam.
+  const seanceTs = finding.evidence.seance?.snapshotTimestamp;
+  if (finding.reasonCode === "page-hijacked" && seanceTs !== undefined && isValidTimestamp(seanceTs)) {
+    return pin(ctx, seanceTs, finding.canonicalUrl, confidence);
+  }
   const takeover = contextTakeoverDate(ctx) ?? contextLinkedAt(ctx);
   if (takeover) {
     try {

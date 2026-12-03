@@ -21,6 +21,7 @@ describe("namespace-available", () => {
       "domain-available",
       "parked",
       "hostile-redirect",
+      "page-hijacked",
       "domain-reregistered",
       "namespace-available",
     ]);
@@ -38,6 +39,7 @@ describe("REASON_CODE_VERDICT", () => {
       "domain-reregistered": "vampire",
       parked: "vampire",
       "hostile-redirect": "vampire",
+      "page-hijacked": "vampire",
       "namespace-available": "vampire",
       "http-404": "ghost",
       "http-410": "ghost",

@@ -2,12 +2,16 @@
  * applySeance: re-applies séance evidence to a finding and re-runs Step 10
  * (precedence resolution) over `Finding.candidates`.
  *
- * Séance-derived candidates (`content-drift`, `domain-reregistered`) are
+ * Séance-derived candidates (`content-drift`, `page-hijacked`, `domain-reregistered`) are
  * rebuilt on every call from the séance evidence in force:
  *
  * - content-drift when the live page answered 200 and
  *   drift >= `seance.driftThreshold` (R8.6), confidence
  *   `0.5 + 0.5 * drift * closeness` (R8.7) from the earliest linkedAt.
+ * - page-hijacked (vampire, 0.9) when the live page answered 200, the
+ *   séance compared an archived and a live text, drift >= 0.8, and the live
+ *   page is spam its archived copy was not (see hijack.ts). The category
+ *   and matched terms go to `evidence.hijack`.
  * - Phase C re-registration table, when `reRegistrationSignal` is set:
  *
  *     séance drift   | result
@@ -33,6 +37,9 @@ import { resolveCandidates } from "../check/precedence.js";
 import type { NecroConfig } from "../config.js";
 import type { Evidence, Finding, Occurrence, SeanceEvidence, SeanceResult, VerdictCandidate } from "../types.js";
 import { seanceConfidence } from "./cdx.js";
+import { PAGE_HIJACKED_CONFIDENCE, detectHijack } from "./hijack.js";
+
+export { detectHijack, hijackSentence, type HijackCategory, type HijackEvidence } from "./hijack.js";
 
 export const DEFAULT_DRIFT_THRESHOLD = 0.6;
 export const REREGISTRATION_VERIFIED_DRIFT = 0.8;
@@ -40,7 +47,7 @@ export const REREGISTRATION_VERIFIED_CONFIDENCE = 0.9;
 export const REREGISTRATION_UNVERIFIED_CONFIDENCE = 0.6;
 
 function isSeanceDerived(c: VerdictCandidate): boolean {
-  return c.reasonCode === "content-drift" || c.reasonCode === "domain-reregistered";
+  return c.reasonCode === "content-drift" || c.reasonCode === "domain-reregistered" || c.reasonCode === "page-hijacked";
 }
 
 function usable(evidence: SeanceEvidence | undefined): SeanceEvidence | undefined {
@@ -108,6 +115,15 @@ export function applySeance(finding: Finding, seanceResult: SeanceResult, config
       reasonCode: "content-drift",
       confidence: seanceConfidence(seance.drift, earliestLinkedAt(finding.occurrences), seance.snapshotTimestamp),
     });
+  }
+
+  // A page that became spam its archived copy did not have was taken over.
+  const hijack = seance && evidence.httpStatus === 200 ? detectHijack(seance) : undefined;
+  if (hijack) {
+    candidates.push({ verdict: "vampire", reasonCode: "page-hijacked", confidence: PAGE_HIJACKED_CONFIDENCE });
+    evidence.hijack = { category: hijack.category, terms: [...hijack.terms] };
+  } else {
+    delete evidence.hijack;
   }
 
   let reregUnverified = false;

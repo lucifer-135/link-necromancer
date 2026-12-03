@@ -16,6 +16,8 @@ export type ReasonCode =
   | "domain-reregistered"
   | "parked"
   | "hostile-redirect"
+  /** The live page is spam (gambling, adult, pharmacy, payday loans) that its archived copy was not; confidence 0.9. */
+  | "page-hijacked"
   /** GitHub owner name no longer exists; always unverified, confidence 0.6. */
   | "namespace-available"
   // ghost
@@ -83,6 +85,7 @@ export const REASON_CODE_VERDICT: Readonly<Record<ReasonCode, Verdict>> = Object
   "domain-reregistered": "vampire",
   parked: "vampire",
   "hostile-redirect": "vampire",
+  "page-hijacked": "vampire",
   "namespace-available": "vampire",
   "http-404": "ghost",
   "http-410": "ghost",
@@ -112,6 +115,7 @@ export const VAMPIRE_REASON_ORDER: readonly ReasonCode[] = Object.freeze([
   "domain-available",
   "parked",
   "hostile-redirect",
+  "page-hijacked",
   "domain-reregistered",
   "namespace-available",
 ] as const);

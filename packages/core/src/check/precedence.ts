@@ -8,7 +8,8 @@
  *   1. Verdict precedence: vampire > ghost > zombie > wanderer > alive > unknown.
  *   2. Reason-code priority within a verdict (REASON_PRIORITY). The vampire
  *      order is fixed by the spec: domain-available > parked >
- *      hostile-redirect > domain-reregistered.
+ *      hostile-redirect > page-hijacked > domain-reregistered >
+ *      namespace-available.
  *   3. Higher confidence.
  */
 
@@ -28,6 +29,7 @@ export const REASON_PRIORITY: readonly ReasonCode[] = [
   "domain-available",
   "parked",
   "hostile-redirect",
+  "page-hijacked",
   "domain-reregistered",
   "namespace-available",
   // ghost

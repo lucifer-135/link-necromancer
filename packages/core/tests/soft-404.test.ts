@@ -4,7 +4,10 @@
 
 import { describe, it, expect } from "vitest";
 import {
+  CHALLENGE_TEXT_MAX_WORDS,
   checkSoft404,
+  documentWall,
+  finalPageWall,
   probeUrlFor,
   randomProbeSegment,
   SOFT_404_CONFIDENCE,
@@ -12,6 +15,7 @@ import {
 } from "../src/check/soft-404.js";
 import type { HttpClient, HttpRequestOptions, HttpResponse } from "../src/ports/http.js";
 import type { DnsResolver, DnsResult } from "../src/ports/dns.js";
+import { parseDocument } from "../src/seance/readability.js";
 
 interface Canned {
   status: number;
@@ -453,5 +457,51 @@ describe("checkSoft404 false-alarm guards", () => {
       passthrough,
     );
     expect(result.candidate).toBeUndefined();
+  });
+});
+
+describe("challenge wording on a page with much other text", () => {
+  /** An article body of `words` distinct words. */
+  const article = (title: string, heading: string, words = 400): string =>
+    `<html><head><title>${title}</title></head><body><main><h1>${heading}</h1><h2>${heading}</h2><p>${Array.from(
+      { length: words },
+      (_, i) => `word${i}`,
+    ).join(" ")}</p></main></body></html>`;
+  const wallOf = (html: string): string | undefined => documentWall(parseDocument(html), "https://blog.acme.dev/post");
+
+  it.each([
+    ["How CAPTCHA works", "How CAPTCHA works"],
+    ["One more step towards faster builds", "One more step towards faster builds"],
+    ["Security check for your house", "Security check for your house"],
+    ["Acme blog", "Client challenge: the case for thin clients"],
+  ])("a long article titled %s is not a challenge", (title, heading) => {
+    expect(wallOf(article(title, heading))).toBeUndefined();
+    expect(finalPageWall(article(title, heading), "https://blog.acme.dev/post", false)).toBeUndefined();
+  });
+
+  it("the same wording on a page with little other text is a challenge", () => {
+    expect(wallOf(article("How CAPTCHA works", "Acme", 20))).toBe("challenge");
+    expect(wallOf(article("Acme", "One more step", 20))).toBe("challenge");
+  });
+
+  it(`stays a challenge up to ${CHALLENGE_TEXT_MAX_WORDS} words and not beyond`, () => {
+    expect(wallOf(article("Just a moment...", "acme.dev", CHALLENGE_TEXT_MAX_WORDS - 5))).toBe("challenge");
+    expect(wallOf(article("Just a moment...", "acme.dev", CHALLENGE_TEXT_MAX_WORDS + 5))).toBeUndefined();
+  });
+
+  it("Khan Academy's Client Challenge and Cloudflare's Just a moment are still found", () => {
+    const khan = `<!doctype html><html><head><title>Client Challenge</title></head><body><main><p>${"Loading ".repeat(40)}</p></main><script src="/_fs-ch-1T1wmsGaOgGaSxcX/script.js"></script></body></html>`;
+    expect(wallOf(khan)).toBe("challenge");
+    const cloudflare = `<!doctype html><html><head><title>Just a moment...</title></head><body><div class="main-wrapper"><h1>www.acme.dev</h1><p>Verify you are human by completing the action below.</p><p>www.acme.dev needs to review the security of your connection before proceeding.</p><noscript>Enable JavaScript and cookies to continue</noscript><div class="footer">Ray ID: 8a1b2c3d4e5f6a7b Performance &amp; security by Cloudflare</div></div></body></html>`;
+    expect(wallOf(cloudflare)).toBe("challenge");
+  });
+
+  it("challenge elements, scripts and inline markers count whatever the amount of text", () => {
+    const long = (extra: string): string =>
+      article("Acme blog", "Acme blog").replace("</main>", `</main>${extra}`);
+    expect(wallOf(long(`<div id="challenge-form"></div>`))).toBe("challenge");
+    expect(wallOf(long(`<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/v1"></script>`))).toBe("challenge");
+    expect(wallOf(long(`<script>window._cf_chl_opt={cvId:'3'};</script>`))).toBe("challenge");
+    expect(wallOf(long(`<iframe src="https://challenges.cloudflare.com/x"></iframe>`))).toBe("challenge");
   });
 });

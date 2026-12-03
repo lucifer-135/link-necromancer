@@ -13,6 +13,8 @@ import {
   toScanFindingReport,
 } from "../../src/output/report.js";
 import { finding, findingArb, fixArb, markerArb, occurrence, seanceEvidence } from "../support/findings.js";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import { OUTPUT_SCHEMAS } from "../../src/tools/schemas.js";
 
 const DEAD = new Set(["vampire", "ghost", "zombie"]);
 
@@ -309,5 +311,54 @@ describe("compareScanFindings", () => {
       "https://a.dev/w",
       "https://a.dev/1",
     ]);
+  });
+});
+
+describe("page-hijacked evidence", () => {
+  const hijacked = finding("page-hijacked", {
+    evidence: {
+      httpStatus: 200,
+      seance: seanceEvidence({ drift: 0.95 }),
+      hijack: { category: "pharmacy", terms: ["viagra", "cialis", "online pharmacy"] },
+    },
+  });
+  const checkLinkValid = new AjvJsonSchemaValidator().getValidator(OUTPUT_SCHEMAS.check_link);
+
+  it("passes evidence.hijack through and names the category in the summary", () => {
+    const link = toLinkReport("https://acme.dev/page", hijacked, new DropCounter());
+    expect(link.evidence.hijack).toEqual({ category: "pharmacy", terms: ["viagra", "cialis", "online pharmacy"] });
+    expect(link.evidence.summary).toContain("pharmacy spam");
+    expect(link.evidence.summary).not.toMatch(/gambling|adult|payday/);
+    expect(toScanFindingReport(hijacked, new DropCounter())?.summary).toBe(link.evidence.summary);
+  });
+
+  it("matches the check_link output schema", () => {
+    const link = toLinkReport("https://acme.dev/page", hijacked, new DropCounter());
+    const r = checkLinkValid({ link, droppedUrls: 0 });
+    expect(r.errorMessage).toBeUndefined();
+    expect(r.valid).toBe(true);
+  });
+
+  it("drops a category it does not know and keeps the generic sentence", () => {
+    const odd = finding("page-hijacked", {
+      evidence: { hijack: { category: "crypto" as never, terms: ["x"] } },
+    });
+    const link = toLinkReport("https://acme.dev/page", odd, new DropCounter());
+    expect(link.evidence.hijack).toBeUndefined();
+    expect(link.evidence.summary).toContain("gambling, adult, pharmacy or payday-loan spam");
+  });
+
+  it("keeps at most five short terms with no control characters", () => {
+    const many = finding("page-hijacked", {
+      evidence: {
+        hijack: { category: "gambling", terms: ["casino", "slots\u202e", "poker", "x".repeat(200), "bet", "roulette", "jackpot"] },
+      },
+    });
+    const terms = toLinkReport("https://acme.dev/page", many, new DropCounter()).evidence.hijack?.terms ?? [];
+    expect(terms.length).toBeLessThanOrEqual(5);
+    for (const t of terms) {
+      expect(t.length).toBeLessThanOrEqual(40);
+      expect(t).not.toMatch(/[\u202e]/);
+    }
   });
 });

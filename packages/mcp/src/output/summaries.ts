@@ -1,17 +1,35 @@
 /**
  * One fixed sentence per reason code (requirement R2.4).
  *
- * Templates are filled only with numbers, HTTP statuses and ISO dates, never
- * with text from a page, a URL or a file. A value that is not valid (NaN, out
- * of range, an invalid date) is left out and the sentence without it is used.
+ * Templates are filled only with numbers, HTTP statuses, ISO dates and the
+ * fixed label of a hijack category, never with text from a page, a URL or a
+ * file. A value that is not valid (NaN, out of range, an invalid date, an
+ * unknown category) is left out and the sentence without it is used.
  */
 import { NO_HISTORY_SENTENCE, type ReasonCode } from "@link-necromancer/core/pure";
+import type { HijackCategory } from "./types.js";
+
+export type { HijackCategory };
 
 export interface SummaryInput {
   httpStatus?: number;
   rdapRegistrationDate?: Date;
   drift?: number;
   hops?: number;
+  /** Set with page-hijacked: the spam category core found. */
+  hijackCategory?: HijackCategory;
+}
+
+/** What each hijack category is called in a summary (as in core's report sentence). */
+export const HIJACK_LABELS: Readonly<Record<HijackCategory, string>> = Object.freeze({
+  gambling: "gambling content",
+  adult: "adult content",
+  pharmacy: "pharmacy spam",
+  "payday-loans": "payday loan ads",
+});
+
+export function isHijackCategory(s: unknown): s is HijackCategory {
+  return typeof s === "string" && Object.prototype.hasOwnProperty.call(HIJACK_LABELS, s);
 }
 
 const UNKNOWN_NOT_DEAD = "This is treated as unknown, not dead.";
@@ -45,6 +63,10 @@ export const SUMMARIES: Readonly<Record<ReasonCode, (e: SummaryInput) => string>
   parked: () => "The domain shows a parking page or uses parking name servers.",
   "hostile-redirect": () =>
     "The link redirects to an unrelated domain that looks parked or like a domain marketplace.",
+  "page-hijacked": (e: SummaryInput) =>
+    isHijackCategory(e.hijackCategory)
+      ? `The page now shows ${HIJACK_LABELS[e.hijackCategory]} that the archived copy did not have, so someone else has taken it over.`
+      : "The page now shows gambling, adult, pharmacy or payday-loan spam that the archived copy did not have, so someone else has taken it over.",
   "namespace-available": () =>
     "The GitHub owner name in this URL no longer exists and may be open to registration. GitHub blocks reuse of some names; this was not verified.",
   "http-404": () => "The server answered 404 Not Found.",

@@ -20,6 +20,7 @@
     { "scenario": "vampire-domain-available", "url": "https://docs.vampire-domain-available.alt/getting-started", "expected": "vampire" },
     { "scenario": "vampire-hostile-redirect", "url": "https://docs.vampire-hostile-redirect.alt/manual/chapter-3", "expected": "vampire" },
     { "scenario": "vampire-namespace-available", "url": "https://github.com/octocat/retired-installer", "expected": "vampire" },
+    { "scenario": "vampire-page-hijacked", "url": "https://blog.vampire-page-hijacked.alt/2015/10/22/system-design-interviews/", "expected": "vampire" },
     { "scenario": "vampire-parked", "url": "https://www.vampire-parked.alt/", "expected": "vampire" },
     { "scenario": "vampire-parked-page", "url": "https://vampire-parked-page.alt/", "expected": "vampire" },
     { "scenario": "vampire-reregistered-unverified", "url": "https://www.vampire-reregistered-unverified.alt/docs/install", "expected": "vampire" },

@@ -26,7 +26,10 @@
  *   - Sign-in walls (a password field, a sign-in title or a sign-in URL),
  *     cookie consent pages and bot challenges (for example a Cloudflare
  *     interstitial) give no verdict: a site that answers every path with one
- *     of them says nothing about the linked page. See `detectWall`.
+ *     of them says nothing about the linked page. See `detectWall`. Challenge
+ *     wording in the title or a heading counts only on a page with fewer than
+ *     CHALLENGE_TEXT_MAX_WORDS words of body text; challenge elements,
+ *     scripts and inline markers count on any page.
  *   - Any probe failure (network error, SSRF rejection, too many redirects)
  *     or non-200 probe status yields no candidate. The check never throws.
  *
@@ -41,14 +44,18 @@ import type { Ports } from "../ports/index.js";
 import type { Evidence, VerdictCandidate } from "../types.js";
 import {
   collapseWhitespace,
+  countWords,
+  documentText,
   documentTitle,
   extractMainText,
   pageMainText,
+  parseDocument,
   parsePage,
   type ParsedPage,
 } from "../seance/readability.js";
 import { shingleJaccard, tokenize } from "../seance/shingle.js";
 import { guardedFetch, type SchedulerLike } from "./ssrf.js";
+import { BROWSER_ACCEPT } from "./browser-accept.js";
 
 /** Main-text Jaccard similarity at or above which a page counts as a soft-404. */
 export const SOFT_404_SIMILARITY_THRESHOLD = 0.9;
@@ -166,7 +173,7 @@ export async function checkSoft404(
       method: "GET",
       redirect: "manual",
       signal: timeoutSignal(options),
-      ...(options.headers ? { headers: options.headers } : {}),
+      headers: { Accept: BROWSER_ACCEPT, ...options.headers },
     };
     const { response, redirectChain } = await guardedFetch(
       probeUrl,
@@ -262,7 +269,30 @@ const CONSENT_TEXT =
   /\b(?:cookies?|consent|gdpr)\b|\bbefore you continue\b|\bwe value your privacy\b|\bprivacy (?:choices|preferences|settings)\b/i;
 
 const CHALLENGE_TEXT =
-  /\bjust a moment\b|\battention required\b|\bchecking (?:your browser|if the site connection is secure)\b|\bverify(?:ing)? (?:that )?(?:you are|you're) (?:a )?human\b|\bare you a (?:robot|human)\b|\baccess to this page has been denied\b|\bpardon our interruption\b|\bsecurity check\b|\bddos protection\b|\bcaptcha\b|\b(?:bot|human) verification\b/i;
+  /\bjust a moment\b|\battention required\b|\bchecking (?:your browser|if the site connection is secure)\b|\bverify(?:ing)? (?:that )?(?:you are|you're) (?:a )?human\b|\bare you a (?:robot|human)\b|\baccess to this page has been denied\b|\bpardon our interruption\b|\bsecurity check\b|\bddos protection\b|\bcaptcha\b|\b(?:bot|human) verification\b|\bclient challenge\b|\bone more step\b/i;
+
+/** Headings of captcha interstitials (archive.today: "One more step"). */
+const CHALLENGE_HEADING =
+  /\bone more step\b|\bcomplete the security check\b|\bclient challenge\b|\bplease (?:complete|solve) the captcha\b/i;
+
+/** Captcha widgets. Ordinary pages carry them too (sign-up and contact forms), so see `isCaptchaPage`. */
+const CAPTCHA_SELECTOR = ".g-recaptcha, .h-captcha, .cf-turnstile, #captcha, #captcha-form";
+const CAPTCHA_ASSETS = ["google.com/recaptcha", "recaptcha.net/recaptcha", "hcaptcha.com/1/api.js", "challenges.cloudflare.com/turnstile"];
+/** Hosts of archive.today, which answers automated clients with a captcha page and status 200. */
+const ARCHIVE_TODAY_HOSTS = new Set([
+  "archive.today", "archive.is", "archive.ph", "archive.li", "archive.vn", "archive.fo", "archive.md",
+]);
+/** A page with a captcha widget and less body text than this is a captcha interstitial. */
+const CAPTCHA_PAGE_MAX_WORDS = 80;
+/**
+ * A page whose title or heading reads as a bot challenge is one only when it
+ * has fewer body words than this. Challenge interstitials carry a few
+ * sentences at most (Imperva's "Pardon Our Interruption" is about 90 words);
+ * an article titled "How CAPTCHA works" has hundreds.
+ */
+export const CHALLENGE_TEXT_MAX_WORDS = 150;
+/** Characters of body text read to count words. */
+const BODY_TEXT_CAP = 4_000;
 
 /** Path segments and first host labels of sign-in endpoints. */
 const SIGN_IN_SEGMENTS = new Set([
@@ -270,7 +300,7 @@ const SIGN_IN_SEGMENTS = new Set([
   "sign-on", "sso", "saml", "oauth", "oauth2", "authorize", "authenticate",
   "servicelogin", "cas",
 ]);
-const SIGN_IN_HOST_LABELS = new Set([...SIGN_IN_SEGMENTS, "auth", "accounts", "idp"]);
+const SIGN_IN_HOST_LABELS = new Set([...SIGN_IN_SEGMENTS, "auth", "accounts", "id", "idp"]);
 
 const CONSENT_SEGMENTS = new Set([
   "consent", "cookie-consent", "cookies-consent", "gdpr-consent", "cookiewall", "cookie-wall",
@@ -293,17 +323,27 @@ const CHALLENGE_INLINE = ["_cf_chl_opt", "__cf_chl_"];
 export function detectWall(doc: Document | undefined, pageUrl: string): WallKind | undefined {
   const byUrl = wallUrlKind(pageUrl);
   if (byUrl !== undefined) return byUrl;
+  return documentWall(doc, pageUrl);
+}
+
+/**
+ * Whether the parsed document is a sign-in wall, a cookie consent page or a
+ * bot challenge, judged from the document alone (`pageUrl` only tells
+ * archive.today hosts apart). Never throws.
+ */
+export function documentWall(doc: Document | undefined, pageUrl?: string): WallKind | undefined {
   if (!doc) return undefined;
   try {
     const title = documentTitle(doc).slice(0, TITLE_CAP);
     const heading = collapseWhitespace(doc.querySelector("h1")?.textContent?.slice(0, TITLE_CAP) ?? "");
+    const subheading = collapseWhitespace(doc.querySelector("h2")?.textContent?.slice(0, TITLE_CAP) ?? "");
 
     for (const input of Array.from(doc.querySelectorAll("input[type]"))) {
       if ((input.getAttribute("type") ?? "").trim().toLowerCase() === "password") return "login";
     }
     if (SIGN_IN_TEXT.test(title)) return "login";
 
-    if (CHALLENGE_TEXT.test(title) || doc.querySelector(CHALLENGE_SELECTOR) !== null) return "challenge";
+    if (doc.querySelector(CHALLENGE_SELECTOR) !== null) return "challenge";
     for (const el of Array.from(doc.querySelectorAll("script"))) {
       const src = el.getAttribute("src");
       if (src !== null) {
@@ -317,12 +357,71 @@ export function detectWall(doc: Document | undefined, pageUrl: string): WallKind
       const src = el.getAttribute("src") ?? "";
       if (CHALLENGE_ASSETS.some((a) => src.includes(a))) return "challenge";
     }
+    if (isCaptchaPage(doc, pageUrl)) return "challenge";
+    // Wording alone: an article about captchas or security checks is not a challenge.
+    const challengeWording =
+      CHALLENGE_TEXT.test(title) || CHALLENGE_HEADING.test(heading) || CHALLENGE_HEADING.test(subheading);
+    if (challengeWording && bodyWords(doc) < CHALLENGE_TEXT_MAX_WORDS) return "challenge";
 
     if (CONSENT_TEXT.test(title) || CONSENT_TEXT.test(heading)) return "consent";
   } catch {
     return undefined;
   }
   return undefined;
+}
+
+/**
+ * A captcha widget on a page that has almost nothing else, or any captcha
+ * on an archive.today host. A sign-up or contact form with a captcha on a
+ * page with real content is not a challenge.
+ */
+function isCaptchaPage(doc: Document, pageUrl: string | undefined): boolean {
+  let widget = doc.querySelector(CAPTCHA_SELECTOR) !== null;
+  if (!widget) {
+    for (const el of Array.from(doc.querySelectorAll("script[src], iframe[src]"))) {
+      const src = el.getAttribute("src") ?? "";
+      if (CAPTCHA_ASSETS.some((a) => src.includes(a))) {
+        widget = true;
+        break;
+      }
+    }
+  }
+  if (!widget) return false;
+  if (pageUrl !== undefined && ARCHIVE_TODAY_HOSTS.has(hostOf(pageUrl))) return true;
+  return bodyWords(doc) < CAPTCHA_PAGE_MAX_WORDS;
+}
+
+/** Words of visible body text, counted over the first BODY_TEXT_CAP characters. */
+function bodyWords(doc: Document): number {
+  return countWords(collapseWhitespace(documentText(doc).slice(0, BODY_TEXT_CAP)));
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The wall a final 200 page shows, for the redirect and page checks:
+ * after a redirect, any wall by URL or document; without one, only a bot
+ * challenge (a link may point at a sign-in page on purpose). Never throws.
+ */
+export function finalPageWall(html: string, pageUrl: string, redirected: boolean): WallKind | undefined {
+  if (redirected) {
+    const byUrl = wallUrlKind(pageUrl);
+    if (byUrl !== undefined) return byUrl;
+  }
+  let doc: Document | undefined;
+  try {
+    doc = parseDocument(html);
+  } catch {
+    return undefined;
+  }
+  const kind = documentWall(doc, pageUrl);
+  return redirected || kind === "challenge" ? kind : undefined;
 }
 
 /** Wall kind implied by the URL alone (sign-in or consent endpoint). */

@@ -111,7 +111,7 @@ async function resolveWithin(root: string, input: string): Promise<{ realRoot: s
 
   const realRoot = await canonicalRoot(lexRoot);
   const wanted = path.relative(lexRoot, abs);
-  const check = await checkComponents(realRoot, path.join(realRoot, wanted));
+  const check = await checkComponents(realRoot, path.join(/* turbopackIgnore: true */ realRoot, wanted));
   if (check.kind === "missing") throw new RepoError("path does not exist", "NOT_FOUND");
   if (check.kind === "symlink") throw new RepoError("path goes through a symbolic link", "SYMLINK");
 
@@ -209,7 +209,8 @@ export async function readContained(root: string, file: string, opts: ReadContai
   const noFollow = fs.constants.O_NOFOLLOW ?? 0;
   let fh: fs.promises.FileHandle;
   try {
-    fh = await fs.promises.open(abs, fs.constants.O_RDONLY | noFollow);
+    // The ignore comments keep the Next.js build from tracing the whole project.
+    fh = await fs.promises.open(/* turbopackIgnore: true */ abs, fs.constants.O_RDONLY | noFollow);
   } catch (err) {
     const code = errCode(err);
     return skip(code === "ELOOP" ? "symlink" : code === "EISDIR" ? "not-regular-file" : "unreadable");
@@ -220,7 +221,7 @@ export async function readContained(root: string, file: string, opts: ReadContai
     let again: string;
     let againStat: fs.BigIntStats;
     try {
-      again = await fs.promises.realpath(abs);
+      again = await fs.promises.realpath(/* turbopackIgnore: true */ abs);
       againStat = await fs.promises.stat(again, { bigint: true });
     } catch {
       return skip("unreadable");

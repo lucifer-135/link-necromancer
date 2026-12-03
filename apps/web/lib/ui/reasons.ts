@@ -10,6 +10,7 @@ export const REASON_LABELS: Record<ReasonCode, string> = {
   "domain-reregistered": "domain changed hands",
   parked: "domain parked",
   "hostile-redirect": "sends visitors to another site",
+  "page-hijacked": "page taken over by spam",
   "namespace-available": "GitHub owner name is free",
   "http-404": "page gone",
   "http-410": "page removed on purpose",

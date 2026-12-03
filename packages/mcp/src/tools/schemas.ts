@@ -30,6 +30,7 @@ const REASON_CODE_SET: Record<ReasonCode, true> = {
   "domain-reregistered": true,
   parked: true,
   "hostile-redirect": true,
+  "page-hijacked": true,
   "namespace-available": true,
   "http-404": true,
   "http-410": true,
@@ -199,6 +200,15 @@ const evidenceSchema = {
         snapshotUrl: urlOut,
       },
       required: ["drift", "snapshotTimestamp", "snapshotUrl"],
+      additionalProperties: false,
+    },
+    hijack: {
+      type: "object",
+      properties: {
+        category: { type: "string", enum: ["gambling", "adult", "pharmacy", "payday-loans"] },
+        terms: { type: "array", maxItems: 5, items: { type: "string", minLength: 1, maxLength: 40 } },
+      },
+      required: ["category", "terms"],
       additionalProperties: false,
     },
   },

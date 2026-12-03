@@ -179,6 +179,26 @@ describe("NOW_STATEMENTS headlines", () => {
     );
   });
 
+  it("explains page-hijacked with the category and never shows the page text", () => {
+    const s = nowStatement(
+      finding("page-hijacked", { httpStatus: 200, redirectChain: chain, hijack: { category: "gambling", terms: ["sportsbook"] } }),
+    );
+    expect(s.headline).toBe(
+      "A different site. The page now shows gambling content that the archived copy did not have.",
+    );
+    expect(s.showsText).toBe(false);
+    expect(s.evidence.every((l) => l.href === null)).toBe(true);
+    expect(nowStatement(finding("page-hijacked")).headline).toBe(
+      "A different site. The page now shows spam that the archived copy did not have.",
+    );
+  });
+
+  it("says a skipped link that answered 200 was a bot challenge", () => {
+    expect(nowStatement(finding("skipped", { httpStatus: 200 })).headline).toBe(
+      "Not checked: the site answered with a bot challenge page.",
+    );
+  });
+
   it("falls back gracefully when the redirect chain or date is missing", () => {
     expect(nowStatement(finding("hostile-redirect")).headline).toBe(
       "A different site. The link now sends visitors to another site.",

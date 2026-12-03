@@ -40,7 +40,7 @@ const TOOL_NAME = "Link Necromancer";
 const FINGERPRINT_KEY = "necro/v1";
 
 const RULE_DESCRIPTIONS: Record<Verdict, string> = {
-  vampire: "The link's domain is buyable, changed owner, is parked, or redirects to a hostile site.",
+  vampire: "The link's domain is buyable, changed owner, is parked, redirects to a hostile site, or the page was taken over.",
   ghost: "The linked resource is gone.",
   zombie: "The link answers 200 but the content is dead, moved to the home page, drifted, or the anchor is missing.",
   wanderer: "The link moved permanently and should be updated.",
@@ -58,6 +58,8 @@ export const RULE_HELP: Record<ReasonCode, string> = {
     "The domain is parked or offered for sale and no longer hosts the original content. Replace the link with an archived copy or remove it.",
   "hostile-redirect":
     "The link redirects to an unrelated domain that looks parked or like a domain marketplace. Replace the link with an archived copy or remove it.",
+  "page-hijacked":
+    "The page now shows gambling, adult, pharmacy or payday-loan spam that its archived copy did not have, so someone else has taken it over. Replace the link with the archived copy or remove it; never point it at the live page.",
   "namespace-available":
     "The GitHub owner name in this link no longer exists and may be open to registration by someone else, though GitHub blocks reuse of some names and this was not verified. Point the link at the project's new home or an archived copy.",
   "http-404":
@@ -94,7 +96,7 @@ export const RULE_HELP: Record<ReasonCode, string> = {
   "tls-error":
     "The TLS connection failed, for example because of an invalid certificate, so the link was not judged. Check the site's certificate or the link's address.",
   skipped:
-    "The link was not checked because of its scheme, a reserved or private address, or an ignore rule. No action is needed.",
+    "The link was not checked because of its scheme, a reserved or private address or an ignore rule, or because the site answered with a bot challenge page. No action is needed; check it in a browser if in doubt.",
 };
 
 interface SarifPhysicalLocation {

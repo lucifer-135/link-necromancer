@@ -3,7 +3,9 @@
  * R2.1, R2.3, R2.5, R3.2, R3.3, R3.5, R5.2, R5.3, R8.5-R8.7).
  *
  * Verdict, reason code, confidence and `unverified` are copied unchanged.
- * Only the evidence fields listed in R2.3 are kept, and no page text, page
+ * Only the evidence fields listed in R2.3 are kept, plus `hijack` (the spam
+ * category and the matched terms, which core takes from its fixed lists),
+ * and no page text, page
  * title, link text or file content is ever read: `liveText`, `archiveText`,
  * `wordDiff`, titles, `linkText`, the GitHub owner name and the lock titles
  * stay behind. Every URL passes through `sanitizeUrl`; one that does not
@@ -19,8 +21,8 @@ import {
   type FixCandidate,
   type Verdict,
 } from "@link-necromancer/core/pure";
-import { sanitizePath, sanitizeUrl } from "./sanitize.js";
-import { summarizeFinding, type SummaryInput } from "./summaries.js";
+import { sanitizePath, sanitizeText, sanitizeUrl } from "./sanitize.js";
+import { isHijackCategory, summarizeFinding, type SummaryInput } from "./summaries.js";
 import type {
   EvidenceSummary,
   FixReport,
@@ -33,6 +35,10 @@ export const MAX_HOPS = 10;
 export const MAX_OCCURRENCES = 5;
 export const MAX_ALTERNATIVES = 5;
 export const MAX_FINDINGS = 100;
+/** Terms kept in `evidence.hijack`, as in core. */
+export const MAX_HIJACK_TERMS = 5;
+/** Longest hijack term kept; core's longest term is under 30 characters. */
+export const MAX_HIJACK_TERM_LENGTH = 40;
 
 const WAYBACK_HOST = "web.archive.org";
 const DEAD: ReadonlySet<Verdict> = new Set(["vampire", "ghost", "zombie"]);
@@ -76,12 +82,31 @@ function fragmentOf(canonicalUrl: string, fragment: string | undefined): string 
 
 function summaryInput(e: Evidence): SummaryInput {
   const drift = e.seance?.drift ?? e.reference?.drift;
+  const category = e.hijack?.category;
   return {
     ...(e.httpStatus !== undefined ? { httpStatus: e.httpStatus } : {}),
     ...(e.rdapRegistrationDate !== undefined ? { rdapRegistrationDate: e.rdapRegistrationDate } : {}),
     ...(drift !== undefined ? { drift } : {}),
     ...(e.redirectChain !== undefined ? { hops: e.redirectChain.length } : {}),
+    ...(isHijackCategory(category) ? { hijackCategory: category } : {}),
   };
+}
+
+/**
+ * `evidence.hijack` with a known category and at most five terms. Core takes
+ * the terms from its fixed lists; each is still sanitized, and one that is
+ * empty or longer than MAX_HIJACK_TERM_LENGTH is dropped.
+ */
+function hijackOf(e: Evidence): EvidenceSummary["hijack"] {
+  const h = e.hijack;
+  if (h === undefined || !isHijackCategory(h.category)) return undefined;
+  const terms: string[] = [];
+  for (const term of Array.isArray(h.terms) ? h.terms : []) {
+    if (typeof term !== "string" || term.length > MAX_HIJACK_TERM_LENGTH) continue;
+    const clean = sanitizeText(term, MAX_HIJACK_TERM_LENGTH);
+    if (clean !== "" && terms.length < MAX_HIJACK_TERMS) terms.push(clean);
+  }
+  return { category: h.category, terms };
 }
 
 function summaryOf(f: Finding): string {
@@ -120,6 +145,8 @@ export function toEvidenceSummary(f: Finding, drops: DropCounter): EvidenceSumma
       };
     }
   }
+  const hijack = hijackOf(e);
+  if (hijack !== undefined) out.hijack = hijack;
   return out;
 }
 

@@ -14,7 +14,7 @@ import type { ReasonCode, Verdict } from "../src/verdicts.js";
 import type { VerdictCandidate } from "../src/types.js";
 
 const REASONS_BY_VERDICT: Record<Verdict, ReasonCode[]> = {
-  vampire: ["domain-available", "domain-reregistered", "parked", "hostile-redirect", "namespace-available"],
+  vampire: ["domain-available", "domain-reregistered", "parked", "hostile-redirect", "page-hijacked", "namespace-available"],
   ghost: ["http-404", "http-410", "dns-nxdomain", "connection-refused"],
   zombie: ["soft-404", "redirect-to-root", "content-drift", "fragment-missing"],
   wanderer: ["permanent-redirect", "https-upgrade"],
@@ -39,17 +39,18 @@ const candidateArb: fc.Arbitrary<VerdictCandidate> = fc
 describe("REASON_PRIORITY", () => {
   it("lists every reason code from the verdict table exactly once", () => {
     const all = Object.values(REASONS_BY_VERDICT).flat();
-    // The verdict table defines 23 codes (5 + 4 + 4 + 2 + 1 + 7).
-    expect(all).toHaveLength(23);
+    // The verdict table defines 24 codes (6 + 4 + 4 + 2 + 1 + 7).
+    expect(all).toHaveLength(24);
     expect(REASON_PRIORITY).toHaveLength(all.length);
     expect(new Set(REASON_PRIORITY)).toEqual(new Set(all));
   });
 
-  it("orders vampire codes domain-available > parked > hostile-redirect > domain-reregistered", () => {
+  it("orders vampire codes domain-available > parked > hostile-redirect > page-hijacked > domain-reregistered", () => {
     const idx = (r: ReasonCode) => REASON_PRIORITY.indexOf(r);
     expect(idx("domain-available")).toBeLessThan(idx("parked"));
     expect(idx("parked")).toBeLessThan(idx("hostile-redirect"));
-    expect(idx("hostile-redirect")).toBeLessThan(idx("domain-reregistered"));
+    expect(idx("hostile-redirect")).toBeLessThan(idx("page-hijacked"));
+    expect(idx("page-hijacked")).toBeLessThan(idx("domain-reregistered"));
   });
 });
 

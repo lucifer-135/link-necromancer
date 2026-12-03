@@ -13,10 +13,14 @@
 
 import { SsrfError, guardedFetch } from "./ssrf.js";
 import type { SchedulerLike } from "./ssrf.js";
+import { BROWSER_ACCEPT } from "./browser-accept.js";
+import { finalPageWall } from "./soft-404.js";
 import { registrableDomain } from "../domain.js";
 import type { HttpClient, HttpResponse } from "../ports/http.js";
 import type { Ports } from "../ports/index.js";
 import type { Evidence, VerdictCandidate } from "../types.js";
+
+export { BROWSER_ACCEPT } from "./browser-accept.js";
 
 export const CORE_VERSION = "0.0.1";
 /**
@@ -286,6 +290,39 @@ function isRedirectToRoot(original: URL, final: URL, crossDomain: boolean): bool
   return path !== "/" && !ROOT_INDEX_PATH.test(path) && !ROOT_LANGUAGE_PATH.test(path);
 }
 
+/** A bot challenge answered with 200: the link was not judged. */
+const BOT_CHALLENGE: VerdictCandidate = { verdict: "unknown", reasonCode: "skipped", confidence: 0 };
+
+/** Lower case with hyphens and underscores removed, for comparing names. */
+function squashName(s: string): string {
+  return s.toLowerCase().replace(/[-_]/g, "");
+}
+
+/**
+ * True when a redirect within one registrable domain went to another host
+ * whose first label contains the last path segment of the original URL:
+ * `hexdocs.pm/nimble_options` → `nimble-options.hexdocs.pm/`,
+ * `e2b.dev/docs` → `docs.e2b.dev/`. The page moved to its own subdomain.
+ * Segments shorter than two characters are ignored.
+ */
+export function movedToOwnSubdomain(original: URL, final: URL, crossDomain: boolean): boolean {
+  if (crossDomain || original.hostname === final.hostname) return false;
+  const segments = original.pathname.split("/").filter((s) => s !== "");
+  const last = segments[segments.length - 1];
+  if (last === undefined) return false;
+  const segment = squashName(last);
+  if (segment.length < 2) return false;
+  return squashName(final.hostname.split(".")[0] ?? "").includes(segment);
+}
+
+/** True for an HTML content type, or, without one, a body that looks like HTML. */
+function looksLikeHtml(headers: Record<string, string>, body: Buffer | undefined): body is Buffer {
+  if (body === undefined || body.length === 0) return false;
+  const type = headerValue(headers, "content-type");
+  if (type !== undefined && type.trim() !== "") return /\btext\/html\b|\bapplication\/xhtml\+xml\b/i.test(type);
+  return /<(?:!doctype\s+html|html|head|body)[\s>]/i.test(body.subarray(0, 2048).toString("latin1"));
+}
+
 async function probeParked(
   probe: ParkedDestinationProbe | undefined,
   url: string,
@@ -344,16 +381,27 @@ async function classifyOutcome(
     candidates.push({ verdict: "vampire", reasonCode: "hostile-redirect", confidence: 0.85 });
   }
 
+  // A final page that is a bot challenge, or a redirect that ends on a
+  // sign-in, consent or challenge page, says nothing about the link.
+  const wall =
+    outcome.status === 200 && !hostile && looksLikeHtml(outcome.headers, outcome.body)
+      ? finalPageWall(outcome.body.toString("utf8"), outcome.finalUrl, redirected)
+      : undefined;
+  if (wall === "challenge") {
+    return { candidates: [{ ...BOT_CHALLENGE }], evidence, continueToPageChecks: false };
+  }
+
   const fromStatus = statusCandidate(outcome.status);
   if (fromStatus) candidates.push(fromStatus);
 
   if (outcome.status === 200 && redirected && !hostile) {
-    if (isRedirectToRoot(original, final, crossDomain)) {
+    const moved = movedToOwnSubdomain(original, final, crossDomain);
+    if (wall === undefined && !moved && isRedirectToRoot(original, final, crossDomain)) {
       candidates.push({ verdict: "zombie", reasonCode: "redirect-to-root", confidence: 0.75 });
     }
     if (isPureHttpsUpgrade(original, final)) {
       candidates.push({ verdict: "wanderer", reasonCode: "https-upgrade", confidence: 1 });
-    } else if (allPermanent && !isTrivialRedirect(original, final)) {
+    } else if (wall === undefined && allPermanent && !isTrivialRedirect(original, final)) {
       candidates.push({
         verdict: "wanderer",
         reasonCode: "permanent-redirect",
@@ -362,7 +410,7 @@ async function classifyOutcome(
     }
   }
 
-  return { candidates, evidence, continueToPageChecks: outcome.status === 200 && !hostile };
+  return { candidates, evidence, continueToPageChecks: outcome.status === 200 && !hostile && wall === undefined };
 }
 
 /**
@@ -406,7 +454,7 @@ export async function httpCheck(
     try {
       const { response, redirectChain } = await guardedFetch(
         url,
-        { method: "GET", redirect: "manual", headers: { "User-Agent": userAgent } },
+        { method: "GET", redirect: "manual", headers: { "User-Agent": userAgent, Accept: BROWSER_ACCEPT } },
         { http, dns: ports.dns },
         scheduler,
         maxHops,

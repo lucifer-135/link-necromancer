@@ -22,11 +22,18 @@
  *
  * Request semantics: exactly one request per call, redirects are never
  * followed, bodies are capped at 2 MB, and each call is aborted after at most
- * 10 s (covering headers and body). A caller that does not want the body
+ * 10 s (covering headers and body). A body with Content-Encoding gzip,
+ * x-gzip, br or deflate is decoded while it is read (the cap applies to the
+ * decoded bytes, so a compression bomb stops at 2 MB) and the header is
+ * removed; Wayback `id_` captures arrive compressed even when nothing asked
+ * for it. A broken compressed stream fails the read like any other network
+ * error. A caller that does not want the body
  * calls `discard()` on the response to close the socket at once.
  */
 
 import { BlockList, isIP, type LookupFunction } from "node:net";
+import type { Readable, Transform } from "node:stream";
+import { createBrotliDecompress, createGunzip, createInflate, createInflateRaw } from "node:zlib";
 import { Agent, buildConnector, type Dispatcher } from "undici";
 import type { HttpClient, HttpRequestOptions, HttpResponse } from "./http.js";
 
@@ -296,11 +303,14 @@ export function createHttpClient(opts: HttpClientImplOptions = {}): DiscardingHt
       }
 
       const headers = flattenHeaders(data.headers);
+      const encodings = contentEncodings(headers["content-encoding"]);
+      // The body is handed on decoded, so nobody downstream decodes it again.
+      if (encodings !== undefined) delete headers["content-encoding"];
       let bodyPromise: Promise<Buffer> | undefined;
       let discarded = false;
       const readBody = (): Promise<Buffer> => {
         if (discarded) return Promise.reject(new Error(`Response body of ${url} was discarded`));
-        bodyPromise ??= readCapped(data.body, MAX_BODY_BYTES)
+        bodyPromise ??= readCapped(data.body, MAX_BODY_BYTES, encodings ?? [])
           .catch((err: unknown) => {
             if (timedOut()) throw new HttpTimeoutError(url, timeoutMs);
             throw err;
@@ -340,16 +350,132 @@ function flattenHeaders(raw: Dispatcher.ResponseData["headers"]): Record<string,
   return out;
 }
 
-async function readCapped(body: Dispatcher.ResponseData["body"], cap: number): Promise<Buffer> {
+type Encoding = "gzip" | "br" | "deflate";
+
+/**
+ * The decodings a Content-Encoding header asks for, in the order to apply
+ * them (the reverse of the header order). `identity` entries are dropped.
+ * Undefined when there is no header, or when it names an encoding this
+ * client cannot decode: the body is then passed on as it arrived.
+ */
+export function contentEncodings(header: string | undefined): Encoding[] | undefined {
+  if (header === undefined) return undefined;
+  const out: Encoding[] = [];
+  for (const raw of header.split(",")) {
+    const name = raw.trim().toLowerCase();
+    if (name === "" || name === "identity") continue;
+    if (name === "gzip" || name === "x-gzip") out.push("gzip");
+    else if (name === "br") out.push("br");
+    else if (name === "deflate") out.push("deflate");
+    else return undefined;
+  }
+  return out.reverse();
+}
+
+/** First byte of a zlib-wrapped deflate stream with a 32 KB window or smaller (RFC 1950). */
+function isZlibHeader(first: number, second: number | undefined): boolean {
+  return (first & 0x0f) === 8 && first >> 4 <= 7 && second !== undefined && ((first << 8) | second) % 31 === 0;
+}
+
+/**
+ * A decoder for one encoding. `deflate` is meant to be zlib-wrapped but some
+ * servers send raw deflate, so the first bytes decide.
+ */
+function decoder(encoding: Encoding, head: Buffer): Transform {
+  switch (encoding) {
+    case "gzip":
+      return createGunzip();
+    case "br":
+      return createBrotliDecompress();
+    case "deflate":
+      return isZlibHeader(head[0] ?? 0, head[1]) ? createInflate() : createInflateRaw();
+  }
+}
+
+/** Waits for the first chunk of `stream` so a decoder can be chosen; undefined at end of stream. */
+async function firstChunk(stream: Readable): Promise<Buffer | undefined> {
+  return new Promise<Buffer | undefined>((resolve, reject) => {
+    const cleanup = (): void => {
+      stream.off("data", onData);
+      stream.off("end", onEnd);
+      stream.off("error", onError);
+    };
+    const onData = (chunk: Buffer | Uint8Array | string): void => {
+      cleanup();
+      stream.pause();
+      resolve(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    };
+    const onEnd = (): void => {
+      cleanup();
+      resolve(undefined);
+    };
+    const onError = (err: Error): void => {
+      cleanup();
+      reject(err);
+    };
+    stream.on("data", onData);
+    stream.once("end", onEnd);
+    stream.once("error", onError);
+  });
+}
+
+/**
+ * Chains the decoders onto `source`. Returns the decoded stream and a
+ * function that destroys every stage. An error in any stage reaches the
+ * returned stream.
+ */
+async function decodedStream(source: Readable, encodings: readonly Encoding[]): Promise<{ stream: Readable; destroy: () => void } | undefined> {
+  let stream: Readable = source;
+  const stages: Readable[] = [source];
+  for (const encoding of encodings) {
+    const head = await firstChunk(stream);
+    if (head === undefined) return undefined;
+    const next = decoder(encoding, head);
+    const from = stream;
+    from.on("error", (err: Error) => next.destroy(err));
+    next.write(head);
+    from.pipe(next);
+    from.resume();
+    stages.push(next);
+    stream = next;
+  }
+  return {
+    stream,
+    destroy: () => {
+      for (const s of stages) {
+        s.on("error", () => undefined);
+        s.destroy();
+      }
+    },
+  };
+}
+
+/**
+ * Reads at most `cap` bytes of the body, decoded with `encodings`. The cap
+ * applies to the decoded bytes as they come out of the decoder, so a small
+ * compressed body that expands without limit stops at `cap`. A broken
+ * compressed stream rejects like any other read failure.
+ */
+async function readCapped(body: Dispatcher.ResponseData["body"], cap: number, encodings: readonly Encoding[]): Promise<Buffer> {
+  let source: Readable = body;
+  let destroy = (): void => {
+    body.destroy();
+  };
+  if (encodings.length > 0) {
+    const decoded = await decodedStream(body, encodings);
+    if (decoded === undefined) return Buffer.alloc(0);
+    source = decoded.stream;
+    destroy = decoded.destroy;
+  }
   const chunks: Buffer[] = [];
   let total = 0;
-  for await (const chunk of body) {
+  for await (const chunk of source) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
     const room = cap - total;
     if (buf.length >= room) {
       chunks.push(buf.subarray(0, room));
       total = cap;
-      body.destroy();
+      destroy();
       break;
     }
     chunks.push(buf);

@@ -2,12 +2,15 @@
  * Tool result payloads. Each type has a matching output schema in
  * `tools/schemas.ts`.
  */
-import type { ExecutionKind, FixSource, ReasonCode, Verdict } from "@link-necromancer/core/pure";
+import type { Evidence, ExecutionKind, FixSource, ReasonCode, Verdict } from "@link-necromancer/core/pure";
 import type { UntrustedText } from "./untrusted.js";
 
 export type { UntrustedText };
 
 export type ArchiveHistory = "captured" | "never-captured";
+
+/** The spam category of vampire/page-hijacked. */
+export type HijackCategory = NonNullable<Evidence["hijack"]>["category"];
 
 export interface EvidenceSummary {
   /** Fixed template per reason code (R2.4). */
@@ -24,6 +27,8 @@ export interface EvidenceSummary {
   softProbeStatus?: number;
   softProbeSimilarity?: number;
   seance?: { drift: number; snapshotTimestamp: string; snapshotUrl: string };
+  /** Set with page-hijacked: the spam category and up to five matched terms from core's fixed lists. */
+  hijack?: { category: HijackCategory; terms: string[] };
 }
 
 export interface LinkReport {

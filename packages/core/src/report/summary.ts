@@ -1,6 +1,6 @@
 /**
  * Fixed wording that every report attaches to a finding: the `Runs code`
- * label, the GitHub owner warning, the drift source and the missing-history
+ * label, the GitHub owner warning, the hijack sentence, the drift source and the missing-history
  * sentence. Values from the scanned repository or the network are passed
  * through unchanged; each formatter escapes them for its own format.
  *
@@ -10,6 +10,7 @@
 import { NO_HISTORY_SENTENCE } from "../history.js";
 import type { Finding } from "../types.js";
 import { runsCodeOf } from "./order.js";
+import { hijackSentence } from "../seance/hijack.js";
 
 /** `Runs code: pipe-to-shell, git-clone`, or undefined for an ordinary link. */
 export function runsCodeLabel(
@@ -26,6 +27,17 @@ export function namespaceSentence(
   const owner = finding.evidence.githubOwner;
   if (finding.reasonCode !== "namespace-available" || owner === undefined) return undefined;
   return `The GitHub owner name \`${owner.name}\` no longer exists and may be open to registration. GitHub blocks reuse of some names; this was not verified.`;
+}
+
+/**
+ * The plain sentence for vampire/page-hijacked, naming the spam category and
+ * never quoting the page: `The page now shows gambling content that the
+ * archived copy did not have.`
+ */
+export function hijackNote(finding: Pick<Finding, "evidence" | "reasonCode">): string | undefined {
+  const hijack = finding.evidence.hijack;
+  if (finding.reasonCode !== "page-hijacked" || hijack === undefined) return undefined;
+  return hijackSentence(hijack);
 }
 
 /** `YYYYMMDDHHmmss` to `YYYY-MM-DD`, or the input when it is not a timestamp. */
@@ -56,7 +68,7 @@ export function historySentence(finding: Pick<Finding, "evidence">): string | un
 /** Every note for a finding, in a fixed order. */
 export function findingNotes(finding: Finding): string[] {
   const notes: string[] = [];
-  for (const note of [namespaceSentence(finding), driftSource(finding), historySentence(finding)]) {
+  for (const note of [namespaceSentence(finding), hijackNote(finding), driftSource(finding), historySentence(finding)]) {
     if (note !== undefined) notes.push(note);
   }
   return notes;

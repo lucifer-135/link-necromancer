@@ -23,7 +23,7 @@
 
 import { createTwoFilesPatch } from "diff";
 import { guardedFetch } from "../check/ssrf.js";
-import { DEFAULT_TIMEOUT_MS, DEFAULT_USER_AGENT } from "../check/http-check.js";
+import { BROWSER_ACCEPT, DEFAULT_TIMEOUT_MS, DEFAULT_USER_AGENT } from "../check/http-check.js";
 import { Scheduler } from "../scheduler/index.js";
 import { RateLimitedError } from "../ports/wayback.js";
 import type { Ports } from "../ports/index.js";
@@ -141,7 +141,7 @@ async function liveHtml(
     {
       method: "GET",
       redirect: "manual",
-      headers: { "User-Agent": options.userAgent ?? DEFAULT_USER_AGENT, Accept: "text/html,application/xhtml+xml" },
+      headers: { "User-Agent": options.userAgent ?? DEFAULT_USER_AGENT, Accept: BROWSER_ACCEPT },
       signal,
     },
     ports,

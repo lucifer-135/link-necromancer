@@ -25,7 +25,7 @@
  */
 
 import { createClassifier, resolveValidConfig, type PageCheck } from "../check/index.js";
-import { DEFAULT_USER_AGENT } from "../check/http-check.js";
+import { BROWSER_ACCEPT, DEFAULT_USER_AGENT } from "../check/http-check.js";
 import { guardedFetch } from "../check/ssrf.js";
 import type { SeanceConfig } from "../config.js";
 import type { Ports } from "../ports/index.js";
@@ -107,7 +107,7 @@ async function finalBody(
     {
       method: "GET",
       redirect: "manual",
-      headers: { "User-Agent": DEFAULT_USER_AGENT, Accept: "text/html,text/plain;q=0.9" },
+      headers: { "User-Agent": DEFAULT_USER_AGENT, Accept: BROWSER_ACCEPT },
       signal: timeoutSignal(timeoutMs, runtime.signal),
     },
     ports,

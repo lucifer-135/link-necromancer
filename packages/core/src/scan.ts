@@ -107,7 +107,9 @@ export async function scan(
 ): Promise<ScanResult> {
   const startedAt = Date.now();
   const resolved = resolveValidConfig(config);
-  const rootDir = path.resolve(runtime.rootDir ?? process.cwd());
+  // The comment stops the Next.js build from tracing the whole project from
+  // the working directory; the CLI behaviour is unchanged.
+  const rootDir = path.resolve(/* turbopackIgnore: true */ runtime.rootDir ?? process.cwd());
   const read = runtime.readFile ?? ((p: string) => fsReadFile(p));
   const signal = runtime.signal;
 

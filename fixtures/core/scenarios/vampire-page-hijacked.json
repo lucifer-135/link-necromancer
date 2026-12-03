@@ -1,0 +1,55 @@
+{
+  "name": "vampire-page-hijacked",
+  "description": "A deep link to an interview article now redirects to the home page of the same domain, which shows an offshore sportsbook. The Wayback capture from the link date is the interview article, so someone else took the page over.",
+  "url": "https://blog.vampire-page-hijacked.alt/2015/10/22/system-design-interviews/",
+  "linkedAt": "2017-09-20T00:00:00Z",
+  "rdap": {
+    "vampire-page-hijacked.alt": {
+      "status": "registered",
+      "registrationDate": "2012-04-02T00:00:00Z",
+      "expirationDate": "2027-04-02T00:00:00Z",
+      "nameservers": []
+    }
+  },
+  "http": [
+    {
+      "url": "https://blog.vampire-page-hijacked.alt/2015/10/22/system-design-interviews/",
+      "status": 301,
+      "headers": { "location": "https://blog.vampire-page-hijacked.alt/" }
+    },
+    {
+      "url": "https://blog.vampire-page-hijacked.alt/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>Best offshore sportsbook: top US betting sites 2025</title></head><body><main><article><h1>Best offshore sportsbook: top US betting sites 2025</h1><p>Best offshore sportsbook reviews for US players. Compare the top betting sites, claim a sportsbook welcome bonus and get free spins at the best online casino. Our experts rank every sportsbook by odds, payout speed and crypto deposits. Sports betting on the NFL, NBA and MLB, live betting, poker rooms, blackjack and roulette tables, and a no deposit bonus for new members. Read our offshore betting sites guide before you place a bet.</p></article></main></body></html>"
+    }
+  ],
+  "wayback": {
+    "captures": [
+      { "timestamp": "20180115000000", "status": 200, "url": "https://blog.vampire-page-hijacked.alt/2015/10/22/system-design-interviews/" }
+    ],
+    "bodies": {
+      "20180115000000": {
+        "status": 200,
+        "headers": { "content-type": "text/html; charset=utf-8" },
+        "body": "<!doctype html><html><head><title>8 Things You Need to Know Before System Design Interviews</title></head><body><main><article><h1>8 things you need to know before system design interviews</h1><p>Many candidates are worried about system design interviews because there is no fixed answer. In this post we share how to approach the problem, how to break a large system into components, how to discuss trade-offs with the interviewer, and how to estimate storage and traffic. Start with the requirements, sketch the high-level design, then dive into the parts the interviewer cares about most, such as caching, sharding and replication.</p></article></main></body></html>"
+      }
+    }
+  },
+  "expect": {
+    "verdict": "vampire",
+    "reasonCode": "page-hijacked",
+    "confidence": 0.9,
+    "evidence": {
+      "httpStatus": 200,
+      "redirectChain": [{ "url": "https://blog.vampire-page-hijacked.alt/2015/10/22/system-design-interviews/", "status": 301 }],
+      "hijack": { "category": "gambling" },
+      "seance": {
+        "snapshotTimestamp": "20180115000000",
+        "liveTitle": "Best offshore sportsbook: top US betting sites 2025"
+      }
+    },
+    "drift": { "min": 0.8 },
+    "attempts": 1
+  }
+}
