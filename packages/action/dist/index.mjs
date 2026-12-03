@@ -95754,10 +95754,10 @@ async function checkSoft404(input2, ports, scheduler, options = {}) {
   if (similarity < SOFT_404_SIMILARITY_THRESHOLD) {
     return { candidate: void 0, evidence };
   }
-  const saysNotFound = NOT_FOUND_WORDING.test(`${title.slice(0, TITLE_CAP)} ${pageText}`);
+  const notFound = saysNotFound(`${title.slice(0, TITLE_CAP)} ${pageText}`);
   const enoughText = tokenize(pageText).length >= SOFT_404_MIN_WORDS && tokenize(probeText).length >= SOFT_404_MIN_WORDS;
   const spaShell = isSpaShell(input2.body);
-  if (!saysNotFound && (!enoughText || spaShell)) {
+  if (!notFound && (!enoughText || spaShell)) {
     return { candidate: void 0, evidence };
   }
   return {
@@ -95834,7 +95834,7 @@ var CONSENT_SEGMENTS = /* @__PURE__ */ new Set([
   "cookie-wall"
 ]);
 var CHALLENGE_SELECTOR = "#challenge-form, #challenge-running, #challenge-stage, #cf-challenge-running, #cf-please-wait, .cf-browser-verification, #px-captcha, #sec-if-cpt-container";
-var CHALLENGE_ASSETS = ["/cdn-cgi/challenge-platform/", "challenges.cloudflare.com", "captcha-delivery.com"];
+var CHALLENGE_ASSETS = ["/cdn-cgi/challenge-platform/", "captcha-delivery.com"];
 var CHALLENGE_INLINE = ["_cf_chl_opt", "__cf_chl_"];
 function detectWall(doc, pageUrl) {
   const byUrl = wallUrlKind(pageUrl);
@@ -95847,10 +95847,9 @@ function documentWall(doc, pageUrl) {
     const title = documentTitle(doc).slice(0, TITLE_CAP);
     const heading2 = collapseWhitespace2(doc.querySelector("h1")?.textContent?.slice(0, TITLE_CAP) ?? "");
     const subheading = collapseWhitespace2(doc.querySelector("h2")?.textContent?.slice(0, TITLE_CAP) ?? "");
-    for (const input2 of Array.from(doc.querySelectorAll("input[type]"))) {
-      if ((input2.getAttribute("type") ?? "").trim().toLowerCase() === "password") return "login";
+    if (hasPasswordField(doc) || SIGN_IN_TEXT.test(title)) {
+      if (mayBeSignInOrConsentPage(doc, title)) return "login";
     }
-    if (SIGN_IN_TEXT.test(title)) return "login";
     if (doc.querySelector(CHALLENGE_SELECTOR) !== null) return "challenge";
     for (const el of Array.from(doc.querySelectorAll("script"))) {
       const src = el.getAttribute("src");
@@ -95868,11 +95867,33 @@ function documentWall(doc, pageUrl) {
     if (isCaptchaPage(doc, pageUrl)) return "challenge";
     const challengeWording = CHALLENGE_TEXT.test(title) || CHALLENGE_HEADING.test(heading2) || CHALLENGE_HEADING.test(subheading);
     if (challengeWording && bodyWords(doc) < CHALLENGE_TEXT_MAX_WORDS) return "challenge";
-    if (CONSENT_TEXT.test(title) || CONSENT_TEXT.test(heading2)) return "consent";
+    if ((CONSENT_TEXT.test(title) || CONSENT_TEXT.test(heading2)) && mayBeSignInOrConsentPage(doc, title)) {
+      return "consent";
+    }
   } catch {
     return void 0;
   }
   return void 0;
+}
+function hasPasswordField(doc) {
+  for (const input2 of Array.from(doc.querySelectorAll("input[type]"))) {
+    if ((input2.getAttribute("type") ?? "").trim().toLowerCase() === "password") return true;
+  }
+  return false;
+}
+function mayBeSignInOrConsentPage(doc, title) {
+  if (bodyWords(doc) >= CHALLENGE_TEXT_MAX_WORDS) return false;
+  if (saysNotFound(`${title} ${textOutsideForms(doc)}`)) return false;
+  return spamMatch(title, documentText(doc)) === void 0;
+}
+function saysNotFound(text5) {
+  return NOT_FOUND_WORDING.test(text5.replace(/[\u2018\u2019\u02bc]/g, "'"));
+}
+function textOutsideForms(doc) {
+  if (!doc.body) return "";
+  const body = doc.body.cloneNode(true);
+  for (const form of Array.from(body.querySelectorAll("form"))) form.remove();
+  return nodeText(body).slice(0, BODY_TEXT_CAP);
 }
 function isCaptchaPage(doc, pageUrl) {
   let widget = doc.querySelector(CAPTCHA_SELECTOR) !== null;
@@ -95899,9 +95920,9 @@ function hostOf2(url) {
     return "";
   }
 }
-function finalPageWall(html2, pageUrl, redirected) {
+function finalPageWall(html2, pageUrl, redirected, originalUrl) {
   if (redirected) {
-    const byUrl = wallUrlKind(pageUrl);
+    const byUrl = wallUrlKind(pageUrl, originalUrl);
     if (byUrl !== void 0) return byUrl;
   }
   let doc;
@@ -95911,21 +95932,36 @@ function finalPageWall(html2, pageUrl, redirected) {
     return void 0;
   }
   const kind = documentWall(doc, pageUrl);
-  return redirected || kind === "challenge" ? kind : void 0;
+  const linkedToWall = originalUrl !== void 0 && wallUrlKind(originalUrl) !== void 0;
+  return redirected && !linkedToWall || kind === "challenge" ? kind : void 0;
 }
-function wallUrlKind(url) {
+function wallUrlKind(url, from) {
   let u;
   try {
     u = new URL(url);
   } catch {
     return void 0;
   }
-  const firstLabel = u.hostname.toLowerCase().split(".")[0] ?? "";
-  const segments = u.pathname.toLowerCase().split("/");
+  let fromLabel;
+  let fromSegments = /* @__PURE__ */ new Set();
+  if (from !== void 0) {
+    try {
+      const f = new URL(from);
+      fromLabel = firstHostLabel(f);
+      fromSegments = new Set(f.pathname.toLowerCase().split("/"));
+    } catch {
+    }
+  }
+  const label = firstHostLabel(u);
+  const firstLabel = label === fromLabel ? "" : label;
+  const segments = u.pathname.toLowerCase().split("/").filter((s) => !fromSegments.has(s));
   if (firstLabel === "consent" || segments.some((s) => CONSENT_SEGMENTS.has(s))) return "consent";
   if (SIGN_IN_HOST_LABELS.has(firstLabel) && u.hostname.split(".").length > 2) return "login";
   if (segments.some((s) => SIGN_IN_SEGMENTS.has(s))) return "login";
   return void 0;
+}
+function firstHostLabel(u) {
+  return u.hostname.toLowerCase().split(".")[0] ?? "";
 }
 function timeoutSignal(options) {
   const timeout = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
@@ -96069,7 +96105,7 @@ function isRedirectToRoot(original, final, crossDomain) {
   const path7 = original.pathname;
   return path7 !== "/" && !ROOT_INDEX_PATH.test(path7) && !ROOT_LANGUAGE_PATH.test(path7);
 }
-var BOT_CHALLENGE = { verdict: "unknown", reasonCode: "skipped", confidence: 0 };
+var NOT_JUDGED = { verdict: "unknown", reasonCode: "skipped", confidence: 0 };
 function squashName(s) {
   return s.toLowerCase().replace(/[-_]/g, "");
 }
@@ -96130,10 +96166,11 @@ async function classifyOutcome(originalUrl, outcome, probe) {
   if (hostile) {
     candidates2.push({ verdict: "vampire", reasonCode: "hostile-redirect", confidence: 0.85 });
   }
-  const wall = outcome.status === 200 && !hostile && looksLikeHtml(outcome.headers, outcome.body) ? finalPageWall(outcome.body.toString("utf8"), outcome.finalUrl, redirected) : void 0;
+  const wall = outcome.status === 200 && !hostile && looksLikeHtml(outcome.headers, outcome.body) ? finalPageWall(outcome.body.toString("utf8"), outcome.finalUrl, redirected, originalUrl) : void 0;
   if (wall === "challenge") {
-    return { candidates: [{ ...BOT_CHALLENGE }], evidence, continueToPageChecks: false };
+    return { candidates: [{ ...NOT_JUDGED }], evidence, continueToPageChecks: false };
   }
+  if (wall !== void 0) candidates2.push({ ...NOT_JUDGED });
   const fromStatus = statusCandidate(outcome.status);
   if (fromStatus) candidates2.push(fromStatus);
   if (outcome.status === 200 && redirected && !hostile) {

@@ -290,8 +290,8 @@ function isRedirectToRoot(original: URL, final: URL, crossDomain: boolean): bool
   return path !== "/" && !ROOT_INDEX_PATH.test(path) && !ROOT_LANGUAGE_PATH.test(path);
 }
 
-/** A bot challenge answered with 200: the link was not judged. */
-const BOT_CHALLENGE: VerdictCandidate = { verdict: "unknown", reasonCode: "skipped", confidence: 0 };
+/** A bot challenge, sign-in or consent page answered with 200: the link was not judged. */
+const NOT_JUDGED: VerdictCandidate = { verdict: "unknown", reasonCode: "skipped", confidence: 0 };
 
 /** Lower case with hyphens and underscores removed, for comparing names. */
 function squashName(s: string): string {
@@ -382,14 +382,16 @@ async function classifyOutcome(
   }
 
   // A final page that is a bot challenge, or a redirect that ends on a
-  // sign-in, consent or challenge page, says nothing about the link.
+  // sign-in, consent or challenge page, says nothing about the link: such a
+  // page gives unknown/skipped (an http → https upgrade still applies).
   const wall =
     outcome.status === 200 && !hostile && looksLikeHtml(outcome.headers, outcome.body)
-      ? finalPageWall(outcome.body.toString("utf8"), outcome.finalUrl, redirected)
+      ? finalPageWall(outcome.body.toString("utf8"), outcome.finalUrl, redirected, originalUrl)
       : undefined;
   if (wall === "challenge") {
-    return { candidates: [{ ...BOT_CHALLENGE }], evidence, continueToPageChecks: false };
+    return { candidates: [{ ...NOT_JUDGED }], evidence, continueToPageChecks: false };
   }
+  if (wall !== undefined) candidates.push({ ...NOT_JUDGED });
 
   const fromStatus = statusCandidate(outcome.status);
   if (fromStatus) candidates.push(fromStatus);

@@ -502,6 +502,6 @@ describe("challenge wording on a page with much other text", () => {
     expect(wallOf(long(`<div id="challenge-form"></div>`))).toBe("challenge");
     expect(wallOf(long(`<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/v1"></script>`))).toBe("challenge");
     expect(wallOf(long(`<script>window._cf_chl_opt={cvId:'3'};</script>`))).toBe("challenge");
-    expect(wallOf(long(`<iframe src="https://challenges.cloudflare.com/x"></iframe>`))).toBe("challenge");
+    expect(wallOf(long(`<iframe src="https://acme.dev/cdn-cgi/challenge-platform/h/b/x"></iframe>`))).toBe("challenge");
   });
 });

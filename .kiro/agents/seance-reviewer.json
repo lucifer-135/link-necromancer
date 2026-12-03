@@ -9,14 +9,26 @@
     "grep",
     "read"
   ],
-  "allowedTools": [
-    "read",
-    "grep",
-    "glob",
-    "code"
-  ],
+  "allowedTools": [],
   "resources": [],
   "toolsSettings": {
+    "read": {
+      "allowedPaths": [
+        "./**"
+      ]
+    },
+    "grep": {
+      "allowedPaths": [
+        "./**"
+      ],
+      "allowReadOnly": false
+    },
+    "glob": {
+      "allowedPaths": [
+        "./**"
+      ],
+      "allowReadOnly": false
+    },
     "write": {
       "deniedPaths": [
         "**"
@@ -48,6 +60,9 @@
       },
       {
         "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
         "effect": "allow"
       },
       {

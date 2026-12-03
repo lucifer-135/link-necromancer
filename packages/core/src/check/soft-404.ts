@@ -29,7 +29,9 @@
  *     of them says nothing about the linked page. See `detectWall`. Challenge
  *     wording in the title or a heading counts only on a page with fewer than
  *     CHALLENGE_TEXT_MAX_WORDS words of body text; challenge elements,
- *     scripts and inline markers count on any page.
+ *     scripts and inline markers count on any page. A password field and
+ *     sign-in or consent wording count only on such a short page that does
+ *     not read as a not-found page outside its forms and is not spam.
  *   - Any probe failure (network error, SSRF rejection, too many redirects)
  *     or non-200 probe status yields no candidate. The check never throws.
  *
@@ -48,11 +50,13 @@ import {
   documentText,
   documentTitle,
   extractMainText,
+  nodeText,
   pageMainText,
   parseDocument,
   parsePage,
   type ParsedPage,
 } from "../seance/readability.js";
+import { spamMatch } from "../seance/hijack.js";
 import { shingleJaccard, tokenize } from "../seance/shingle.js";
 import { guardedFetch, type SchedulerLike } from "./ssrf.js";
 import { BROWSER_ACCEPT } from "./browser-accept.js";
@@ -210,13 +214,13 @@ export async function checkSoft404(
     return { candidate: undefined, evidence };
   }
 
-  const saysNotFound = NOT_FOUND_WORDING.test(`${title.slice(0, TITLE_CAP)} ${pageText}`);
+  const notFound = saysNotFound(`${title.slice(0, TITLE_CAP)} ${pageText}`);
   const enoughText =
     tokenize(pageText).length >= SOFT_404_MIN_WORDS &&
     tokenize(probeText).length >= SOFT_404_MIN_WORDS;
   const spaShell = isSpaShell(input.body);
 
-  if (!saysNotFound && (!enoughText || spaShell)) {
+  if (!notFound && (!enoughText || spaShell)) {
     return { candidate: undefined, evidence };
   }
 
@@ -311,8 +315,13 @@ const CHALLENGE_SELECTOR =
   "#challenge-form, #challenge-running, #challenge-stage, #cf-challenge-running, " +
   "#cf-please-wait, .cf-browser-verification, #px-captcha, #sec-if-cpt-container";
 
-/** Script or frame sources that load a bot challenge. */
-const CHALLENGE_ASSETS = ["/cdn-cgi/challenge-platform/", "challenges.cloudflare.com", "captcha-delivery.com"];
+/**
+ * Script or frame sources that load a bot challenge. Cloudflare Turnstile
+ * (`challenges.cloudflare.com/turnstile`) is not one of them: comment and
+ * contact forms load it on ordinary pages, so it counts only as a captcha
+ * widget (see `isCaptchaPage`).
+ */
+const CHALLENGE_ASSETS = ["/cdn-cgi/challenge-platform/", "captcha-delivery.com"];
 /** Inline script markers of a Cloudflare challenge. */
 const CHALLENGE_INLINE = ["_cf_chl_opt", "__cf_chl_"];
 
@@ -338,10 +347,9 @@ export function documentWall(doc: Document | undefined, pageUrl?: string): WallK
     const heading = collapseWhitespace(doc.querySelector("h1")?.textContent?.slice(0, TITLE_CAP) ?? "");
     const subheading = collapseWhitespace(doc.querySelector("h2")?.textContent?.slice(0, TITLE_CAP) ?? "");
 
-    for (const input of Array.from(doc.querySelectorAll("input[type]"))) {
-      if ((input.getAttribute("type") ?? "").trim().toLowerCase() === "password") return "login";
+    if (hasPasswordField(doc) || SIGN_IN_TEXT.test(title)) {
+      if (mayBeSignInOrConsentPage(doc, title)) return "login";
     }
-    if (SIGN_IN_TEXT.test(title)) return "login";
 
     if (doc.querySelector(CHALLENGE_SELECTOR) !== null) return "challenge";
     for (const el of Array.from(doc.querySelectorAll("script"))) {
@@ -363,11 +371,48 @@ export function documentWall(doc: Document | undefined, pageUrl?: string): WallK
       CHALLENGE_TEXT.test(title) || CHALLENGE_HEADING.test(heading) || CHALLENGE_HEADING.test(subheading);
     if (challengeWording && bodyWords(doc) < CHALLENGE_TEXT_MAX_WORDS) return "challenge";
 
-    if (CONSENT_TEXT.test(title) || CONSENT_TEXT.test(heading)) return "consent";
+    if ((CONSENT_TEXT.test(title) || CONSENT_TEXT.test(heading)) && mayBeSignInOrConsentPage(doc, title)) {
+      return "consent";
+    }
   } catch {
     return undefined;
   }
   return undefined;
+}
+
+function hasPasswordField(doc: Document): boolean {
+  for (const input of Array.from(doc.querySelectorAll("input[type]"))) {
+    if ((input.getAttribute("type") ?? "").trim().toLowerCase() === "password") return true;
+  }
+  return false;
+}
+
+/**
+ * Whether a page with a sign-in or consent signal (a password field, a
+ * sign-in title, a consent title or heading) can be a sign-in or consent
+ * page: it has fewer than CHALLENGE_TEXT_MAX_WORDS words of body text, its
+ * text outside forms does not read as a not-found page, and it does not
+ * strongly match a spam category. An article titled "Using HTTP cookies", a
+ * deleted forum topic with a login box in its header and a hijacked
+ * gambling page titled "Login & Daftar" are checked as usual.
+ */
+function mayBeSignInOrConsentPage(doc: Document, title: string): boolean {
+  if (bodyWords(doc) >= CHALLENGE_TEXT_MAX_WORDS) return false;
+  if (saysNotFound(`${title} ${textOutsideForms(doc)}`)) return false;
+  return spamMatch(title, documentText(doc)) === undefined;
+}
+
+/** Not-found wording, with typographic apostrophes read as plain ones. */
+function saysNotFound(text: string): boolean {
+  return NOT_FOUND_WORDING.test(text.replace(/[\u2018\u2019\u02bc]/g, "'"));
+}
+
+/** Visible body text without the text of forms ("Can't find your account?"). */
+function textOutsideForms(doc: Document): string {
+  if (!doc.body) return "";
+  const body = doc.body.cloneNode(true) as HTMLElement;
+  for (const form of Array.from(body.querySelectorAll("form"))) form.remove();
+  return nodeText(body).slice(0, BODY_TEXT_CAP);
 }
 
 /**
@@ -407,11 +452,22 @@ function hostOf(url: string): string {
 /**
  * The wall a final 200 page shows, for the redirect and page checks:
  * after a redirect, any wall by URL or document; without one, only a bot
- * challenge (a link may point at a sign-in page on purpose). Never throws.
+ * challenge (a link may point at a sign-in page on purpose).
+ *
+ * `originalUrl` is the linked URL. A sign-in or consent path segment or
+ * host label counts only when the redirect introduced it, so a renamed
+ * repository called `oauth2` is not a sign-in page. When the linked URL is
+ * itself a sign-in or consent URL, the document is judged as without a
+ * redirect. Never throws.
  */
-export function finalPageWall(html: string, pageUrl: string, redirected: boolean): WallKind | undefined {
+export function finalPageWall(
+  html: string,
+  pageUrl: string,
+  redirected: boolean,
+  originalUrl?: string,
+): WallKind | undefined {
   if (redirected) {
-    const byUrl = wallUrlKind(pageUrl);
+    const byUrl = wallUrlKind(pageUrl, originalUrl);
     if (byUrl !== undefined) return byUrl;
   }
   let doc: Document | undefined;
@@ -421,23 +477,44 @@ export function finalPageWall(html: string, pageUrl: string, redirected: boolean
     return undefined;
   }
   const kind = documentWall(doc, pageUrl);
-  return redirected || kind === "challenge" ? kind : undefined;
+  const linkedToWall = originalUrl !== undefined && wallUrlKind(originalUrl) !== undefined;
+  return (redirected && !linkedToWall) || kind === "challenge" ? kind : undefined;
 }
 
-/** Wall kind implied by the URL alone (sign-in or consent endpoint). */
-export function wallUrlKind(url: string): WallKind | undefined {
+/**
+ * Wall kind implied by the URL alone (sign-in or consent endpoint). With
+ * `from`, path segments and a first host label that `from` already has do
+ * not count.
+ */
+export function wallUrlKind(url: string, from?: string): WallKind | undefined {
   let u: URL;
   try {
     u = new URL(url);
   } catch {
     return undefined;
   }
-  const firstLabel = u.hostname.toLowerCase().split(".")[0] ?? "";
-  const segments = u.pathname.toLowerCase().split("/");
+  let fromLabel: string | undefined;
+  let fromSegments = new Set<string>();
+  if (from !== undefined) {
+    try {
+      const f = new URL(from);
+      fromLabel = firstHostLabel(f);
+      fromSegments = new Set(f.pathname.toLowerCase().split("/"));
+    } catch {
+      // An unparsable original hides nothing.
+    }
+  }
+  const label = firstHostLabel(u);
+  const firstLabel = label === fromLabel ? "" : label;
+  const segments = u.pathname.toLowerCase().split("/").filter((s) => !fromSegments.has(s));
   if (firstLabel === "consent" || segments.some((s) => CONSENT_SEGMENTS.has(s))) return "consent";
   if (SIGN_IN_HOST_LABELS.has(firstLabel) && u.hostname.split(".").length > 2) return "login";
   if (segments.some((s) => SIGN_IN_SEGMENTS.has(s))) return "login";
   return undefined;
+}
+
+function firstHostLabel(u: URL): string {
+  return u.hostname.toLowerCase().split(".")[0] ?? "";
 }
 
 function timeoutSignal(options: Soft404Options): AbortSignal {
