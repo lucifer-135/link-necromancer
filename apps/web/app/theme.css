@@ -1,0 +1,107 @@
+/*
+ * Design tokens and run styles for the then-and-now screen (design.md,
+ * Visual design). tests/theme.test.ts parses this file and recomputes every
+ * WCAG contrast ratio from these values; change both together.
+ *
+ * Only the tokens below exist: the default Tailwind palette and type scale are
+ * dropped, so no colour or size outside the design can be used by accident.
+ */
+
+@theme {
+  --color-*: initial;
+
+  /* Surfaces */
+  --color-ground: #0F1113;
+  --color-panel: #15181C;
+  --color-raised: #1E2227;
+  --color-gone-bg: #2A2419;
+  --color-new-bg: #14222E;
+
+  /* Text and lines */
+  --color-ink: #E6E4DF;
+  --color-muted: #A7ABB1;
+  --color-then: #E8D5AE;
+  --color-gone: #B8A27E;
+  --color-cold: #9CC3E6;
+  --color-rule: #69727C;
+  --color-focus: #F4F4F4;
+
+  /* Verdicts: each colour is used only for its own verdict */
+  --color-vampire: #FF7A7A;
+  --color-ghost: #BCC8DA;
+  --color-zombie: #9FD46E;
+  --color-wanderer: #82B6FF;
+  --color-alive: #F2C14E;
+  --color-unknown: #BBB0CC;
+
+  /* Type scale, 16 px root */
+  --text-*: initial;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-quote: 1.125rem;
+  --text-quote--line-height: 1.65;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-lg--font-weight: 600;
+  --text-xl: 1.5625rem;
+  --text-xl--line-height: 1.3;
+  --text-xl--font-weight: 600;
+
+  /* Quoted page text: at most 68 characters per line (max-w-quote) */
+  --container-quote: 68ch;
+
+  /* Controls are rounded 4 px (rounded-control); panels stay square */
+  --radius-control: 0.25rem;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-ground);
+    color: var(--color-ink);
+  }
+
+  /* 2 px focus outline with a 2 px gap of the surface behind it */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Then-side text that is no longer on the page: warm, fading, dashed underline */
+.run-gone {
+  color: var(--color-gone);
+  background-color: var(--color-gone-bg);
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: var(--color-rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* Now-side text that took its place: cold on new-bg, solid underline, still */
+.run-new {
+  color: var(--color-cold);
+  background-color: var(--color-new-bg);
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--color-rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* The app's one motion. Without the media query match, text shows its end state. */
+@media (prefers-reduced-motion: no-preference) {
+  .run-gone {
+    animation: fade-to-gone 500ms ease-out 1 both;
+  }
+}
+
+@keyframes fade-to-gone {
+  from { color: var(--color-then); }
+  to { color: var(--color-gone); }
+}

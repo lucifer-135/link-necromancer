@@ -1,0 +1,13 @@
+{
+  "links": {
+    "https://old-docs.example.com/guide": {
+      "finalUrl": null,
+      "fingerprint": null,
+      "linkedAt": null,
+      "recordedAt": null,
+      "snapshot": null,
+      "title": "Install\u0007 guide \u202Eevil"
+    }
+  },
+  "lockfileVersion": 1
+}

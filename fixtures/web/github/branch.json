@@ -1,0 +1,8 @@
+{
+  "name": "main",
+  "commit": {
+    "sha": "0123456789abcdef0123456789abcdef01234567",
+    "commit": { "author": { "name": "Octocat", "date": "2025-11-20T10:00:00Z" }, "message": "Add docs" }
+  },
+  "protected": false
+}

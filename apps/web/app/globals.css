@@ -1,0 +1,20 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+/* Class names come from the app's own markup only, not from tests or docs. */
+@source not "../tests";
+@source not "../scripts";
+@source not "../README.md";
+@source not "../demo";
+
+/*
+ * Bundled faces from app/fonts.ts: Source Serif 4 for quoted page text and
+ * IBM Plex Sans for the tool's own text. The variables are set on <html> by
+ * the root layout and already end in system fallbacks. URLs, file:line,
+ * reason codes and commit ids use the system monospace stack.
+ */
+@theme inline {
+  --font-sans: var(--font-plex-sans);
+  --font-serif: var(--font-source-serif);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}

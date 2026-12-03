@@ -1,0 +1,31 @@
+{
+  "description": "Planted blame and archive history for examples/haunted-docs, for apps/web/tests/e2e-offline.test.ts. Commit ids are made up.",
+  "repo": { "owner": "octocat", "repo": "haunted-docs", "branch": "main", "sha": "5e1f0c8a2b3d4e5f60718293a4b5c6d7e8f90a1b" },
+  "http": [
+    {
+      "url": "https://developer.ibm.com/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "<!doctype html><html><head><title>IBM Developer</title></head><body><main><h1>IBM Developer</h1><p>Tutorials, code patterns and articles for developers. Browse topics such as artificial intelligence, cloud, containers, data and security, or start with a learning path that takes you from the basics to a working application.</p><p>Join a community event near you, read the newsletter, and try products at no cost.</p></main></body></html>"
+    }
+  ],
+  "blame": {
+    "README.md": { "date": "2019-03-12T10:00:00.000Z", "oid": "a19c0de5a19c0de5a19c0de5a19c0de5a19c0de5" },
+    "INSTALL.md": { "date": "2021-05-20T09:30:00.000Z", "oid": "b2021ed1b2021ed1b2021ed1b2021ed1b2021ed1" },
+    "docs/reference.html": { "date": "2020-07-01T12:00:00.000Z", "oid": "c2020aaac2020aaac2020aaac2020aaac2020aaa" },
+    "package.json": { "date": "2018-01-15T08:00:00.000Z", "oid": "d2018bbbd2018bbbd2018bbbd2018bbbd2018bbb" }
+  },
+  "wayback": {
+    "captures": [
+      { "timestamp": "20190304101010", "status": 200, "url": "https://www.ibm.com/developerworks/library/gone-article/" },
+      { "timestamp": "20210602080000", "status": 301, "url": "https://www.ibm.com/developerworks/library/gone-article/" }
+    ],
+    "bodies": {
+      "20190304101010": {
+        "status": 200,
+        "headers": { "content-type": "text/html; charset=utf-8" },
+        "body": "<!doctype html><html><head><title>Build a command line tool in Java</title></head><body><main><article><h1>Build a command line tool in Java</h1><p>This article shows how to build a small command line tool in Java. You start with an empty project, add a parser for the arguments, and package the result as a single file that runs on any machine with a Java runtime.</p><p>The second part covers logging, configuration files and the exit codes a tool should return, so that scripts can tell success from failure.</p></article></main></body></html>"
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": 812345679,
+  "name": "secret-docs",
+  "full_name": "octocat/secret-docs",
+  "private": true,
+  "owner": { "login": "octocat", "id": 583231, "type": "User" },
+  "default_branch": "main",
+  "visibility": "private"
+}

@@ -1,0 +1,38 @@
+{
+  "links": {
+    "https://blog.example.net/2019/launch": {
+      "finalUrl": "https://blog.example.net/2019/launch/",
+      "fingerprint": null,
+      "linkedAt": "2017-05-02T08:00:00.000Z",
+      "recordedAt": null,
+      "snapshot": null,
+      "title": "<img src=x onerror=alert(1)>Launch <b>post</b>"
+    },
+    "https://gone.example.com/only-in-lock": {
+      "finalUrl": null,
+      "fingerprint": null,
+      "linkedAt": "2016-01-01T00:00:00.000Z",
+      "recordedAt": null,
+      "snapshot": null,
+      "title": "Not linked from any file"
+    },
+    "https://old-docs.example.com/guide": {
+      "finalUrl": "https://old-docs.example.com/guide/",
+      "fingerprint": {
+        "algorithm": "minhash-v1",
+        "hashes": 128,
+        "shingleCount": 0,
+        "shingleSize": 5,
+        "sketch": ""
+      },
+      "linkedAt": "2010-01-01T00:00:00.000Z",
+      "recordedAt": "2024-01-05",
+      "snapshot": {
+        "timestamp": "20190304101010",
+        "url": "https://web.archive.org/web/20190304101010/https://old-docs.example.com/guide"
+      },
+      "title": "Install guide"
+    }
+  },
+  "lockfileVersion": 1
+}

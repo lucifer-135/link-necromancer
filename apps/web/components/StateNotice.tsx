@@ -1,0 +1,228 @@
+/**
+ * Every page state in plain words, with the action that fits
+ * (Requirements 12.4, 12.5, 13.4, 13.6, 14.1–14.7, 19.3). Notices are not live
+ * regions; the scan screen announces changes through its one live region.
+ */
+
+import type { ReactNode } from "react";
+import { formatLongDate } from "../lib/compare/now-statement";
+import type { PartialCause } from "../lib/scan/selectors";
+
+export type NoticeAction = "retry" | "edit-url" | "show-saved";
+
+export type Notice =
+  | { kind: "planning"; repo: string; elapsedS: number }
+  | { kind: "empty"; files: number }
+  | { kind: "all-alive"; count: number }
+  | { kind: "filtered-empty" }
+  | { kind: "partial"; causes: { cause: PartialCause; count: number }[] }
+  | { kind: "error"; code: string; message: string; kept: number; actions: NoticeAction[] }
+  | { kind: "rate-limited"; limit: "scans" | "requests" | "github"; retryAfterS: number; actions: NoticeAction[] }
+  | { kind: "cancelled"; checked: number; total: number; canResume: boolean }
+  | { kind: "saved"; savedAt: string; commitSha: string }
+  | { kind: "offer-saved" }
+  | { kind: "expired" }
+  | { kind: "offline" }
+  | { kind: "scans-off"; message: string };
+
+export interface NoticeHandlers {
+  onCancel?: () => void;
+  onClearFilters?: () => void;
+  onRetry?: () => void;
+  onEditUrl?: () => void;
+  onShowSaved?: () => void;
+  onResume?: () => void;
+  onTryLive?: () => void;
+  onStartAgain?: () => void;
+}
+
+/** The file types the plan reads (design, Plan route, step 5). */
+export const SCANNED_TYPES = [".md", ".mdx", ".markdown", ".html", ".htm", ".txt", ".rst", ".adoc", "package.json"];
+
+function n(count: number): string {
+  return count.toLocaleString("en-US");
+}
+
+function links(count: number): string {
+  return `${n(count)} ${count === 1 ? "link" : "links"}`;
+}
+
+function files(count: number): string {
+  return `${n(count)} ${count === 1 ? "file" : "files"}`;
+}
+
+function was(count: number): string {
+  return count === 1 ? "was" : "were";
+}
+
+/** "2 min 5 s", "59 s", "now". */
+export function countdown(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  if (s === 0) return "now";
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  if (m === 0) return `${r} s`;
+  return r === 0 ? `${m} min` : `${m} min ${r} s`;
+}
+
+export function causeText(cause: PartialCause, count: number): string {
+  switch (cause) {
+    case "files-over-cap":
+      return `${files(count)} over the 300-file limit ${was(count)} not scanned`;
+    case "files-too-large":
+      return `${files(count)} over 1 MB ${was(count)} not scanned`;
+    case "targets-over-cap":
+      return `${links(count)} over the 1,000-link limit ${was(count)} not checked`;
+    case "occurrences-over-cap":
+      return `${n(count)} more ${count === 1 ? "place" : "places"} linking these pages ${was(count)} not listed`;
+    case "files-without-blame":
+      return `${files(count)} ${count === 1 ? "has" : "have"} no blame dates, so their links have no "Linked" date`;
+    case "tree-truncated":
+      return "GitHub listed only part of the repository's files";
+    case "lock-invalid":
+      return "links.lock is not valid and was ignored";
+    case "unchecked-time-limit":
+      return `${links(count)} ${was(count)} not checked: time limit`;
+    case "unchecked-request-failed":
+      return `${links(count)} ${was(count)} not checked: request failed`;
+    case "recall-over-budget":
+      return `${links(count)} ${was(count)} not compared with the archive; open one to compare it`;
+    case "cancelled":
+      return "The scan was cancelled";
+  }
+}
+
+const LIMIT_TEXT = {
+  scans: "This server allows 3 scans per visitor every 10 minutes.",
+  requests: "This server limits how many links one visitor can check every 10 minutes.",
+  github: "The server has used up its GitHub allowance for now.",
+} as const;
+
+const BUTTON = "min-h-11 rounded-control border border-rule px-4 text-sm text-ink hover:bg-raised";
+const PRIMARY = "min-h-11 rounded-control bg-ink px-4 text-sm font-semibold text-ground";
+
+function Button({ label, onClick, primary = false }: { label: string; onClick?: () => void; primary?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} className={primary ? PRIMARY : BUTTON}>
+      {label}
+    </button>
+  );
+}
+
+function Frame({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 border border-rule bg-panel px-4 py-4">
+      <p className="text-base font-semibold text-ink">{title}</p>
+      {children}
+      {actions ? <div className="mt-2 flex flex-wrap gap-2">{actions}</div> : null}
+    </div>
+  );
+}
+
+function Actions({ actions, h }: { actions: NoticeAction[]; h: NoticeHandlers }) {
+  if (actions.length === 0) return null;
+  return (
+    <>
+      {actions.map((a) =>
+        a === "retry" ? (
+          <Button key={a} label="Try again" onClick={h.onRetry} primary />
+        ) : a === "edit-url" ? (
+          <Button key={a} label="Edit the URL" onClick={h.onEditUrl} primary />
+        ) : (
+          <Button key={a} label="Show saved result" onClick={h.onShowSaved} />
+        ),
+      )}
+    </>
+  );
+}
+
+export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandlers) {
+  switch (notice.kind) {
+    case "planning":
+      return (
+        <Frame title={`Reading the files of ${notice.repo} and when each link was added`} actions={<Button label="Cancel scan" onClick={h.onCancel} />}>
+          <p className="text-sm text-muted">
+            <span className="tabular-nums">{n(notice.elapsedS)} s</span> so far. Large repositories take up to a minute.
+          </p>
+        </Frame>
+      );
+    case "empty":
+      return (
+        <Frame title={`No links found in ${files(notice.files)}`}>
+          <p className="text-sm text-muted">
+            File types scanned: <span className="font-mono">{SCANNED_TYPES.join(" ")}</span>
+          </p>
+        </Frame>
+      );
+    case "all-alive":
+      return (
+        <Frame title={`All ${links(notice.count)} still answer`}>
+          <p className="text-sm text-muted">The comparison shows the oldest link, so you can see whether its text has held.</p>
+        </Frame>
+      );
+    case "filtered-empty":
+      return <Frame title="No links match these filters." actions={<Button label="Clear filters" onClick={h.onClearFilters} />} />;
+    case "partial":
+      return (
+        <Frame title="This result is partial">
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink">
+            {notice.causes.map((c) => (
+              <li key={c.cause}>{causeText(c.cause, c.count)}</li>
+            ))}
+          </ul>
+        </Frame>
+      );
+    case "error":
+      return (
+        <Frame title={notice.message} actions={<Actions actions={notice.actions} h={h} />}>
+          {notice.kept > 0 ? <p className="text-sm text-muted">{n(notice.kept)} decided links are kept below.</p> : null}
+        </Frame>
+      );
+    case "rate-limited":
+      return (
+        <Frame title={LIMIT_TEXT[notice.limit]} actions={<Actions actions={notice.actions} h={h} />}>
+          <p className="text-sm text-muted tabular-nums">Try again in {countdown(notice.retryAfterS)}.</p>
+        </Frame>
+      );
+    case "cancelled":
+      return (
+        <Frame
+          title={`Cancelled: ${n(notice.checked)} of ${links(notice.total)} checked`}
+          actions={notice.canResume ? <Button label="Resume" onClick={h.onResume} primary /> : undefined}
+        >
+          <p className="text-sm text-muted">Decided links and comparisons are kept. Exports are marked partial.</p>
+        </Frame>
+      );
+    case "saved":
+      return (
+        <Frame
+          title={`Saved result from ${formatLongDate(new Date(notice.savedAt))}, commit ${notice.commitSha.slice(0, 7)}. Live data was slow or unavailable.`}
+          actions={<Button label="Try live again" onClick={h.onTryLive} />}
+        />
+      );
+    case "offer-saved":
+      return (
+        <Frame title="The live scan is slow to answer." actions={<Button label="Show saved result" onClick={h.onShowSaved} />}>
+          <p className="text-sm text-muted">The live scan keeps running.</p>
+        </Frame>
+      );
+    case "expired":
+      return (
+        <Frame title="This scan expired. Start again" actions={<Button label="Start again" onClick={h.onStartAgain} primary />}>
+          <p className="text-sm text-muted">Starting again counts as a new scan.</p>
+        </Frame>
+      );
+    case "offline":
+      return (
+        <Frame title="You are offline">
+          <p className="text-sm text-muted">Resume when you are back online.</p>
+        </Frame>
+      );
+    case "scans-off":
+      return (
+        <Frame title="Scans are off">
+          <p className="text-sm text-muted">{notice.message}</p>
+        </Frame>
+      );
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "url": "https://api.github.com/repos/octocat/haunted-docs/git/trees/0123456789abcdef0123456789abcdef01234567",
+  "tree": [
+    { "path": "README.md", "mode": "100644", "type": "blob", "sha": "a1", "size": 412, "url": "https://api.github.com/repos/octocat/haunted-docs/git/blobs/a1" },
+    { "path": "docs", "mode": "040000", "type": "tree", "sha": "t1", "url": "https://api.github.com/repos/octocat/haunted-docs/git/trees/t1" },
+    { "path": "docs/setup guide.md", "mode": "100644", "type": "blob", "sha": "a2", "size": 88, "url": "https://api.github.com/repos/octocat/haunted-docs/git/blobs/a2" },
+    { "path": "docs/link.md", "mode": "120000", "type": "blob", "sha": "a3", "size": 9, "url": "https://api.github.com/repos/octocat/haunted-docs/git/blobs/a3" },
+    { "path": "vendor/theme", "mode": "160000", "type": "commit", "sha": "c1" },
+    { "path": "package.json", "mode": "100755", "type": "blob", "sha": "a4", "size": 120, "url": "https://api.github.com/repos/octocat/haunted-docs/git/blobs/a4" }
+  ],
+  "truncated": false
+}

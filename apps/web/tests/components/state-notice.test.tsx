@@ -1,0 +1,105 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { StateNotice, countdown, type Notice } from "../../components/StateNotice";
+
+const render = (n: Notice) => renderToStaticMarkup(<StateNotice notice={n} />);
+
+describe("StateNotice", () => {
+  it("planning: what is read, elapsed time, the minute note and Cancel scan", () => {
+    const html = render({ kind: "planning", repo: "octocat/docs", elapsedS: 12 });
+    expect(html).toContain("Reading the files of octocat/docs and when each link was added");
+    expect(html).toContain("12 s");
+    expect(html).toContain("Large repositories take up to a minute.");
+    expect(html).toContain("Cancel scan");
+  });
+
+  it("empty: no links with the file types scanned", () => {
+    const html = render({ kind: "empty", files: 7 });
+    expect(html).toContain("No links found in 7 files");
+    for (const ext of [".md", ".mdx", ".html", ".rst", ".adoc", "package.json"]) expect(html).toContain(ext);
+  });
+
+  it("all-alive and filtered-empty", () => {
+    expect(render({ kind: "all-alive", count: 40 })).toContain("All 40 links still answer");
+    const f = render({ kind: "filtered-empty" });
+    expect(f).toContain("No links match these filters.");
+    expect(f).toContain("Clear filters");
+  });
+
+  it("partial: every cause with its count, including an invalid lock", () => {
+    const html = render({
+      kind: "partial",
+      causes: [
+        { cause: "files-over-cap", count: 12 },
+        { cause: "files-without-blame", count: 2 },
+        { cause: "lock-invalid", count: 1 },
+        { cause: "unchecked-time-limit", count: 3 },
+        { cause: "unchecked-request-failed", count: 1 },
+        { cause: "recall-over-budget", count: 9 },
+        { cause: "cancelled", count: 1 },
+      ],
+    });
+    expect(html).toContain("This result is partial");
+    expect(html).toContain("12 files over the 300-file limit were not scanned");
+    expect(html).toContain("2 files have no blame dates");
+    expect(html).toContain("links.lock is not valid and was ignored");
+    expect(html).toContain("3 links were not checked: time limit");
+    expect(html).toContain("1 link was not checked: request failed");
+    expect(html).toContain("9 links were not compared with the archive");
+    expect(html).toContain("The scan was cancelled");
+    expect(html.match(/<li/g)?.length).toBe(7);
+  });
+
+  it("error: the cause in plain words, decided findings kept, the fitting action", () => {
+    const html = render({ kind: "error", code: "repo-not-found", message: "Repository not found or not public", kept: 4, actions: ["edit-url"] });
+    expect(html).toContain("Repository not found or not public");
+    expect(html).toContain("4 decided links are kept below.");
+    expect(html).toContain("Edit the URL");
+    const demo = render({ kind: "error", code: "github-unavailable", message: "GitHub did not answer", kept: 0, actions: ["retry", "show-saved"] });
+    expect(demo).toContain("Try again");
+    expect(demo).toContain("Show saved result");
+    expect(demo).not.toContain("decided links are kept");
+  });
+
+  it("rate-limited: which limit, a countdown and the saved result", () => {
+    const html = render({ kind: "rate-limited", limit: "scans", retryAfterS: 125, actions: ["show-saved"] });
+    expect(html).toContain("This server allows 3 scans per visitor every 10 minutes.");
+    expect(html).toContain("Try again in 2 min 5 s");
+    expect(html).toContain("Show saved result");
+    expect(render({ kind: "rate-limited", limit: "github", retryAfterS: 30, actions: [] })).toContain("The server has used up its GitHub allowance for now.");
+    expect(countdown(0)).toBe("now");
+    expect(countdown(59)).toBe("59 s");
+  });
+
+  it("cancelled with Resume while the token lives", () => {
+    const html = render({ kind: "cancelled", checked: 340, total: 1000, canResume: true });
+    expect(html).toContain("Cancelled: 340 of 1,000 links checked");
+    expect(html).toContain("Resume");
+    expect(render({ kind: "cancelled", checked: 3, total: 9, canResume: false })).not.toContain("Resume");
+  });
+
+  it("saved banner with Try live again, and the offer", () => {
+    const html = render({ kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "7d41c9e02b6f" });
+    expect(html).toContain("Saved result from 10 January 2026, commit 7d41c9e. Live data was slow or unavailable.");
+    expect(html).toContain("Try live again");
+    expect(render({ kind: "offer-saved" })).toContain("Show saved result");
+  });
+
+  it("expired token and offline", () => {
+    expect(render({ kind: "expired" })).toContain("This scan expired. Start again");
+    expect(render({ kind: "expired" })).toContain("counts as a new scan");
+    expect(render({ kind: "offline" })).toContain("You are offline");
+  });
+
+  it("scans off: the server message", () => {
+    const msg = "Scans are off: this server has no NECRO_SERVER_SECRET set. See apps/web/README.md.";
+    expect(render({ kind: "scans-off", message: msg })).toContain(msg);
+  });
+
+  it("is not a live region; announcements go through the page's one live region", () => {
+    for (const n of [{ kind: "empty", files: 1 }, { kind: "error", code: "x", message: "y", kept: 0, actions: [] }] as Notice[]) {
+      const html = render(n);
+      expect(html).not.toMatch(/aria-live|role="status"|role="alert"/);
+    }
+  });
+});

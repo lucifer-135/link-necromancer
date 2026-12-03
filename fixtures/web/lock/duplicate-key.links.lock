@@ -1,0 +1,21 @@
+{
+  "links": {
+    "https://old-docs.example.com/guide": {
+      "finalUrl": null,
+      "fingerprint": null,
+      "linkedAt": null,
+      "recordedAt": null,
+      "snapshot": null,
+      "title": "Shown to reviewers"
+    },
+    "https://old-docs.example.com/guide": {
+      "finalUrl": null,
+      "fingerprint": null,
+      "linkedAt": null,
+      "recordedAt": null,
+      "snapshot": null,
+      "title": "Used by a careless reader"
+    }
+  },
+  "lockfileVersion": 1
+}

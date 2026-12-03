@@ -1,0 +1,285 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Notice } from "../../components/StateNotice";
+import { ScanScreenView, comparisonKey, noticesFor, type ScanScreenViewProps } from "../../components/ScanScreen";
+import type { LedgerQuery } from "../../lib/scan/selectors";
+import { initialScanState, scanReducer, type ScanEvent, type ScanState } from "../../lib/scan/state";
+import { finding, keyOf, occurrence, plan } from "../helpers/scan-data";
+
+const webDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const live = { source: "live" } as const;
+const NOW = Date.parse("2026-01-10T08:00:00.000Z");
+
+const occA = occurrence({ file: "README.md", line: 14 });
+const occB = occurrence({ url: "https://b.example.com/x", canonicalUrl: "https://b.example.com/x", file: "docs/api.md", line: 3 });
+const PLAN = plan({ expiresAt: new Date(NOW + 600_000).toISOString() }, [occA, occB]);
+const KEY_A = keyOf(finding());
+const KEY_B = "https://b.example.com/x#";
+
+const reduce = (events: ScanEvent[]): ScanState => events.reduce(scanReducer, initialScanState());
+const planned = (): ScanState => reduce([{ type: "plan-started" }, { type: "plan-ready", plan: PLAN }]);
+const withGhost = (): ScanState =>
+  reduce([{ type: "plan-started" }, { type: "plan-ready", plan: PLAN }, { type: "finding", key: KEY_A, finding: finding(), checkedAt: "2026-01-10T07:59:00.000Z", provenance: live }]);
+
+function props(state: ScanState, over: Partial<ScanScreenViewProps> = {}): ScanScreenViewProps {
+  const query: LedgerQuery = over.query ?? { verdicts: [] };
+  return {
+    owner: "octocat",
+    repo: "haunted-docs",
+    state,
+    query,
+    openCount: 0,
+    notices: noticesFor({ state, owner: "octocat", repo: "haunted-docs", now: NOW, scansEnabled: true, demo: false, offerSaved: false, offline: false, query }),
+    scansEnabled: true,
+    progressText: "",
+    sheetOpen: false,
+    shortcutsOpen: false,
+    ...over,
+  };
+}
+
+const render = (p: ScanScreenViewProps) => renderToStaticMarkup(<ScanScreenView {...p} />);
+
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_ACTION_REPO", "");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("ScanScreenView", () => {
+  it("makes Skip to comparison the first focusable element, pointing at the comparison", () => {
+    const html = render(props(withGhost()));
+    const first = /<(a|button|input|select|textarea)\b[^>]*>/.exec(html);
+    expect(first?.[0]).toContain('href="#comparison"');
+    expect(html).toContain(">Skip to comparison</a>");
+    expect(html).toMatch(/id="comparison"[^>]*tabindex="-1"/);
+  });
+
+  it("orders the DOM: header, counters, filters, ledger, then comparison", () => {
+    const html = render(props(withGhost()));
+    const at = (s: string) => {
+      const i = html.indexOf(s);
+      expect(i, s).toBeGreaterThanOrEqual(0);
+      return i;
+    };
+    const header = at("<header");
+    const counters = at('role="group" aria-label="Show only"');
+    const filters = at('id="file-filter"');
+    const ledger = at('aria-labelledby="ledger-heading"');
+    const comparison = at('aria-labelledby="comparison-heading"');
+    expect(header).toBeLessThan(counters);
+    expect(counters).toBeLessThan(filters);
+    expect(filters).toBeLessThan(ledger);
+    expect(ledger).toBeLessThan(comparison);
+  });
+
+  it("names the repository and the commit in the header, as text", () => {
+    const html = render(props(withGhost()));
+    expect(html).toMatch(/<h1[^>]*>octocat\/haunted-docs<\/h1>/);
+    expect(html).toContain(PLAN.repo.commitSha.slice(0, 7));
+    expect(html).toContain('href="/"');
+  });
+
+  it("lists every planned target as pending before any verdict", () => {
+    const html = render(props(planned()));
+    expect(html.match(/Waiting to be checked/g)?.length).toBe(2);
+    expect(html).toContain("README.md:14");
+    expect(html).toContain("docs/api.md:3");
+  });
+
+  it("offers Cancel scan while the scan runs, and not after", () => {
+    expect(render(props(planned()))).toContain(">Cancel scan</button>");
+    const done = scanReducer(withGhost(), { type: "phase", phase: "done" });
+    expect(render(props(done))).not.toContain("Cancel scan");
+  });
+
+  it("summarises a cancelled scan with Resume, and keeps the decided rows and exports", () => {
+    const cancelled = scanReducer(withGhost(), { type: "cancelled" });
+    const html = render(props(cancelled));
+    expect(html).toContain("Cancelled: 1 of 2 links checked");
+    expect(html).toContain(">Resume</button>");
+    expect(html).toContain("Ghost");
+    expect(html).toContain(">Export");
+  });
+
+  it("offers no Resume once the scan token has expired", () => {
+    const cancelled = scanReducer(withGhost(), { type: "cancelled" });
+    const notices = noticesFor({ state: cancelled, owner: "o", repo: "r", now: NOW + 3_600_000, scansEnabled: true, demo: false, offerSaved: false, offline: false, query: { verdicts: [] } });
+    expect(notices).toContainEqual({ kind: "cancelled", checked: 1, total: 2, canResume: false });
+  });
+
+  it("shows the ledger first on a phone, and the comparison in its place with Back to all links when a link is open", () => {
+    const closed = render(props(withGhost()));
+    expect(closed).toMatch(/id="ledger-column" class="[^"]*\bblock\b/);
+    expect(closed).toMatch(/id="comparison" [^>]*class="[^"]*\bhidden lg:block\b/);
+    expect(closed).not.toContain("Back to all links");
+
+    const open = render(props(withGhost(), { query: { verdicts: [], link: KEY_A } }));
+    expect(open).toMatch(/id="ledger-column" class="[^"]*\bhidden lg:block\b/);
+    expect(open).toContain(">Back to all links</button>");
+    expect(open.indexOf("Back to all links")).toBeLessThan(open.indexOf('aria-labelledby="comparison-heading"'));
+    expect(open).toMatch(/<button[^>]*class="[^"]*lg:hidden[^"]*"[^>]*>Back to all links/);
+  });
+
+  it("stacks then above now below 768 px and puts them side by side from 768 px", () => {
+    const html = render(props(withGhost()));
+    expect(html).toContain("grid grid-cols-1 border-b border-rule md:grid-cols-2");
+    expect(html.indexOf('aria-label="Then"')).toBeLessThan(html.indexOf('aria-label="Now"'));
+  });
+
+  it("keeps the ledger at 360 px beside the comparison from 1024 px", () => {
+    expect(render(props(withGhost()))).toContain("lg:grid-cols-[360px_minmax(0,1fr)]");
+  });
+
+  it("keeps the reading position when rows are inserted", () => {
+    expect(render(props(withGhost()))).toContain("overflow-anchor:auto");
+  });
+
+  it("shows Clear filters when the filters hide every row", () => {
+    const html = render(props(withGhost(), { query: { verdicts: ["vampire"] } }));
+    expect(html).toContain("No links match these filters.");
+    expect(html).toContain(">Clear filters</button>");
+  });
+
+  it("asks the visitor to pick a link while none is selected", () => {
+    expect(render(props(planned()))).toContain("Select a link to see what the page said then and what it says now.");
+  });
+
+  it("says scanning needs JavaScript when scripts are off", () => {
+    expect(render(props(planned()))).toMatch(/<noscript>.*JavaScript.*<\/noscript>/);
+  });
+
+  it("shows the Action install without a Copy button when no Action repository is configured", () => {
+    const html = render(props(withGhost()));
+    expect(html).toContain("Keep checking with the GitHub Action");
+    expect(html).toContain("&lt;owner&gt;/&lt;repo&gt;");
+  });
+
+  it("uses no motion classes, gradients or shadows", () => {
+    const html = render(props(withGhost()));
+    expect(html).not.toMatch(/transition|animate-|gradient|shadow|glow|blur/);
+  });
+});
+
+describe("scan page /scan/<owner>/<repo>", () => {
+  async function page(owner: string, repo: string, search: Record<string, string> = {}): Promise<string> {
+    const { default: ScanPage } = await import("../../app/scan/[owner]/[repo]/page");
+    return renderToStaticMarkup(await ScanPage({ params: Promise.resolve({ owner, repo }), searchParams: Promise.resolve(search) }));
+  }
+
+  it("renders the scan screen for a valid repository, starting from the requested query", async () => {
+    vi.stubEnv("NECRO_SERVER_SECRET", "s".repeat(48));
+    vi.stubEnv("GITHUB_TOKEN", "ghp_scanPageToken");
+    const html = await page("octocat", "Hello-World", { v: "ghost" });
+    expect(html).toMatch(/<h1[^>]*>octocat\/Hello-World<\/h1>/);
+    expect(html).toContain(">Skip to comparison</a>");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Ghost/);
+    expect(html).not.toContain("ghp_scanPageToken");
+    expect(html).not.toContain("Scans are off");
+  });
+
+  it("shows the scans-off message when the server is not configured", async () => {
+    vi.stubEnv("NECRO_SERVER_SECRET", "");
+    vi.stubEnv("GITHUB_TOKEN", "");
+    const html = await page("octocat", "Hello-World");
+    expect(html).toContain("Scans are off: this server has no NECRO_SERVER_SECRET or GITHUB_TOKEN set. See apps/web/README.md.");
+  });
+
+  it("sends a name that is not a GitHub repository back to the form, and starts nothing", async () => {
+    const html = await page("-bad", "x");
+    expect(html).toContain("This address does not name a GitHub repository.");
+    expect(html).toContain(`href="/?edit=${encodeURIComponent("https://github.com/-bad/x")}"`);
+    expect(html).not.toContain("Skip to comparison");
+  });
+});
+
+describe("comparisonKey", () => {
+  it("includes the open count, so the fade plays once per opening", () => {
+    expect(comparisonKey(KEY_A, 0)).toBe(`${KEY_A}:0`);
+    expect(comparisonKey(KEY_A, 3)).not.toBe(comparisonKey(KEY_A, 4));
+    const source = readFileSync(join(webDir, "components/ScanScreen.tsx"), "utf8");
+    expect(source).toMatch(/<ComparisonView\s+key=\{comparisonKey\(/);
+  });
+});
+
+describe("noticesFor", () => {
+  const base = { owner: "octocat", repo: "haunted-docs", now: NOW, scansEnabled: true, demo: false, offerSaved: false, offline: false, query: { verdicts: [] } };
+  const kinds = (n: Notice[]) => n.map((x) => x.kind);
+
+  it("shows the planning notice with the elapsed time", () => {
+    const s = reduce([{ type: "plan-started" }]);
+    expect(noticesFor({ ...base, state: s, planStartedAt: NOW - 12_400 })).toEqual([{ kind: "planning", repo: "octocat/haunted-docs", elapsedS: 12 }]);
+  });
+
+  it("says no links were found in N files", () => {
+    const s = reduce([{ type: "plan-ready", plan: plan({ targets: [], occurrences: [], files: [{ path: "README.md", occurrences: 0 }, { path: "a.md", occurrences: 0 }] }, []) }, { type: "phase", phase: "done" }]);
+    expect(noticesFor({ ...base, state: s })).toContainEqual({ kind: "empty", files: 2 });
+  });
+
+  it("says every link still answers when all are alive", () => {
+    const alive = finding({ verdict: "alive", reasonCode: "ok", confidence: 1, evidence: { httpStatus: 200 } });
+    const s = reduce([{ type: "plan-ready", plan: plan({}, [occA]) }, { type: "finding", key: KEY_A, finding: alive, checkedAt: "x", provenance: live }, { type: "phase", phase: "done" }]);
+    expect(noticesFor({ ...base, state: s })).toContainEqual({ kind: "all-alive", count: 1 });
+  });
+
+  it("lists partial causes with counts, without repeating the cancellation", () => {
+    const s = reduce([
+      { type: "plan-ready", plan: { ...PLAN, limits: { ...PLAN.limits, filesOverCap: 4 }, lock: "invalid" } },
+      { type: "unchecked", key: KEY_B, reason: "time-limit" },
+      { type: "cancelled" },
+    ]);
+    const n = noticesFor({ ...base, state: s });
+    const partial = n.find((x) => x.kind === "partial");
+    expect(partial).toEqual({
+      kind: "partial",
+      causes: [
+        { cause: "files-over-cap", count: 4 },
+        { cause: "lock-invalid", count: 1 },
+        { cause: "unchecked-time-limit", count: 1 },
+      ],
+    });
+    expect(kinds(n)).toContain("cancelled");
+  });
+
+  it("maps errors to plain words and the action that fits", () => {
+    const err = (code: string, message: string) => reduce([{ type: "plan-started" }, { type: "failed", error: { code, message } }]);
+    expect(noticesFor({ ...base, state: err("repo-not-found", "Repository not found or not public") })).toContainEqual({
+      kind: "error",
+      code: "repo-not-found",
+      message: "Repository not found or not public",
+      kept: 0,
+      actions: ["edit-url"],
+    });
+    expect(noticesFor({ ...base, demo: true, state: err("github-unavailable", "GitHub did not answer.") })).toContainEqual({
+      kind: "error",
+      code: "github-unavailable",
+      message: "GitHub did not answer.",
+      kept: 0,
+      actions: ["retry", "show-saved"],
+    });
+    expect(kinds(noticesFor({ ...base, state: err("expired-token", "x") }))).toEqual(["expired"]);
+  });
+
+  it("shows which limit was hit with a countdown and the saved result as an alternative", () => {
+    const s = reduce([{ type: "plan-started" }, { type: "rate-limited", error: { code: "rate-limited", message: "Too many scans", retryAfterS: 90 } }]);
+    expect(noticesFor({ ...base, state: s, errorAt: NOW - 30_000 })).toContainEqual({ kind: "rate-limited", limit: "scans", retryAfterS: 60, actions: ["show-saved"] });
+    const g = reduce([{ type: "plan-started" }, { type: "rate-limited", error: { code: "github-budget", message: "x", retryAfterS: 10 } }]);
+    expect(noticesFor({ ...base, state: g, errorAt: NOW })).toContainEqual({ kind: "rate-limited", limit: "github", retryAfterS: 10, actions: ["show-saved"] });
+  });
+
+  it("shows the saved banner, the slow-scan offer, offline and scans off", () => {
+    const saved = { ...withGhost(), savedBanner: { savedAt: "2026-01-10T08:00:00.000Z", commitSha: "abc1234def" } };
+    expect(noticesFor({ ...base, state: saved })).toContainEqual({ kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "abc1234def" });
+    expect(kinds(noticesFor({ ...base, state: withGhost(), offerSaved: true }))).toContain("offer-saved");
+    expect(kinds(noticesFor({ ...base, state: withGhost(), offline: true }))).toContain("offline");
+    expect(noticesFor({ ...base, state: initialScanState(), scansEnabled: false, scansOffMessage: "Scans are off: this server has no GITHUB_TOKEN set. See apps/web/README.md." })).toContainEqual({
+      kind: "scans-off",
+      message: "Scans are off: this server has no GITHUB_TOKEN set. See apps/web/README.md.",
+    });
+  });
+});

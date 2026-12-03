@@ -1,0 +1,14 @@
+{
+  "id": 812345678,
+  "node_id": "R_kgDOMG1234",
+  "name": "haunted-docs",
+  "full_name": "octocat/haunted-docs",
+  "private": false,
+  "owner": { "login": "octocat", "id": 583231, "type": "User" },
+  "html_url": "https://github.com/octocat/haunted-docs",
+  "description": "Demo docs with one planted link per verdict",
+  "fork": false,
+  "default_branch": "main",
+  "visibility": "public",
+  "size": 42
+}

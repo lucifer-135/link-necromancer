@@ -1,0 +1,30 @@
+{
+  "data": {
+    "repository": {
+      "object": {
+        "f0": {
+          "ranges": [
+            {
+              "startingLine": 1,
+              "endingLine": 5,
+              "commit": { "oid": "abc1234def5678abc1234def5678abc1234def56", "authoredDate": "2019-03-12T09:30:00Z" }
+            },
+            {
+              "startingLine": 6,
+              "endingLine": 9,
+              "commit": { "oid": "fedcba9876543210fedcba9876543210fedcba98", "authoredDate": "2021-06-02T14:00:00Z" }
+            }
+          ]
+        },
+        "f1": null
+      }
+    }
+  },
+  "errors": [
+    {
+      "type": "NOT_FOUND",
+      "path": ["repository", "object", "f1"],
+      "message": "Could not resolve file for path 'docs/gone.md'."
+    }
+  ]
+}
