@@ -44,24 +44,28 @@ function mock(statuses: Record<string, GitHubOwnerStatus>, calls: string[] = [])
 
 const label = (f: Finding): string => `${f.verdict}/${f.reasonCode}`;
 
+// GitHub itself holds octocat; the mocked port pretends it is missing, so no
+// name here is one a reader could register. `github` cannot stand in: core
+// treats it as a site route and never looks it up.
+
 describe("namespace-available in the classifier", () => {
   it("404 plus a missing owner gives vampire/namespace-available, 0.6, unverified", async () => {
-    const n = net({}, mock({ "ghost-owner": "missing" }));
-    const [f] = await checkUrls([{ url: "https://github.com/ghost-owner/tool" }], {}, n.ports);
+    const n = net({}, mock({ octocat: "missing" }));
+    const [f] = await checkUrls([{ url: "https://github.com/octocat/tool" }], {}, n.ports);
     expect(label(f!)).toBe("vampire/namespace-available");
     expect(f!.confidence).toBe(0.6);
     expect(f!.unverified).toBe(true);
-    expect(f!.evidence.githubOwner).toEqual({ name: "ghost-owner", status: "missing" });
+    expect(f!.evidence.githubOwner).toEqual({ name: "octocat", status: "missing" });
     expect(f!.candidates.map((c) => c.reasonCode)).toContain("http-404");
   });
 
   it("covers raw.githubusercontent.com and www.github.com", async () => {
     const calls: string[] = [];
-    const n = net({}, mock({ "ghost-owner": "missing" }, calls));
+    const n = net({}, mock({ octocat: "missing" }, calls));
     const found = await checkUrls(
       [
-        { url: "https://raw.githubusercontent.com/ghost-owner/tool/main/install.sh" },
-        { url: "https://www.github.com/ghost-owner/other" },
+        { url: "https://raw.githubusercontent.com/octocat/tool/main/install.sh" },
+        { url: "https://www.github.com/octocat/other" },
       ],
       {},
       n.ports,
@@ -70,22 +74,24 @@ describe("namespace-available in the classifier", () => {
       "vampire/namespace-available",
       "vampire/namespace-available",
     ]);
-    expect(calls).toEqual(["ghost-owner"]);
+    expect(calls).toEqual(["octocat"]);
   });
 
   it("an owner lookup that fails, is rate limited or answers 200 gives no candidate", async () => {
     for (const status of ["unknown", "exists"] as const) {
-      const n = net({}, mock({ "some-owner": status }));
-      const [f] = await checkUrls([{ url: "https://github.com/some-owner/tool" }], {}, n.ports);
+      const calls: string[] = [];
+      const n = net({}, mock({ octocat: status }, calls));
+      const [f] = await checkUrls([{ url: "https://github.com/octocat/tool" }], {}, n.ports);
       expect(label(f!)).toBe("ghost/http-404");
       expect(f!.evidence.githubOwner).toBeUndefined();
+      expect(calls).toEqual(["octocat"]);
     }
     const throwing: GitHubClient = {
       ...mock({}),
       ownerStatus: () => Promise.reject(new Error("boom")),
     };
     const [f] = await checkUrls(
-      [{ url: "https://github.com/some-owner/tool" }],
+      [{ url: "https://github.com/octocat/tool" }],
       {},
       net({}, throwing).ports,
     );
@@ -94,19 +100,19 @@ describe("namespace-available in the classifier", () => {
 
   it("lower-cases owners and looks each one up once per call", async () => {
     const calls: string[] = [];
-    const n = net({}, mock({ "ghost-owner": "missing" }, calls));
+    const n = net({}, mock({ octocat: "missing" }, calls));
     const found = await checkUrls(
       [
-        { url: "https://github.com/Ghost-Owner/a" },
-        { url: "https://github.com/ghost-owner/b" },
-        { url: "https://github.com/GHOST-OWNER/c#readme" },
+        { url: "https://github.com/OctoCat/a" },
+        { url: "https://github.com/octocat/b" },
+        { url: "https://github.com/OCTOCAT/c#readme" },
       ],
       {},
       n.ports,
     );
     expect(found.every((f) => f.reasonCode === "namespace-available")).toBe(true);
-    expect(found[0]!.evidence.githubOwner!.name).toBe("ghost-owner");
-    expect(calls).toEqual(["ghost-owner"]);
+    expect(found[0]!.evidence.githubOwner!.name).toBe("octocat");
+    expect(calls).toEqual(["octocat"]);
   });
 
   it("does not report a renamed owner whose link still answers through a redirect", async () => {
@@ -142,7 +148,7 @@ describe("namespace-available in the classifier", () => {
         { url: "https://github.com/features/actions" },
         { url: "https://github.com/orgs/acme" },
         { url: "https://github.com/-bad-/x" },
-        { url: "https://gitlab.com/ghost-owner/tool" },
+        { url: "https://gitlab.com/octocat/tool" },
       ],
       {},
       n.ports,
@@ -182,10 +188,10 @@ describe("namespace-available with the production GitHub client", () => {
   }
 
   it("a recorded 404 from GET /users gives the candidate, with one GET only", async () => {
-    reply("ghost-owner", "owner-404.json");
+    reply("octocat", "owner-404.json");
     const n = net({}, client());
     const found = await checkUrls(
-      [{ url: "https://github.com/Ghost-Owner/tool" }, { url: "https://github.com/ghost-owner/x" }],
+      [{ url: "https://github.com/OctoCat/tool" }, { url: "https://github.com/octocat/x" }],
       {},
       n.ports,
     );
@@ -221,21 +227,21 @@ describe("namespace-available with the production GitHub client", () => {
 
 describe("namespace-available wording", () => {
   it("says the name may be open to registration, that GitHub blocks reuse of some names, and that this was not verified", async () => {
-    const n = net({}, mock({ "ghost-owner": "missing" }));
-    const [f] = await checkUrls([{ url: "https://github.com/ghost-owner/tool" }], {}, n.ports);
+    const n = net({}, mock({ octocat: "missing" }));
+    const [f] = await checkUrls([{ url: "https://github.com/octocat/tool" }], {}, n.ports);
     const withOccurrence: Finding = {
       ...f!,
       occurrences: [
         {
-          url: "https://github.com/ghost-owner/tool",
-          rawUrl: "https://github.com/ghost-owner/tool",
-          canonicalUrl: "https://github.com/ghost-owner/tool",
+          url: "https://github.com/octocat/tool",
+          rawUrl: "https://github.com/octocat/tool",
+          canonicalUrl: "https://github.com/octocat/tool",
           fragment: undefined,
           file: "README.md",
           line: 1,
           col: 1,
-          byteRange: { start: 0, end: 35 },
-          nodeRange: { start: 0, end: 35 },
+          byteRange: { start: 0, end: 31 },
+          nodeRange: { start: 0, end: 31 },
           kind: "bare-url",
           linkText: "",
           linkedAt: undefined,
@@ -243,7 +249,7 @@ describe("namespace-available wording", () => {
       ],
     };
     for (const out of [formatMarkdown([withOccurrence]), formatSarif([withOccurrence])]) {
-      expect(out).toContain("ghost-owner");
+      expect(out).toContain("octocat");
       expect(out).toContain("may be open to registration");
       expect(out).toContain("GitHub blocks reuse of some names");
       expect(out).toContain("not verified");

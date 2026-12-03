@@ -202,20 +202,21 @@ describe("wording", () => {
   const FORBIDDEN = /invented|fabricated|hallucinat|fake/i;
 
   function sample(reasonCode: ReasonCode): Finding {
+    // GitHub itself holds octocat; here it only stands for a missing owner.
     return {
-      canonicalUrl: "https://github.com/ghost-owner/tool",
+      canonicalUrl: "https://github.com/octocat/tool",
       fragment: undefined,
       occurrences: [
         {
-          url: "https://github.com/ghost-owner/tool",
-          rawUrl: "https://github.com/ghost-owner/tool",
-          canonicalUrl: "https://github.com/ghost-owner/tool",
+          url: "https://github.com/octocat/tool",
+          rawUrl: "https://github.com/octocat/tool",
+          canonicalUrl: "https://github.com/octocat/tool",
           fragment: undefined,
           file: "README.md",
           line: 1,
           col: 1,
-          byteRange: { start: 0, end: 35 },
-          nodeRange: { start: 0, end: 35 },
+          byteRange: { start: 0, end: 31 },
+          nodeRange: { start: 0, end: 31 },
           kind: "code-command",
           linkText: "",
           linkedAt: undefined,
@@ -229,7 +230,7 @@ describe("wording", () => {
       evidence: {
         httpStatus: 404,
         archiveHistory: "never-captured",
-        githubOwner: { name: "ghost-owner", status: "missing" },
+        githubOwner: { name: "octocat", status: "missing" },
         reference: {
           source: "links.lock",
           recordedAt: "2025-06-01",
@@ -240,7 +241,7 @@ describe("wording", () => {
       },
       fixes: [
         {
-          url: "https://web.archive.org/web/2019/https://github.com/ghost-owner/tool",
+          url: "https://web.archive.org/web/2019/https://github.com/octocat/tool",
           confidence: 0.9,
           source: "snapshot-pin",
           autoApply: false,
@@ -261,7 +262,7 @@ describe("wording", () => {
       formatPatch(
         findings,
         {},
-        new Map([["README.md", Buffer.from("https://github.com/ghost-owner/tool\n")]]),
+        new Map([["README.md", Buffer.from("https://github.com/octocat/tool\n")]]),
       ),
       ...findings.flatMap(findingNotes),
       ...Object.values(RULE_HELP),
