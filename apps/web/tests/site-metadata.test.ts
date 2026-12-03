@@ -42,20 +42,17 @@ describe("app/icon.svg", () => {
     expect(existsSync(join(APP, "app/favicon.ico"))).toBe(false);
   });
 
-  it("is a 24 × 24 glyph drawn with round 2 px-style strokes in the theme colours", () => {
+  it("is the 24 × 24 pixel lantern on the ground, drawn with crisp edges", () => {
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 24 24"/);
-    expect(svg).toContain('stroke-linecap="round"');
-    expect(svg).toContain('stroke-linejoin="round"');
-    const colours = [...svg.matchAll(/#[0-9A-Fa-f]{6}/g)].map((m) => m[0].toUpperCase());
-    expect(colours.length).toBeGreaterThan(0);
-    const allowed = ["ground", "ghost", "ink"].map((n) => token(n)?.toUpperCase());
-    for (const c of colours) expect(allowed).toContain(c);
+    expect(svg).toContain('shape-rendering="crispEdges"');
+    expect(svg).toContain(`<rect width="24" height="24" fill="${token("ground")}"/>`);
+    expect(svg).not.toContain("stroke");
   });
 
-  it("stays readable at 16 px: strokes at least 2 units of 24, so at least 1.33 px", () => {
-    const widths = [...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
-    expect(widths.length).toBeGreaterThan(0);
-    for (const w of widths) expect(w).toBeGreaterThanOrEqual(2);
+  it("is shown at a whole multiple of its grid, so the pixels stay sharp", () => {
+    expect(svg).toMatch(/width="48" height="48"/);
+    // Every path is made of whole-pixel rectangles.
+    for (const m of svg.matchAll(/ d="([^"]*)"/g)) expect(m[1]).toMatch(/^(?:M\d+ \d+h\d+v1h-\d+z)+$/);
   });
 
   it("holds nothing the content security policy would block, and the policy allows it", () => {

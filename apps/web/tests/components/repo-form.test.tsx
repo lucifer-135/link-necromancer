@@ -125,7 +125,7 @@ describe("Try it on", () => {
 
   it("keeps Scan the only filled button: the repository button is quiet", () => {
     const buttons = [...form(true).matchAll(/<button[^>]*>/g)].map((m) => m[0]);
-    const filled = buttons.filter((b) => /\bbg-ink\b/.test(b));
+    const filled = buttons.filter((b) => /\bbg-lamp\b/.test(b));
     expect(filled).toHaveLength(1);
     expect(filled[0]).toContain('type="submit"');
   });
@@ -143,7 +143,7 @@ describe("Try it on", () => {
     expect(html).toContain(`href="${DEMO}"`);
     expect(html).toContain(SCANS_OFF);
     expect(html).not.toMatch(/NECRO_SERVER_SECRET|GITHUB_TOKEN/);
-    expect(html).not.toMatch(/\bbg-ink\b/);
+    expect(html).not.toMatch(/\bbg-lamp\b/);
   });
 
   it("shows no Try it on line when no demo link is given", () => {

@@ -18,15 +18,15 @@ export function CensusTotals({ census }: { census: CensusView }) {
   ];
   const day = formatLongDate(new Date(`${census.date}T00:00:00Z`));
   return (
-    <section aria-labelledby="census-heading" className="flex flex-col gap-6">
-      <h2 id="census-heading" className="text-xl text-ink">
+    <section aria-labelledby="census-heading" className="plate -mx-4 flex flex-col gap-6 px-4 py-6">
+      <h2 id="census-heading" className="font-display text-px48 text-ink">
         Links in popular repositories
       </h2>
       <dl className="grid grid-cols-2 gap-x-8 gap-y-6 md:grid-cols-4">
         {totals.map((t) => (
           <div key={t.label} className="flex flex-col-reverse gap-1">
             <dt className="text-sm text-muted">{t.label}</dt>
-            <dd className="text-2xl font-semibold text-ink tabular-nums">{count(t.value)}</dd>
+            <dd className="font-display text-px48 text-ink tabular-nums">{count(t.value)}</dd>
           </div>
         ))}
       </dl>

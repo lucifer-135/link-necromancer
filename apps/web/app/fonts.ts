@@ -2,35 +2,41 @@
  * Self-hosted fonts (design, Fonts). Latin-subset woff2 files under the SIL
  * Open Font License 1.1; the licence texts sit beside them in `app/fonts/`.
  *
- * - Source Serif 4: quoted page text, the comparison sentence, the landing line.
- * - IBM Plex Sans: the tool's own text.
+ * - Jacquard 24: the logo name, the headline, section headings, big numbers
+ *   and verdict names, always at a multiple of 24 px, never bold.
+ * - Atkinson Hyperlegible: all other text of the tool.
+ * - IM Fell Double Pica: only the wall and the inscription of years.
  *
+ * The archived page uses the browser's own default serif, so it needs no file.
  * Each family exposes a CSS variable; the root layout adds `fontVariables` to
- * <html> and the `--font-serif` / `--font-sans` theme tokens read them.
+ * <html> and the theme tokens in globals.css read them.
  */
 
 import localFont from "next/font/local";
 
-export const sourceSerif = localFont({
-  src: [
-    { path: "./fonts/SourceSerif4-Regular.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/SourceSerif4-Italic.woff2", weight: "400", style: "italic" },
-    { path: "./fonts/SourceSerif4-SemiBold.woff2", weight: "600", style: "normal" },
-  ],
-  variable: "--font-source-serif",
+export const jacquard = localFont({
+  src: [{ path: "./fonts/Jacquard24-Regular.woff2", weight: "400", style: "normal" }],
+  variable: "--font-jacquard",
   display: "swap",
-  fallback: ["ui-serif", "Georgia", "Times New Roman", "serif"],
+  fallback: ["ui-serif", "Georgia", "serif"],
 });
 
-export const plexSans = localFont({
+export const atkinson = localFont({
   src: [
-    { path: "./fonts/IBMPlexSans-Regular.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/IBMPlexSans-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/AtkinsonHyperlegible-Regular.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/AtkinsonHyperlegible-Bold.woff2", weight: "700", style: "normal" },
   ],
-  variable: "--font-plex-sans",
+  variable: "--font-atkinson",
   display: "swap",
   fallback: ["ui-sans-serif", "system-ui", "Segoe UI", "Roboto", "sans-serif"],
 });
 
-/** Class names that define both font variables; put them on <html>. */
-export const fontVariables = `${sourceSerif.variable} ${plexSans.variable}`;
+export const fell = localFont({
+  src: [{ path: "./fonts/IMFellDoublePica-Regular.woff2", weight: "400", style: "normal" }],
+  variable: "--font-im-fell",
+  display: "swap",
+  fallback: ["Georgia", "Times New Roman", "serif"],
+});
+
+/** Class names that define every font variable; put them on <html>. */
+export const fontVariables = `${jacquard.variable} ${atkinson.variable} ${fell.variable}`;

@@ -10,26 +10,26 @@
 @theme {
   --color-*: initial;
 
-  /*
-   * Surfaces: the colour of a visited link (#551A8B) taken down into night,
-   * with a panel and a raised step of the same hue.
-   */
-  --color-ground: #1B1030;
-  --color-panel: #231739;
-  --color-raised: #2E2147;
-  --color-gone-bg: #33241E;
-  --color-new-bg: #17213F;
+  /* Surfaces: a warm near-black ground in front of the wall, a solid field and a raised step. */
+  --color-ground: #100B09;
+  --color-panel: #1B130E;
+  --color-raised: #2A1E16;
+  --color-gone-bg: #2E1D15;
+  --color-new-bg: #132034;
 
-  /* Text and lines on the night surfaces */
-  --color-ink: #EEEAF4;
-  --color-muted: #B9B0CB;
+  /* Text and lines on the dark surfaces */
+  --color-ink: #F5ECDC;
+  --color-muted: #C9B79C;
   --color-then: #E8D5AE;
   --color-gone: #BFA884;
   --color-cold: #A3C6EA;
-  --color-rule: #8A7BA6;
-  --color-focus: #F4F4F4;
-  /* Links on the night ground: a light tint of the browser's link blue */
+  --color-rule: #7F6A4C;
+  /* The lantern's colour: the one filled button, the headline's underline, the wipe handle and every focus ring */
+  --color-lamp: #F6B948;
+  /* Links on the dark ground */
   --color-link-night: #B3BEFF;
+  /* The wall's lines: decoration behind the page, never text to read */
+  --color-wall: #6A5640;
 
   /* The white page: an archived page as it was, with the browser's own link blue */
   --color-paper: #FFFFFF;
@@ -40,12 +40,12 @@
   --color-link: #0000EE;
 
   /* Verdicts: each colour is used only for its own verdict */
-  --color-vampire: #FF7A7A;
-  --color-ghost: #BCC8DA;
-  --color-zombie: #9FD46E;
-  --color-wanderer: #82B6FF;
+  --color-vampire: #FF6B4E;
+  --color-ghost: #EDE3D0;
+  --color-zombie: #A8CC5A;
+  --color-wanderer: #9FC0E8;
   --color-alive: #F2C14E;
-  --color-unknown: #BBB0CC;
+  --color-unknown: #A89880;
 
   /* Type scale, 16 px root */
   --text-*: initial;
@@ -73,6 +73,16 @@
   --text-display: 4.5rem;
   --text-display--line-height: 1.05;
 
+  /* Jacquard 24 sizes: whole multiples of 24 px, lines close together */
+  --text-px24: 1.5rem;
+  --text-px24--line-height: 1.1;
+  --text-px48: 3rem;
+  --text-px48--line-height: 1;
+  --text-px72: 4.5rem;
+  --text-px72--line-height: 1;
+  --text-px96: 6rem;
+  --text-px96--line-height: 1;
+
   /* Quoted page text: at most 68 characters per line (max-w-quote) */
   --container-quote: 68ch;
 
@@ -89,7 +99,7 @@
 
   /* 2 px focus outline with a 2 px gap of the surface behind it */
   :focus-visible {
-    outline: 2px solid var(--color-focus);
+    outline: 2px solid var(--color-lamp);
     outline-offset: 2px;
   }
 }
@@ -113,7 +123,7 @@
   --run-line: var(--color-paper-muted);
 }
 
-/* On white paper the pale focus ring would vanish */
+/* On white paper the lamp focus ring is too light */
 .on-paper :focus-visible {
   outline-color: var(--color-paper-ink);
 }

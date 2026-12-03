@@ -35,8 +35,25 @@ describe("the page stays flat and plain", () => {
     expect(FILES.length).toBeGreaterThan(20);
   });
 
-  it("uses no gradients, glows or shadows", () => {
-    expect(offenders(/gradient|glow|shadow|backdrop-blur|\bblur(?:-|\b)/gi)).toEqual([]);
+  // One light source per page: only app/lantern.css, which draws the lantern's light, may use a gradient.
+  const LIGHT_FILE = join(webDir, "app", "lantern.css");
+
+  it("draws the light in one file that exists", () => {
+    expect(FILES).toContain(LIGHT_FILE);
+    expect(code(LIGHT_FILE)).toMatch(/radial-gradient/);
+  });
+
+  it("uses no gradients or glows outside the file that draws the light", () => {
+    const others = FILES.filter((f) => f !== LIGHT_FILE);
+    const hits = others.flatMap((f) => {
+      const found = [...code(f).matchAll(/gradient|glow/gi)].map((m) => m[0]);
+      return found.length > 0 ? [`${relative(webDir, f)}: ${found.join(", ")}`] : [];
+    });
+    expect(hits).toEqual([]);
+  });
+
+  it("uses no shadows or blur anywhere, the light included", () => {
+    expect(offenders(/shadow|backdrop-blur|\bblur(?:-|\b)/gi)).toEqual([]);
   });
 
   it("sets no label in capitals, no italic and no letter spacing", () => {

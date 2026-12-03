@@ -31,7 +31,7 @@ function Count({ k, n }: { k: CounterKey; n: number }) {
   const verdict = k === "unchecked" ? "unknown" : k === "pending" ? undefined : k;
   const tone = verdict === undefined ? "text-ink" : LARGE.has(k) ? VERDICT_TEXT[verdict] : "text-ink";
   return (
-    <span className={`${LARGE.has(k) ? "text-2xl font-semibold" : "text-sm"} tabular-nums ${tone}`}>{n.toLocaleString("en-US")}</span>
+    <span className={`${LARGE.has(k) ? "font-display text-px48" : "text-sm"} tabular-nums ${tone}`}>{n.toLocaleString("en-US")}</span>
   );
 }
 export interface CounterBarProps {

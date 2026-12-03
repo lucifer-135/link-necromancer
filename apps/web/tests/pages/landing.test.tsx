@@ -94,17 +94,47 @@ describe("landing page /", () => {
     expect(html.match(/<h1/g)?.length).toBe(1);
   });
 
-  it("underlines the whole headline like a link, thick, in the link colour", async () => {
+  it("sets the headline in Jacquard 24 on one line where it fits, else two close lines, each underlined in the lamp colour", async () => {
     const html = await landing();
     const h1 = /<h1 class="([^"]*)"/.exec(html)?.[1] ?? "";
-    for (const c of ["underline", "decoration-link-night", "font-semibold", "text-display"]) expect(h1.split(" ")).toContain(c);
+    const classes = h1.split(" ");
+    for (const c of ["underline", "decoration-lamp", "font-display", "text-px72", "max-md:text-px48", "text-balance", "leading-none"]) expect(classes).toContain(c);
     expect(h1).toMatch(/decoration-\[?\d/);
+    expect(h1).not.toMatch(/font-(?:semibold|bold)|tracking-/);
+    // An underline drawn by text-decoration follows each line box, so a wrapped headline gets one line under each line.
+    expect(h1).not.toMatch(/\bblock\b|border-b/);
   });
 
-  it("shows the product name with the vampire glyph in the header", async () => {
+  it("stands the page in front of the wall, with one light and the figure", async () => {
+    const html = await landing();
+    const wall = /<div[^>]*class="wall[^"]*"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(wall).toContain('aria-hidden="true"');
+    expect(wall).toContain('inert=""');
+    expect(html.match(/class="lantern-dark/g)).toHaveLength(1);
+    expect(html).toMatch(/<div[^>]*class="lantern-dark[^"]*"[^>]*data-mode="landing"/);
+    expect(html.match(/class="figure-pos/g)).toHaveLength(4);
+    const figure = /<svg[^>]*class="lantern-figure[^"]*"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(figure).toContain('aria-hidden="true"');
+    // The wall comes before the page's text and is outside the reading order: no link or button in it.
+    const wallEnd = html.indexOf("</div>", html.indexOf('class="wall'));
+    expect(html.slice(html.indexOf('class="wall'), wallEnd)).not.toMatch(/<a |<button/);
+    expect(html.indexOf('class="wall')).toBeLessThan(html.indexOf("<header"));
+  });
+
+  it("puts a solid plate behind the headline, the form and every section", async () => {
+    const html = await landing();
+    const h1Wrap = html.slice(0, html.indexOf("<h1"));
+    expect(h1Wrap.slice(h1Wrap.lastIndexOf("<div"))).toMatch(/\bplate\b/);
+    for (const id of ["verdicts-heading", "repair-heading", "surfaces-heading"]) {
+      expect(html, id).toMatch(new RegExp(`<section aria-labelledby="${id}" class="[^"]*\\bplate\\b`));
+    }
+  });
+
+  it("shows the product name in Jacquard 24 beside the lantern in the header", async () => {
     const html = await landing();
     const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
-    expect(header).toMatch(/<svg[^>]*class="[^"]*text-vampire[^"]*"[^>]*aria-hidden="true"/);
+    expect(header).toMatch(/<svg[^>]*data-icon="lantern"[^>]*aria-hidden="true"/);
+    expect(header).toMatch(/<p class="[^"]*font-display[^"]*text-px24[^"]*"/);
     expect(header).toContain(">Link Necromancer<");
   });
 
@@ -155,7 +185,8 @@ describe("landing page /", () => {
     };
     order(section, ["Vampire", "Ghost", "Zombie", "Wanderer"]);
     for (const [verdict, sentence] of Object.entries(sentences)) {
-      expect(section).toMatch(new RegExp(`<svg[^>]*width="(4[0-9]|5[0-9])"[^>]*class="[^"]*text-${verdict}`));
+      expect(section).toMatch(/<svg[^>]*width="48"/);
+      expect(section).toMatch(new RegExp(`<span class="[^"]*text-${verdict}[^"]*">${verdict[0].toUpperCase()}`));
       expect(section.replace(/<[^>]+>/g, "")).toContain(sentence);
     }
     expect(section).not.toMatch(/text-(alive|unknown)/);
@@ -237,7 +268,7 @@ describe("landing page /", () => {
 
   it("has one filled button, Scan, when scans are on, and none when they are off", async () => {
     scansOn();
-    const filled = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => /\bbg-ink\b/.test(b));
+    const filled = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => /\bbg-lamp\b/.test(b));
     const on = filled(await landing());
     expect(on).toHaveLength(1);
     expect(on[0]).toContain('type="submit"');
@@ -306,6 +337,7 @@ describe("landing page /", () => {
 
   it("keeps the page flat and plain: no gradients, shadows, capitals labels, arrows, joining dots or emoji", async () => {
     const html = await landing();
+    // The one light is drawn by app/lantern.css; the markup itself carries no gradient or glow.
     expect(html).not.toMatch(/gradient|shadow|glow|blur|uppercase|tracking-/i);
     expect(text(html)).not.toMatch(/[→←↗·•]|->/);
     expect(text(html)).not.toMatch(/\p{Extended_Pictographic}/u);

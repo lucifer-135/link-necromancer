@@ -27,9 +27,9 @@ function Grip({ className }: { className: string }) {
     <span
       data-decor
       aria-hidden="true"
-      className={`flex size-11 items-center justify-center rounded-full border-2 border-paper bg-link peer-focus-visible:border-paper-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${className}`}
+      className={`flex size-11 items-center justify-center rounded-full border-2 border-ground bg-lamp peer-focus-visible:border-paper-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-lamp ${className}`}
     >
-      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-paper max-md:rotate-90">
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-ground max-md:rotate-90">
         <path d="M6 3v10M10 3v10" />
       </svg>
     </span>
@@ -88,7 +88,7 @@ export function TimeWipe({ story }: { story: WipeStory }) {
   const style = inline ? ({ "--cut": `${value}%` } as CSSProperties) : undefined;
 
   return (
-    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-4">
+    <section aria-labelledby={headingId} className="plate -mx-4 flex min-w-0 flex-col gap-4 px-4 py-4">
       <div className="flex flex-col gap-1">
         <h2 id={headingId} className="text-lg text-ink">
           {story.heading}
@@ -114,7 +114,7 @@ export function TimeWipe({ story }: { story: WipeStory }) {
               <span
                 data-decor
                 aria-hidden="true"
-                className="hidden w-1/2 items-start justify-end px-10 py-9 text-right text-display-sm font-semibold text-paper-muted md:flex"
+                className="hidden w-1/2 items-start justify-end px-10 py-9 text-right font-display text-px48 text-paper-muted md:flex"
               >
                 {story.then.archivedOn}
               </span>
@@ -130,7 +130,7 @@ export function TimeWipe({ story }: { story: WipeStory }) {
               <span
                 data-decor
                 aria-hidden="true"
-                className="hidden w-1/2 items-start px-10 py-9 text-display-sm font-semibold text-muted md:flex"
+                className="hidden w-1/2 items-start px-10 py-9 font-display text-px48 text-muted md:flex"
               >
                 {story.now.checkedOn}
               </span>
@@ -146,13 +146,13 @@ export function TimeWipe({ story }: { story: WipeStory }) {
           <span
             data-decor
             aria-hidden="true"
-            className="pointer-events-none absolute z-10 bg-link max-md:inset-x-0 max-md:top-[var(--cut)] max-md:h-0.5 max-md:-translate-y-1/2 md:inset-y-0 md:left-[var(--cut)] md:w-0.5 md:-translate-x-1/2"
+            className="pointer-events-none absolute z-10 bg-lamp max-md:inset-x-0 max-md:top-[var(--cut)] max-md:h-0.5 max-md:-translate-y-1/2 md:inset-y-0 md:left-[var(--cut)] md:w-0.5 md:-translate-x-1/2"
           />
         </div>
 
         <div className="relative h-14 md:h-10" data-decor aria-hidden="true">
           <span className="absolute inset-x-0 top-1/2 h-px bg-rule" />
-          <span className="absolute top-1/2 left-[var(--cut)] h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-link-night max-md:hidden" />
+          <span className="absolute top-1/2 left-[var(--cut)] h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-lamp max-md:hidden" />
         </div>
 
         <ol id={scaleId} aria-label="Dates in this link's life" className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted tabular-nums">

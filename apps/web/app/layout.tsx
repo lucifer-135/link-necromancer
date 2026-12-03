@@ -8,13 +8,13 @@ export const metadata: Metadata = SITE_METADATA;
 
 export const viewport: Viewport = {
   colorScheme: "dark",
-  themeColor: "#1B1030",
+  themeColor: "#100B09",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" className={fontVariables}>
-      <body className="min-h-dvh bg-ground font-sans text-base text-ink antialiased">{children}</body>
+      <body className="min-h-dvh font-sans text-base text-ink antialiased">{children}</body>
     </html>
   );
 }

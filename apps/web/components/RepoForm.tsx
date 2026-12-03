@@ -11,6 +11,7 @@
  */
 
 import { useRouter } from "next/navigation";
+import { SCAN_START_EVENT } from "./lantern/LanternScene";
 import { useId, useState, type FormEvent } from "react";
 import { HttpError } from "../lib/http/errors";
 import { formatRepoUrl, parseRepoName, parseRepoUrl } from "../lib/repo-url";
@@ -87,7 +88,7 @@ export function RepoFormView({ value, error, scansEnabled, message, tryRepo, dem
           disabled={!scansEnabled}
           aria-describedby={scansEnabled ? undefined : offId}
           className={`min-h-11 rounded-control px-6 font-semibold ${
-            scansEnabled ? "bg-ink text-ground hover:bg-focus" : "cursor-not-allowed border border-rule bg-panel text-muted"
+            scansEnabled ? "bg-lamp text-ground hover:bg-then" : "cursor-not-allowed border border-rule bg-panel text-muted"
           }`}
         >
           Scan
@@ -136,13 +137,18 @@ export interface RepoFormProps {
 
 export function RepoForm({ scansEnabled, message, tryRepo, demoHref, defaultValue = "" }: RepoFormProps) {
   const router = useRouter();
+  // The figure on the landing page is gone once a scan starts.
+  const startScan = (path: string) => {
+    window.dispatchEvent(new Event(SCAN_START_EVENT));
+    router.push(path);
+  };
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState<string | undefined>();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!scansEnabled) return;
-    const result = submitRepoUrl(value, (path) => router.push(path));
+    const result = submitRepoUrl(value, startScan);
     setError(result.ok ? undefined : result.message);
   }
 
@@ -151,7 +157,7 @@ export function RepoForm({ scansEnabled, message, tryRepo, demoHref, defaultValu
     const url = repoUrlFor(name);
     setValue(url);
     setError(undefined);
-    submitRepoUrl(url, (path) => router.push(path));
+    submitRepoUrl(url, startScan);
   }
 
   return (

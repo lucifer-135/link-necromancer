@@ -6,6 +6,8 @@
  */
 
 import type { Metadata } from "next";
+import { LanternScene } from "../../../../components/lantern/LanternScene";
+import { Wall } from "../../../../components/lantern/Wall";
 import { ScanScreen } from "../../../../components/ScanScreen";
 import savedScan from "../../../../demo/saved-scan.json";
 import { formatRepoUrl, parseRepoUrl, type RepoRef } from "../../../../lib/repo-url";
@@ -71,7 +73,10 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
     isDemoRepo(ref.owner, ref.repo, process.env.NEXT_PUBLIC_DEMO_REPO) || isDemoRepo(ref.owner, ref.repo, `${SAVED_REPO.owner}/${SAVED_REPO.repo}`);
 
   return (
-    <ScanScreen
+    <>
+      <Wall />
+      <LanternScene mode="reading" />
+      <ScanScreen
       owner={ref.owner}
       repo={ref.repo}
       scansEnabled={config.ok}
@@ -79,6 +84,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
       demo={demo}
       demoPath={DEMO_PATH}
       initialSearch={searchString(await searchParams)}
-    />
+      />
+    </>
   );
 }

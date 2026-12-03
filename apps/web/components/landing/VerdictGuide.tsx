@@ -15,8 +15,8 @@ const VERDICTS: readonly { verdict: Verdict; word: string; colour: string; sente
 ];
 export function VerdictGuide() {
   return (
-    <section aria-labelledby="verdicts-heading" className="flex flex-col gap-6">
-      <h2 id="verdicts-heading" className="text-xl text-ink">
+    <section aria-labelledby="verdicts-heading" className="plate -mx-4 flex flex-col gap-6 px-4 py-6">
+      <h2 id="verdicts-heading" className="font-display text-px48 text-ink">
         What happened to the page
       </h2>
       <ul className="flex flex-col">
@@ -26,7 +26,7 @@ export function VerdictGuide() {
             className="grid grid-cols-[3rem_1fr] items-start gap-x-4 gap-y-1 border-t border-rule py-5 md:grid-cols-[3.5rem_10rem_1fr] md:items-center md:gap-x-6"
           >
             <VerdictIcon verdict={v.verdict} size={48} className={`row-span-2 md:row-span-1 ${v.colour}`} />
-            <span className={`text-lg ${v.colour}`}>{v.word}</span>
+            <span className={`font-display text-px24 ${v.colour}`}>{v.word}</span>
             <p className="max-w-quote text-base text-ink">{v.sentence}</p>
           </li>
         ))}

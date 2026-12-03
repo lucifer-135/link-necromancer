@@ -1,0 +1,123 @@
+/*
+ * The wall, the figure and the lantern's light (design, The wall, the light
+ * and the figure). This is the one file that draws a light: each page has
+ * one light source, and nothing else glows. tests/theme.test.ts reads it.
+ *
+ * Stacking: the wall (-3), the figure (-2) and the dark layer with its hole
+ * of light (-1) sit under the page's own blocks, which paint after them in
+ * the root stacking context. The page's text sits on solid plates, so it
+ * reads the same with the light anywhere or nowhere. No ancestor of the
+ * figure may form a stacking context.
+ */
+
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: -3;
+  overflow: hidden;
+  padding: 0.5rem 0.75rem;
+  color: var(--color-wall);
+  font-family: var(--font-fell);
+  line-height: 1.45;
+  text-align: justify;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wall-line {
+  margin-right: 0.85em;
+  font-size: 1rem;
+}
+
+.wall-line[data-size="1"] {
+  font-size: 1.25rem;
+}
+
+.wall-line[data-size="2"] {
+  font-size: 1.625rem;
+}
+
+/* The figure: the ground itself standing in front of the wall, seen only where words are missing. */
+.lantern-figure {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.figure-pos {
+  fill: var(--color-ground);
+  opacity: 0;
+}
+
+.figure-pos[data-current] {
+  opacity: 1;
+}
+
+.lantern-figure[data-gone] .figure-pos {
+  opacity: 0;
+}
+
+/*
+ * The dark layer: 400vmax square, its centre on the light point, moved only
+ * by transform. Clear in the middle, nearly the ground at the edge.
+ */
+.lantern-dark {
+  --light-x: 74vw;
+  --light-y: 26vh;
+  position: fixed;
+  z-index: -1;
+  left: -200vmax;
+  top: -200vmax;
+  width: 400vmax;
+  height: 400vmax;
+  pointer-events: none;
+  transform: translate3d(var(--light-x), var(--light-y), 0);
+  will-change: transform;
+  background: radial-gradient(circle at center, rgb(16 11 9 / 0) 0, rgb(16 11 9 / 0.5) 9rem, rgb(16 11 9 / 0.95) 17rem);
+}
+
+/* The scan page is for reading: a much darker wall and a soft, still light. */
+.lantern-dark[data-mode="reading"] {
+  --light-x: 80vw;
+  --light-y: 14vh;
+  background: radial-gradient(circle at center, rgb(16 11 9 / 0.72) 0, rgb(16 11 9 / 0.97) 34rem);
+}
+
+/* The warm tint of the flame, faint; it carries the flicker. */
+.lantern-tint {
+  position: absolute;
+  inset: 0;
+  will-change: opacity;
+  background: radial-gradient(circle at center, rgb(246 185 72 / 0.12) 0, rgb(246 185 72 / 0) 15rem);
+}
+
+.lantern-dark[data-mode="reading"] .lantern-tint {
+  background: radial-gradient(circle at center, rgb(246 185 72 / 0.05) 0, rgb(246 185 72 / 0) 30rem);
+}
+
+/* The solid plates behind the page's text. */
+.plate {
+  background-color: var(--color-ground);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lantern-dark[data-mode="landing"] .lantern-tint {
+    animation: lantern-flicker 3.7s ease-in-out infinite;
+  }
+
+  .lantern-flicker {
+    animation: lantern-flicker 1.3s ease-in-out infinite;
+  }
+}
+
+@keyframes lantern-flicker {
+  0%, 100% { opacity: 1; }
+  28% { opacity: 0.9; }
+  52% { opacity: 0.97; }
+  76% { opacity: 0.86; }
+}

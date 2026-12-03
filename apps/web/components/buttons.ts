@@ -4,8 +4,8 @@
  * button is quiet: an outline and no fill. All are at least 44 px high.
  */
 
-/** The one filled button of a screen. Ground text on ink passes 4.5:1. */
-export const PRIMARY_BUTTON = "min-h-11 rounded-control bg-ink px-4 text-sm font-semibold text-ground hover:bg-focus";
+/** The one filled button of a screen, in the lamp colour. Ground text on lamp passes 4.5:1. */
+export const PRIMARY_BUTTON = "min-h-11 rounded-control bg-lamp px-4 text-sm font-semibold text-ground hover:bg-then";
 
 /** Every other button. */
 export const QUIET_BUTTON = "min-h-11 rounded-control border border-rule px-4 text-sm text-ink hover:bg-raised";

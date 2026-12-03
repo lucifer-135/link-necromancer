@@ -39,7 +39,7 @@ apps/web/
   instrumentation.ts            startup warning when scans are off
   app/
     layout.tsx  globals.css  theme.css (Tailwind @theme tokens)  fonts.ts (next/font/local)
-    fonts/                      SourceSerif4 and IBMPlexSans woff2 (Latin subset) + OFL licence texts
+    fonts/                      Jacquard24, AtkinsonHyperlegible, IMFellDoublePica woff2 (Latin subset) + OFL licence texts
     page.tsx                    landing: name, pitch, RepoForm, then the featured saved comparison
     scan/[owner]/[repo]/page.tsx
     api/plan/route.ts  api/check/route.ts  api/seance/route.ts   thin wiring only
@@ -495,61 +495,72 @@ Behaviour once the core exports exist (names to be reconciled with that spec; se
 
 ### Principles
 
-The mood comes from the content. The page as it was is white paper in the serif face, black text and browser-blue links. What is there now is the dark ground in the sans face. The landing page and the scan page say this the same way: on the landing page as the wipe, on the scan page as the then side beside the now side of every comparison. Text that no longer exists fades once. Typography carries the design: sans is the tool speaking, serif is only for words a page said. Colour is flat. There are no tombstones, gravestones, graves, candles or cemetery scenery, no glow, neon, gradients, card shadows, floating cards or textures, no all-caps labels, no italic and no coloured single word in a heading, and no arrow in a button's text. Every styled element has a function:
+The visitor stands in the dark in front of a wall. The wall is covered with the last words of dead pages; the pointer is a lantern; on the landing page something stands between the visitor and the wall and is seen only because words are missing where it stands. Everything the tool says sits on solid ground in front of that wall, so every fact reads without the light. The page as it was is white paper in the serif face, black text and browser-blue links: the brightest thing in the app, because it came back. What is there now is the dark ground in the sans face. Typography carries the facts: sans is the tool speaking, serif is only for words a page said (the archived text, the wall's lines, the inscription). Each page has one light source, the lantern's light, and nothing else glows. There are no coffins, crosses or cemetery scenery, no shadows, blur, floating cards or textures, no all-caps labels, no italic and no coloured single word in a heading, and no arrow in a button's text. Every styled element has a function:
 
 | Element | Function |
 |---|---|
+| The wall (`components/lantern/Wall.tsx`) | Decoration: what dead pages said; hidden from assistive technology |
+| The dark layer with one hole of warm light (`app/lantern.css`) | The visitor's lantern; on the scan page, a still, soft light |
+| The figure (landing, `components/lantern/Figure.tsx`) | Something comes closer while you look elsewhere; seen only as missing words |
+| Solid `ground` plates behind text | Text stays readable wherever the light falls |
 | White paper side (`paper`, serif, `on-paper`) | The page as it was when it was linked (comparison) |
 | Dark side (`ground`, sans) | What is there now (comparison) |
 | Fading text (`then` → `gone` on the dark ground, `paper-ink` → `paper-muted` on paper; dashed underline) | Text that is no longer on the page |
 | Cold text on `new-bg` (solid underline) | Text that took its place |
-| Cold headline on the now side | Statement of what replaced a missing page |
+| Inscription of years (IM Fell Double Pica) | When a dead link was linked and last seen or checked |
 | Date line | Proven moments in the link's life |
 | Verdict icon + word, in the verdict colour | Verdict |
+| Skull beside "Runs code" | The link runs code |
 | Large numbers on the vampire, ghost and zombie counters | The verdicts that need action |
-| The one filled `ink` button (Scan on the landing page, Export on the scan page) | The one thing to do on this screen; every other button is an outline |
+| The one filled `lamp` button (Scan on the landing page, Export on the scan page) | The one thing to do on this screen; every other button is an outline |
+| Lantern mark in the header, flame flickering while a scan runs | The product; a scan is running |
 | Thin progress bar in the header | Share of targets decided |
 | Steps list with a state word | What a starting scan is doing, from state the page has |
 | White paper layer (landing) | The archived page as it was |
 | Dark layer (landing) | The same address today |
-| Blue handle and date scale (landing) | Where then ends and now begins; the moments it spans |
-| Headline underline in the link colour (landing) | The pitch reads as a link |
+| `lamp` handle and date scale (landing) | Where then ends and now begins; the moments it spans |
+| Headline underline in `lamp` (landing) | The pitch reads as a link |
 
 ### Fonts (`app/fonts.ts`)
 
 Bundled with `next/font/local` (part of Next.js) from woff2 files in `app/fonts/`, Latin subset, `display: 'swap'`, with the SIL Open Font License texts committed beside them:
 
-- **Source Serif 4** (OFL 1.1), 400, 400 italic, 600: quoted page text, the comparison sentence, the landing line.
-- **IBM Plex Sans** (OFL 1.1), 400, 600: the tool's own text.
+- **Jacquard 24** (OFL 1.1), 400: the logo name, the headline, section headings, the big numbers and verdict names at 24 px and above. Only at `text-px24`, `text-px48`, `text-px72` or `text-px96`, never bold, never letter-spaced (`tests/fonts.test.ts` checks every `font-display` class list).
+- **Atkinson Hyperlegible** (OFL 1.1), 400, 700: all other text of the tool, including the comparison sentence.
+- **IM Fell Double Pica** (OFL 1.1), 400: only the wall and the inscription (`font-fell`).
+- The archived page (the then side and the landing's white layer) uses `font-serif`, the browser's default `"Times New Roman", Times, serif`, like a page without a style sheet.
 - System monospace stack `ui-monospace, "SF Mono", Menlo, Consolas, monospace` for URLs, `file:line`, reason codes and commit ids.
 
 Total font payload stays under 200 KB. Numbers use `tabular-nums`; URLs use `overflow-wrap: anywhere`.
 
 ### Colour tokens (`app/theme.css`)
 
-WCAG 2.x contrast ratios computed for this spec; `tests/theme.test.ts` recomputes them from `theme.css`. The surfaces are the visited-link purple `#551A8B` taken down into night (hue within 12° of it, luminance under 0.04).
+WCAG 2.x contrast ratios computed for this spec; `tests/theme.test.ts` recomputes them from `theme.css`. The surfaces are a warm near-black.
 
 | Token | Hex | Use | on `ground` | on `panel` | on `raised` | on `gone-bg` | on `new-bg` |
 |---|---|---|---|---|---|---|---|
-| `ground` | `#1B1030` | Page background, the landing's now layer | — | — | — | — | — |
-| `panel` | `#231739` | Ledger and comparison surface | — | — | — | — | — |
-| `raised` | `#2E2147` | Menus, sheets, selected row | — | — | — | — | — |
-| `gone-bg` | `#33241E` | Background of text no longer on the page | — | — | — | — | — |
-| `new-bg` | `#17213F` | Background of new text | — | — | — | — | — |
-| `ink` | `#EEEAF4` | Tool text, unchanged now text | 15.22 | 14.13 | 12.43 | 12.54 | 13.36 |
-| `muted` | `#B9B0CB` | Secondary text, sources, dates | 8.71 | 8.09 | 7.11 | 7.18 | 7.64 |
-| `then` | `#E8D5AE` | Then text (warm); fade start | 12.52 | 11.62 | 10.22 | 10.31 | 10.98 |
-| `gone` | `#BFA884` | Fade end for text no longer there | 7.86 | 7.30 | 6.42 | 6.48 | 6.90 |
-| `cold` | `#A3C6EA` | New text, now-side headline | 10.16 | 9.43 | 8.30 | 8.37 | 8.92 |
-| `rule` | `#8A7BA6` | Borders, date line, underlines (non-text, ≥ 3:1) | 4.70 | 4.36 | 3.84 | 3.87 | 4.12 |
-| `focus` | `#F4F4F4` | 2 px focus outline, 2 px `ground` offset | 16.41 | 15.24 | 13.40 | 13.52 | 14.40 |
-| `link-night` | `#B3BEFF` | Links and the headline underline on the dark ground | 10.08 | 9.36 | 8.23 | 8.31 | 8.84 |
-| `vampire` | `#FF7A7A` | Vampire icon and word | 7.15 | 6.64 | 5.84 | 5.89 | 6.27 |
-| `ghost` | `#BCC8DA` | Ghost | 10.67 | 9.91 | 8.71 | 8.79 | 9.36 |
-| `zombie` | `#9FD46E` | Zombie | 10.41 | 9.67 | 8.50 | 8.58 | 9.14 |
-| `wanderer` | `#82B6FF` | Wanderer | 8.67 | 8.05 | 7.08 | 7.14 | 7.61 |
-| `alive` | `#F2C14E` | Alive | 10.76 | 9.99 | 8.78 | 8.86 | 9.44 |
-| `unknown` | `#BBB0CC` | Unknown and unchecked | 8.76 | 8.14 | 7.16 | 7.22 | 7.69 |
+| `ground` | `#100B09` | Page background, the wall's ground, text plates, the landing's now layer | — | — | — | — | — |
+| `panel` | `#1B130E` | The field: disabled controls, panels | — | — | — | — | — |
+| `raised` | `#2A1E16` | Menus, sheets, selected row | — | — | — | — | — |
+| `gone-bg` | `#2E1D15` | Background of text no longer on the page | — | — | — | — | — |
+| `new-bg` | `#132034` | Background of new text | — | — | — | — | — |
+| `ink` | `#F5ECDC` | Tool text, unchanged now text | 16.68 | 15.63 | 13.83 | 13.75 | 13.95 |
+| `muted` | `#C9B79C` | Secondary text, sources, dates | 10.00 | 9.37 | 8.29 | 8.24 | 8.36 |
+| `then` | `#E8D5AE` | Then text (warm); fade start | 13.56 | 12.70 | 11.24 | 11.18 | 11.34 |
+| `gone` | `#BFA884` | Fade end for text no longer there | 8.52 | 7.98 | 7.06 | 7.02 | 7.13 |
+| `cold` | `#A3C6EA` | New text, now-side headline | 11.01 | 10.32 | 9.12 | 9.08 | 9.21 |
+| `rule` | `#7F6A4C` | Borders, date line, underlines (non-text, ≥ 3:1) | 3.79 | 3.55 | 3.14 | 3.12 | 3.17 |
+| `lamp` | `#F6B948` | The filled button, the headline underline, the wipe handle, the flame, 2 px focus outline with a 2 px offset | 11.13 | 10.43 | 9.22 | 9.17 | 9.31 |
+| `link-night` | `#B3BEFF` | Links on the dark ground | 10.92 | 10.23 | 9.05 | 9.00 | 9.13 |
+| `wall` | `#6A5640` | The wall's lines (decoration, not text to read) | — | — | — | — | — |
+| `vampire` | `#FF6B4E` | Vampire icon and word | 6.95 | 6.51 | 5.76 | 5.73 | 5.81 |
+| `ghost` | `#EDE3D0` | Ghost | 15.36 | 14.40 | 12.73 | 12.67 | 12.85 |
+| `zombie` | `#A8CC5A` | Zombie | 10.66 | 9.99 | 8.84 | 8.79 | 8.92 |
+| `wanderer` | `#9FC0E8` | Wanderer | 10.41 | 9.75 | 8.63 | 8.58 | 8.71 |
+| `alive` | `#F2C14E` | Alive | 11.65 | 10.92 | 9.66 | 9.61 | 9.75 |
+| `unknown` | `#A89880` | Unknown and unchecked | 6.95 | 6.52 | 5.76 | 5.73 | 5.82 |
+
+The brightest part of the wall is a `wall` line under the centre of the light, where the warm tint (`lamp` at 12%) lies over it: `#7B6241`. Text never stands on it: every text block sits on a solid plate. The `lamp` focus ring, which can fall on the wall beside its element, keeps 3.26:1 against it. `tests/theme.test.ts` recomputes this from `theme.css` and `lantern.css`.
 
 The white page (the landing wipe and the then side of every comparison) has its own tokens, measured on `paper`:
 
@@ -559,13 +570,25 @@ The white page (the landing wipe and the then side of every comparison) has its 
 | `paper-gone-bg` | `#F4EAD5` | Background of passages no longer on the archived page | — | — |
 | `paper-ink` | `#14121A` | Its text; the grip's border while focused; the focus outline inside `.on-paper` | 18.56 | 15.54 |
 | `paper-muted` | `#5B5866` | Its archive line, large date, secondary text; the end of the fade on paper | 6.92 | 5.80 |
-| `link` | `#0000EE` | The browser's link blue: links on paper, the wipe handle | 9.40 | 7.87 |
+| `link` | `#0000EE` | The browser's link blue: links on paper | 9.40 | 7.87 |
 
-`tests/theme.test.ts` recomputes the `paper-gone-bg` ratios and requires 4.5:1 for text and 3:1 for the focus outline. The pale `focus` outline would vanish on white, so `.on-paper :focus-visible` uses `paper-ink`.
+`tests/theme.test.ts` recomputes the `paper-gone-bg` ratios and requires 4.5:1 for text and 3:1 for the focus outline. The `lamp` outline is too light on white, so `.on-paper :focus-visible` uses `paper-ink`.
 
 The marked passages take their colours from four custom properties, `--run-from`, `--run-to`, `--run-bg` and `--run-line`. On the dark ground they are `then`, `gone`, `gone-bg` and `rule`; inside `.on-paper` they are `paper-ink`, `paper-muted`, `paper-gone-bg` and `paper-muted`. One `fade-to-gone` keyframe animates from `--run-from` to `--run-to`.
 
-Every foreground token passes 4.5:1 on every surface it is used on, and both ends of the fade pass, so every frame between them passes. The one filled button per screen uses `ground` text on `ink` (15.22); every other button is an outline in `ink` on the surface. Verdict colours keep their values and are used only for their verdict; `unknown` is a neutral grey-lilac so undecided links never look dead.
+Every foreground token passes 4.5:1 on every surface it is used on, and both ends of the fade pass, so every frame between them passes. The one filled button per screen uses `ground` text on `lamp` (11.13); every other button is an outline in `ink` on the surface. Verdict colours are used only for their verdict; `unknown` is a neutral warm grey so undecided links never look dead.
+
+### The wall, the light and the figure
+
+- **Wall** (`components/lantern/Wall.tsx`, lines in `lib/lantern/wall-lines.ts`, order from `wallEntries(seed, count)` in `lib/lantern/wall.ts`): about 70 lines in plain words, repeated and shuffled with a seeded generator (`WALL_SEED`), so the server and the browser render the same markup. Each entry has a face (serif, sans or mono) and a size step. It is a `fixed inset-0` layer in `wall` on `ground`, `aria-hidden`, `inert`, `select-none` and `pointer-events-none`, behind the page in its own stacking context.
+- **Light** (`components/lantern/LanternScene.tsx`, styles in `app/lantern.css`, the only file allowed a gradient): one `fixed` dark layer, `400vmax` square and centred on the light point, with a radial gradient that is clear in the middle and `ground` at 93% (landing) or 97% (scan page) outside. A child carries the warm tint and the flicker (an `opacity` keyframe). The point is set only through `transform: translate3d(x, y, 0)`. Its rest point is beside the headline (CSS default, then measured once from the headline on load). On the landing page a mouse or pen pointer moves the target; each animation frame moves the light a share of the way (`follow` in `lib/lantern/motion.ts`) and stops when it is there; a touch tap moves the target to the tap. With reduced motion the light rests and the flicker does not run. On the scan page (`mode="reading"`) the light is still, wider and softer, and has no flicker.
+- **Figure** (`components/lantern/Figure.tsx`, from 1024 px, landing only): four silhouettes filled with `ground`, in the wall's layer, standing in the free wall to the right of the headline and above the time wipe, each larger than the last. Only the current one is visible (`opacity`); the others are transparent. `figureAfter(state, distance, radius)` in `lib/lantern/motion.ts` marks it seen once the light's centre comes within the radius and advances it to the next position once the light has moved beyond 1.6 radii; the last position stays. Positions are measured on load and on resize, never on pointer move. It never catches the pointer. A form submit on the landing page hides it.
+- **Plates**: every block of text on the landing page and every panel with text on the scan page has a solid `ground` (or `panel`, `raised`, `paper`) background.
+- **Scan page**: the wall stands behind the gutters between the header, the ledger and the comparison (from 1024 px). The header lantern's flame flickers while the scan runs (`lantern-flicker`, inside `prefers-reduced-motion: no-preference`).
+
+### Inscription (`components/Inscription.tsx`, `inscriptionFor` in `lib/ui/inscription.ts`)
+
+For a `vampire`, `ghost` or `zombie` comparison the header shows the years in IM Fell Double Pica: the year of the `linked` moment, and the year of the latest `last-archived` moment ("Last seen") when it is not older than the link, or else of the `checked` moment ("Checked"). Each year carries its word; a year the date line does not have is left out, and with neither nothing is shown.
 
 ### Type scale
 
@@ -576,10 +599,11 @@ Every foreground token passes 4.5:1 on every surface it is used on, and both end
 | `text-xs` | 13 px / 1.4 | sans | Sources, meta |
 | `text-sm` | 14 px / 1.5 | mono / sans | URLs, `file:line`; ledger rows |
 | `text-base` | 16 px / 1.5 | sans | Tool text |
-| `text-quote` | 18 px / 1.65 | serif | Then and now page text, max 68 characters per line |
-| `text-lg` | 20 px / 1.4 | serif 600 | Comparison sentence |
+| `text-quote` | 18 px / 1.65 | serif | Then page text (browser serif), max 68 characters per line |
+| `text-lg` | 20 px / 1.4 | sans 700 | Comparison sentence |
+| `text-px24` to `text-px96` | 24, 48, 72, 96 px / 1.1 or 1 | Jacquard 24 | Logo name, headline (72, 48 below 768 px), section headings (48), big numbers (48), verdict names (24), large dates (48) |
 | `text-xl` | 25 px / 1.3 | sans 600 | Scan page title, landing section headings |
-| `text-title` | 26 px / 1.25 | serif 600 | Landing: the archived page's title |
+| `text-title` | 26 px / 1.25 | browser serif 600 | Landing: the archived page's title |
 | `text-2xl` | 32 px / 1.2 | sans 600 | Landing: the hijacker's quote, census totals |
 | `text-display-sm` | 44 px / 1.1 | sans 600 | Landing: the headline below 768 px, the large dates |
 | `text-display` | 72 px / 1.05 | sans 600 | Landing: the headline |
@@ -627,8 +651,8 @@ Vampire  Ghost    Zombie   Wanderer 4  Unknown 1  Alive 40  Pending 12
 ### Landing (`/`)
 
 ```
-[vampire] Link Necromancer                         Open the demo scan   Source on GitHub
-Links die quietly.                      (72 px sans 600, underlined in link-night)
+[lantern] Link Necromancer                         Open the demo scan   Source on GitHub
+Links die quietly.                      (72 px sans 600, underlined in lamp)
 Link Necromancer shows what the page said when you linked it, and brings it back.
 [ https://github.com/owner/repo            ] [Scan]          (Scan is the one filled button)
 Try it on [kirodotdev/Kiro] or the demo scan      (scans off: "Try it on the demo scan" only)
@@ -654,28 +678,30 @@ The verdict guide (`components/landing/VerdictGuide.tsx`) uses plain sentences t
 
 `components/landing/TimeWipe.tsx` is the page's one object. The frame (`h-[27rem]` from 768 px, `h-[34rem]` below) holds two absolutely placed layers of the same size: the then layer (`paper`, `paper-ink`, the archived title from the séance's `archiveTitle`, about 60 words through `lib/compare/excerpt.ts`, and "Archived by the Wayback Machine on `<date>`"), and the now layer (`ground`, the now statement's headline in `cold`, the quote of at most 14 words in `text-2xl` sans 600). The CSS variable `--cut` is the share of the frame that shows then; the then layer is clipped with `clip-path: inset(0 calc(100% - var(--cut)) 0 0)` and the now layer with `inset(0 0 0 var(--cut))`. Then text sits in the left half and now text in the right half, so both read with the cut in the middle; the free half of each layer carries its date in `text-display-sm`, `aria-hidden`. Below 768 px the cut runs across (`inset(0 0 calc(100% - var(--cut)) 0)` and `inset(var(--cut) 0 0 0)`), then above now, and the then text is clamped to five lines.
 
-The control is one `<input type="range" min="0" max="100">` labelled "Drag through time" (visually hidden label), transparent over the frame and the scale from 768 px and over the scale only below, with `touch-action: pan-y` so vertical swipes still scroll the page. `aria-valuetext` comes from `wipeValueText` (`lib/landing/story.ts`): "The page as archived on …", "The address as checked on …", or "Left n%: the page on …. Right m%: the address on …". `aria-describedby` points at the date scale, an `<ol>` of `<time>` items built by `wipeStory` from the saved data (the target's `linkedAt`, the then side's capture, `checkedAt`). The drawn handle is a 2 px `link` line through the frame and a 44 px `link` grip with a `paper` border; while the input has keyboard focus the grip's border turns `paper-ink` and it gets the 2 px `focus` outline, so the indicator shows on white and on the dark ground.
+The control is one `<input type="range" min="0" max="100">` labelled "Drag through time" (visually hidden label), transparent over the frame and the scale from 768 px and over the scale only below, with `touch-action: pan-y` so vertical swipes still scroll the page. `aria-valuetext` comes from `wipeValueText` (`lib/landing/story.ts`): "The page as archived on …", "The address as checked on …", or "Left n%: the page on …. Right m%: the address on …". `aria-describedby` points at the date scale, an `<ol>` of `<time>` items built by `wipeStory` from the saved data (the target's `linkedAt`, the then side's capture, `checkedAt`). The drawn handle is a 2 px `lamp` line through the frame and a 44 px `lamp` grip with a `ground` border; while the input has keyboard focus the grip's border turns `paper-ink` and it gets the 2 px `lamp` outline, so the indicator shows on white and on the dark ground.
 
 Until script runs, `--cut` comes from `globals.css`: 50% by default, 0% for `.time-wipe[data-intro="pending"]` inside `@media (scripting: enabled) and (prefers-reduced-motion: no-preference)`. The server HTML has no inline `--cut`, so without JavaScript, or with reduced motion, the handle stands in the middle. All text is in the server HTML and the accessibility tree in the order then, now.
 
 The repair (`components/landing/RepairDiff.tsx`) comes from `featuredRepair`: the finding's own first replacing fix, or for `page-hijacked` the snapshot pin core's resurrection gives (the séance capture, `https://web.archive.org/web/<timestamp>/<url>`, confidence at most 0.9, `source: "snapshot-pin"`). The removed line uses `gone` on `gone-bg` and the added line `cold` on `new-bg`, as in the runs. The census section (`components/landing/CensusTotals.tsx`) renders only when `loadCensus(join(process.cwd(), "demo/census.json"))` returns a value: version 1, a real date, whole non-negative counts, at least one repository scanned and one link checked, and no part larger than its whole. It shows links checked, dead, vampire and repositories with a dead link, with the census date and "`<scanned>` of `<repos>`" repositories. The sections are left aligned with different shapes: a ruled list, a diff panel, an indented list, a row of totals. No all-caps labels, no small label above a heading, no arrows in button text, no middle dots joining facts, no emoji. Nothing else is on the page apart from the one-line footer with the source link and licence.
 
-### Verdict icons (`components/icons/VerdictIcon.tsx`)
+### Icons (`lib/ui/pixel-icons.ts`, `components/icons/`)
 
-24 × 24 `viewBox`, 2 px stroke, round caps and joins, `currentColor`. Beside a word they are `aria-hidden="true"`; standalone they are `role="img"` with `<title>`.
+Eight pixel drawings on a 24 × 24 grid: vampire, ghost, zombie, wanderer, alive, unknown, skull (links that run code) and lantern (logo, header mark, favicon). Each is a letter map (`MAPS`), one letter per pixel, with base tones per letter (`TONES`). The shading rule (`shade`): a filled pixel whose upper or left neighbour is outside the shape (empty, a hole or the wick) takes the base tone moved 35% towards white; one whose lower or right neighbour is outside takes it 35% towards black; both or neither keep the base tone. `toPaths` merges each row's runs into rectangles and groups them into one path per colour; `ICON_PATHS` is computed once when the module loads. `PixelIcon` renders inline SVG with `shape-rendering="crispEdges"`, only at 24, 48, 72 or 96 px. Icons keep their own colours; the word beside them carries the verdict colour token. Beside a word an icon is `aria-hidden="true"`; standalone it is `role="img"` with `<title>`. `app/icon.svg` is `lanternSvg()`: the lantern on a `ground` square. While a scan runs, the lantern's flame colours on the scan page carry `lantern-flicker`.
 
-| Verdict | Shape | Silhouette cue |
+| Icon | Shape | Silhouette cue |
 |---|---|---|
-| `vampire` | Arc with two filled downward fangs | Wide top, two points down |
-| `ghost` | Sheet: dome head, three-wave hem, two eye dots | Round top, scalloped bottom |
-| `zombie` | Page outline with folded corner, split by a zigzag crack | Tall rectangle with a jagged line |
-| `wanderer` | Arrow curving out of an open box to the right | Hook to the right |
-| `alive` | Pulse line: flat, one sharp peak, flat | Horizontal with one spike |
-| `unknown` | Dashed circle with a question mark | Broken ring |
+| `vampire` | Red upper lip, white teeth, two long fangs, a drop | Wide top, two points down |
+| `ghost` | Sheet with a dome head, hollow eyes and mouth, scalloped hem | Round top, ragged bottom |
+| `zombie` | Green hand with four fingers and a thumb rising from the soil | Fingers up over a mound |
+| `wanderer` | Blue board pointing right on a wooden pole | Arrow head to the right on a stick |
+| `alive` | Candle: flame with a light heart, wick, wax, brass foot | Small drop over a column |
+| `unknown` | Iron disc with a keyhole | Round, hole in the middle |
+| `skull` | Skull with hollow eyes and nose, jaw with two gaps | Round top, narrow jaw |
+| `lantern` | Brass ring, cap, frame and foot, lit glass with a flame | Logo |
 
 ### Motion
 
-Two motions only: the fade on the scan page and the landing wipe's one handle movement.
+The motions are the fade on the scan page, the landing wipe's one handle movement, the light following the pointer with its faint flicker, the figure changing position in the dark (no transition), and the header flame's flicker while a scan runs. With `prefers-reduced-motion: reduce` none of them runs.
 
 The fade: in `TextSide`, `removed` runs get `class="run-gone"` and `added` runs get `class="run-new"` (`cold` on `new-bg`, solid `rule` underline, no animation). Each marked run starts with a visually hidden prefix, "no longer on the page:" or "new:", and the comparison shows a one-line legend ("dashed underline: no longer on the page · solid underline: new"). The then side carries `on-paper`, which switches the colours of the removed runs to paper tokens. The CSS lives in `app/theme.css`:
 
@@ -692,7 +718,7 @@ The fade: in `TextSide`, `removed` runs get `class="run-gone"` and `added` runs 
 
 `Comparison` is keyed by `key + ':' + openCount`, so the fade plays once each time a comparison opens and not when the same comparison re-renders. There are no transitions on rows, panels, sheets, counters or the progress bar. Rows inserted above the viewport rely on `overflow-anchor: auto` so the reading position holds.
 
-The handle movement (`lib/landing/intro.ts`, driven by `TimeWipe`): 400 ms after load, `--cut` goes once from 0% (all now, dark) to 50% in 900 ms with an ease-out cubic, set inline on each animation frame, so the white page comes back over the dark one. A `pointerdown`, `keydown`, `wheel` or `touchstart` anywhere, or a change of the input, stops it where it is (at 50% when it had not started). With `prefers-reduced-motion: reduce` it does not run and the cut stays at 50%; without JavaScript the CSS default of 50% holds. It uses no CSS animation or transition, so `theme.css` and `globals.css` still hold only the fade.
+The handle movement (`lib/landing/intro.ts`, driven by `TimeWipe`): 400 ms after load, `--cut` goes once from 0% (all now, dark) to 50% in 900 ms with an ease-out cubic, set inline on each animation frame, so the white page comes back over the dark one. A `pointerdown`, `keydown`, `wheel` or `touchstart` anywhere, or a change of the input, stops it where it is (at 50% when it had not started). With `prefers-reduced-motion: reduce` it does not run and the cut stays at 50%; without JavaScript the CSS default of 50% holds. It uses no CSS animation or transition, so `theme.css` and `globals.css` still hold only the fade; the flicker keyframes live in `lantern.css` and animate `opacity` only.
 
 ### Keyboard
 
@@ -732,7 +758,7 @@ The handle movement (`lib/landing/intro.ts`, driven by `TimeWipe`): 400 ms after
 20. **Wire round trip**: `decodeFinding(JSON.parse(JSON.stringify(encodeFinding(f))))` deep-equals `f`. Validates 3.3, 7.4.
 21. **NDJSON framing**: for any event list and any split of its bytes into chunks, the parser yields exactly the original events. Validates 3.3.
 22. **No sends after cancel**: once the scan signal is aborted, the controller issues no further API calls. Validates 12.2.
-23. **Contrast floor**: every foreground token meets 4.5:1 and `rule`/`focus` meet 3:1 on every surface token, including `then` and `gone` on `gone-bg`. Validates 15.5.
+23. **Contrast floor**: every foreground token meets 4.5:1 and `rule`/`lamp` meet 3:1 on every surface token, the `lamp` focus ring also against the brightest lit wall,, including `then` and `gone` on `gone-bg`. Validates 15.5.
 24. **No cemetery vocabulary**: no file under `apps/web/app`, `apps/web/components` or `apps/web/lib` contains, case-insensitively, `tombstone`, `gravestone`, `headstone`, `graveyard`, `cemetery`, `epitaph`, `coffin` or `R.I.P`, and no rendered string contains `grave`. Validates 15.1.
 
 ## Test strategy
@@ -741,7 +767,7 @@ The handle movement (`lib/landing/intro.ts`, driven by `TimeWipe`): 400 ms after
 - **Route integration tests** call handler factories with real core functions, the core production ports from `createWebPorts` with the `HttpClient` on an `undici` `MockAgent` dispatcher, an injected DNS resolver, and recorded fixtures in `fixtures/web/` (GitHub REST/GraphQL JSON, raw files, RDAP, CDX and capture bodies, link pages). Cases: happy path, private repo, caps, missing blame, commit oids, budget low, bad and expired tokens, bad tag, oversize body, wrong method/content type/origin, rate limit, `misconfigured` with each variable missing, deadlines yield `unchecked` and `fix-timeout`, aborted request stops outbound calls, internal-address link yields `unknown/skipped` with no connection, redirect to `169.254.169.254` rejected, `raw.ts` refuses another host and a host resolving to a private IP, `api-fetch.ts` refuses any host but `api.github.com`, recall `want=then` makes no live request, newest-capture query error gives `unavailable`.
 - **Render tests** use `react-dom/server` `renderToStaticMarkup` for properties 4, 6, 12 and 19, the vampire no-`href` rule, icon accessibility, statement copy, the landing page's featured comparison and the disabled Scan state.
 - **Lint rule test**: a fixture using `dangerouslySetInnerHTML` must fail ESLint.
-- **Layout and contrast in a real browser**: render tests cannot see layout, so the restyle is measured in headless Chrome over the DevTools protocol at 360, 768, 1280 and 1920 px on the landing page and on the scan page (list and open comparison): no horizontal overflow, no interactive element under 44 px outside running text, no overlapping text rectangles once scroll and overflow clipping are applied, text contrast at least 4.5:1 (3:1 for large text), and equal heights of the then and now sides from 768 px. The screenshots are kept in `apps/web/.next/look2/`. `tests/style-rules.test.ts` reads the sources and fails on gradients, shadows, glows, all-caps classes, italic, letter spacing and arrows.
+- **Layout and contrast in a real browser**: render tests cannot see layout, so the restyle is measured in headless Chrome over the DevTools protocol at 360, 768, 1280 and 1920 px on the landing page and on the scan page (list and open comparison): no horizontal overflow, no interactive element under 44 px outside running text, no overlapping text rectangles once scroll and overflow clipping are applied, text contrast at least 4.5:1 (3:1 for large text), and equal heights of the then and now sides from 768 px. The screenshots are kept in `apps/web/.next/look3/`. `tests/style-rules.test.ts` reads the sources and fails on gradients and glows outside `app/lantern.css`, and everywhere on shadows, blur, all-caps classes, italic, letter spacing and arrows.
 - **No DOM test environment** is added. Focus and keyboard logic is covered through `lib/ui/focus.ts` and `lib/ui/shortcuts.ts`. Everything else is checked by hand in a real browser with the checklist in `apps/web/README.md`: Tab order, ledger arrows, phone focus return, `/`, `[`, `]`, `?`, screen-reader announcements, the fade playing once and not at all with reduced motion, 320 px, 200% zoom, the five-second test (show the landing page to someone new for five seconds and ask what the tool does), and first-row timing (Requirement 3.9).
 - No test touches the network. `scripts/save-demo.ts` is the only live path and needs `NECRO_LIVE=1`.
 
@@ -750,7 +776,7 @@ The handle movement (`lib/landing/intro.ts`, driven by `TimeWipe`): 400 ms after
 Stack (tech.md): `next`, `react`, `react-dom`, `tailwindcss` with `@tailwindcss/postcss`, TypeScript, ESLint, Prettier.
 Approved libraries: `@link-necromancer/core` (workspace), `@octokit/rest`, `@octokit/graphql`, `tldts`, `diff`, `undici` (MockAgent in tests), `vitest`, `fast-check`.
 Built-ins: `node:crypto`, `node:dns/promises`.
-Assets: Source Serif 4 and IBM Plex Sans woff2 files under SIL OFL 1.1, committed with their licence texts. They are font files, not packages. Fallback if bundling them is not accepted: system stacks `ui-serif, Georgia, serif` and `ui-sans-serif, system-ui, sans-serif`, with the same tokens.
+Assets: Jacquard 24, Atkinson Hyperlegible and IM Fell Double Pica woff2 files under SIL OFL 1.1, committed with their licence texts. They are font files, not packages. Fallback if bundling them is not accepted: system stacks `ui-serif, Georgia, serif` and `ui-sans-serif, system-ui, sans-serif`, with the same tokens.
 
 No dependency needs approval.
 

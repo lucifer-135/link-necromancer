@@ -132,3 +132,28 @@ describe("ComparisonView", () => {
     );
   });
 });
+
+describe("inscription", () => {
+  it("sets the years of a dead link in the serif of the wall, from the date line", () => {
+    const c = buildComparison(input(), p);
+    const html = renderToStaticMarkup(<ComparisonView comparison={c} />);
+    const linked = c.timeline.find((g) => g.moments.some((m) => m.kind === "linked"));
+    expect(linked).toBeDefined();
+    const block = /<p class="([^"]*)" data-inscription="">(.*?)<\/p>/.exec(html);
+    expect(block?.[1]).toContain("font-fell");
+    const words = (block?.[2] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    expect(words).toContain(`Linked ${linked?.date.slice(0, 4)}`);
+    expect(words).toMatch(/(?:Last seen|Checked) \d{4}/);
+  });
+
+  it("shows no inscription for a live link", () => {
+    const html = render(input({ finding: finding({ verdict: "alive", reasonCode: "ok", confidence: 1, evidence: { httpStatus: 200 } }) }));
+    expect(html).not.toContain("data-inscription");
+  });
+
+  it("marks a link that runs code with the skull beside the words", () => {
+    const pr = { ...plan({}, [occurrence({ kind: "code-command", execution: "pipe-to-shell" })]) };
+    const html = render(input(), pr);
+    expect(html).toMatch(/<svg[^>]*data-icon="skull"[^>]*aria-hidden="true"[^>]*>.*?<\/svg>Runs code/);
+  });
+});

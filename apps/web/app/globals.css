@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./theme.css";
+@import "./lantern.css";
 
 /* Class names come from the app's own markup only, not from tests or docs. */
 @source not "../tests";
@@ -8,14 +9,18 @@
 @source not "../demo";
 
 /*
- * Bundled faces from app/fonts.ts: Source Serif 4 for quoted page text and
- * IBM Plex Sans for the tool's own text. The variables are set on <html> by
- * the root layout and already end in system fallbacks. URLs, file:line,
- * reason codes and commit ids use the system monospace stack.
+ * Faces from app/fonts.ts: Jacquard 24 for the name, the headline, headings,
+ * big numbers and verdict names (display); Atkinson Hyperlegible for all
+ * other text (sans); IM Fell Double Pica for the wall and the inscription
+ * (fell). The archived page uses the browser's own default serif, as a page
+ * without a style sheet does. URLs, file:line and commit ids use the system
+ * monospace stack.
  */
 @theme inline {
-  --font-sans: var(--font-plex-sans);
-  --font-serif: var(--font-source-serif);
+  --font-sans: var(--font-atkinson);
+  --font-display: var(--font-jacquard);
+  --font-fell: var(--font-im-fell);
+  --font-serif: "Times New Roman", Times, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 

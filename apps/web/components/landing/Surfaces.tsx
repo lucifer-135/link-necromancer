@@ -60,14 +60,14 @@ function Folder({ folder, sourceRepo }: { folder: string; sourceRepo: string | u
 
 export function Surfaces({ sourceRepo }: { sourceRepo: string | undefined }) {
   return (
-    <section aria-labelledby="surfaces-heading" className="flex flex-col gap-6">
-      <h2 id="surfaces-heading" className="text-xl text-ink">
+    <section aria-labelledby="surfaces-heading" className="plate -mx-4 flex flex-col gap-6 px-4 py-6">
+      <h2 id="surfaces-heading" className="font-display text-px48 text-ink">
         Use it where your links are
       </h2>
       <ul className="flex max-w-quote flex-col gap-6 border-l border-rule pl-6">
         {SURFACES.map((s) => (
           <li key={s.name} className="flex flex-col gap-1">
-            <h3 className="text-lg text-ink">{s.name}</h3>
+            <h3 className="text-lg font-semibold text-ink">{s.name}</h3>
             <p className="text-base text-ink">{s.sentence}</p>
             <p className="flex flex-wrap gap-x-4">
               {s.folders.map((f) => (

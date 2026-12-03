@@ -392,3 +392,28 @@ describe("noticesFor", () => {
     });
   });
 });
+
+describe("the scan page in the lantern's light", () => {
+  it("flickers the header lantern's flame only while a scan runs", () => {
+    const running = render(props(planned()));
+    const header = (html: string) => html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(header(running)).toMatch(/data-icon="lantern"/);
+    expect(header(running)).toContain("lantern-flicker");
+    const done = render(props(scanReducer(withGhost(), { type: "phase", phase: "done" })));
+    expect(header(done)).toMatch(/data-icon="lantern"/);
+    expect(header(done)).not.toContain("lantern-flicker");
+  });
+
+  it("keeps every panel with text solid", () => {
+    const html = render(props(withGhost(), { query: { verdicts: [], link: KEY_A } }));
+    expect(/<header class="([^"]*)"/.exec(html)?.[1]).toMatch(/\bbg-ground\b/);
+    expect(/id="ledger-column" class="([^"]*)"/.exec(html)?.[1]).toMatch(/\bbg-ground\b/);
+    expect(html).not.toContain("figure-pos");
+  });
+
+  it("names the scan page's light still and soft, with no figure", () => {
+    const page = readFileSync(join(webDir, "app/scan/[owner]/[repo]/page.tsx"), "utf8");
+    expect(page).toMatch(/<LanternScene mode="reading"/);
+    expect(page).not.toMatch(/<Figure\b/);
+  });
+});

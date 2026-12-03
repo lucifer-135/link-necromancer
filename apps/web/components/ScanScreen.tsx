@@ -43,6 +43,7 @@ import { CounterBar } from "./CounterBar";
 import { ExportMenu } from "./ExportMenu";
 import { Filters } from "./Filters";
 import { VERDICT_WORDS } from "./icons/VerdictIcon";
+import { LanternMark } from "./icons/LanternMark";
 import { Ledger } from "./Ledger";
 import { savedLabel } from "./LedgerRow";
 import { LiveRegion, ProgressBar, progressAnnouncement } from "./Progress";
@@ -211,16 +212,17 @@ export function ScanScreenView(props: ScanScreenViewProps) {
     <div className="flex min-h-dvh flex-col">
       <a
         href={`#${COMPARISON_ID}`}
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20 focus:rounded-control focus:bg-ink focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ground"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20 focus:rounded-control focus:bg-lamp focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ground"
       >
         Skip to comparison
       </a>
 
-      <header className="border-b border-rule bg-ground">
+      <header className="plate border-b border-rule bg-ground">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 pb-3 md:px-8">
           {/* Below 640 px the name takes the whole line and the buttons go below it, at the right. */}
           <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 gap-y-1 sm:basis-0 sm:flex-1">
-            <a href="/" className={`${STANDALONE_LINK} text-sm font-semibold text-link-night underline decoration-link-night underline-offset-4 hover:decoration-2`}>
+            <a href="/" className={`${STANDALONE_LINK} gap-2 self-center font-display text-px24 text-ink underline decoration-lamp underline-offset-4 hover:decoration-2`}>
+              <LanternMark flicker={isRunning(state)} />
               Link Necromancer
             </a>
             {/* Breaks after the slash and at hyphens; inside a word only when the word alone is wider than the line. */}
@@ -271,17 +273,17 @@ export function ScanScreenView(props: ScanScreenViewProps) {
       </noscript>
 
       {props.notices.length > 0 ? (
-        <div className="flex flex-col gap-3 px-4 py-4 md:px-8">
+        <div className="flex flex-col gap-3 bg-ground px-4 py-4 md:px-8">
           {props.notices.map((n) => (
             <StateNotice key={n.kind} notice={n} {...props} />
           ))}
         </div>
       ) : null}
 
-      <div className="grid flex-1 grid-cols-1 border-t border-rule lg:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="grid flex-1 grid-cols-1 border-t border-rule lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-6 lg:p-6">
         <div
           id="ledger-column"
-          className={`${phoneOpen ? "hidden lg:block" : "block"} min-w-0 lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:border-r lg:border-rule`}
+          className={`${phoneOpen ? "hidden lg:block" : "block"} min-w-0 bg-ground lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:border lg:border-rule`}
         >
           <Ledger
             rows={rows}
@@ -291,7 +293,7 @@ export function ScanScreenView(props: ScanScreenViewProps) {
           />
         </div>
 
-        <div id={COMPARISON_ID} tabIndex={-1} className={`${phoneOpen ? "block" : "hidden lg:block"} min-w-0 focus:outline-none`}>
+        <div id={COMPARISON_ID} tabIndex={-1} className={`${phoneOpen ? "block" : "hidden lg:block"} min-w-0 bg-ground focus:outline-none lg:self-start`}>
           {phoneOpen ? (
             <div className="border-b border-rule px-4 py-3 lg:hidden">
               <button type="button" onClick={props.onBack} className={`${QUIET_BUTTON} lg:hidden`}>

@@ -13,18 +13,16 @@ function referencedFiles(): string[] {
 }
 
 const FAMILIES: Record<string, { prefix: string; faces: string[] }> = {
-  "Source Serif 4": {
-    prefix: "SourceSerif4",
-    faces: ["SourceSerif4-Regular.woff2", "SourceSerif4-Italic.woff2", "SourceSerif4-SemiBold.woff2"],
+  "Jacquard 24": { prefix: "Jacquard24", faces: ["Jacquard24-Regular.woff2"] },
+  "Atkinson Hyperlegible": {
+    prefix: "AtkinsonHyperlegible",
+    faces: ["AtkinsonHyperlegible-Regular.woff2", "AtkinsonHyperlegible-Bold.woff2"],
   },
-  "IBM Plex Sans": {
-    prefix: "IBMPlexSans",
-    faces: ["IBMPlexSans-Regular.woff2", "IBMPlexSans-SemiBold.woff2"],
-  },
+  "IM Fell Double Pica": { prefix: "IMFellDoublePica", faces: ["IMFellDoublePica-Regular.woff2"] },
 };
 
 describe("bundled fonts", () => {
-  it("references exactly the five faces from the design", () => {
+  it("references exactly the four faces from the design", () => {
     const expected = Object.values(FAMILIES).flatMap((f) => f.faces);
     expect([...referencedFiles()].sort()).toEqual([...expected].sort());
   });
@@ -43,19 +41,24 @@ describe("bundled fonts", () => {
     );
     expect(faces.sort()).toEqual(
       [
-        "IBMPlexSans-Regular.woff2 400 normal",
-        "IBMPlexSans-SemiBold.woff2 600 normal",
-        "SourceSerif4-Italic.woff2 400 italic",
-        "SourceSerif4-Regular.woff2 400 normal",
-        "SourceSerif4-SemiBold.woff2 600 normal",
+        "AtkinsonHyperlegible-Bold.woff2 700 normal",
+        "AtkinsonHyperlegible-Regular.woff2 400 normal",
+        "IMFellDoublePica-Regular.woff2 400 normal",
+        "Jacquard24-Regular.woff2 400 normal",
       ].sort(),
     );
   });
 
   it("uses display swap and a CSS variable for each family", () => {
-    expect(source.match(/display:\s*"swap"/g)?.length).toBe(2);
-    expect(source).toContain('variable: "--font-source-serif"');
-    expect(source).toContain('variable: "--font-plex-sans"');
+    expect(source.match(/display:\s*"swap"/g)?.length).toBe(3);
+    expect(source).toContain('variable: "--font-jacquard"');
+    expect(source).toContain('variable: "--font-atkinson"');
+    expect(source).toContain('variable: "--font-im-fell"');
+  });
+
+  it("keeps none of the old faces", () => {
+    expect(source).not.toMatch(/SourceSerif|IBMPlex/);
+    expect(readdirSync(fontsDir).filter((n) => /SourceSerif|IBMPlex/.test(n))).toEqual([]);
   });
 
   it.each(Object.entries(FAMILIES))("%s has its SIL Open Font License text", (_name, family) => {
@@ -77,19 +80,57 @@ describe("bundled fonts", () => {
     expect(woff2.sort()).toEqual(referencedFiles().sort());
   });
 
-  it("points the serif and sans theme tokens at the bundled faces, and mono at the system stack", () => {
+  it("maps the theme tokens: sans and display and fell to the bundled faces, serif to the browser's default, mono to the system stack", () => {
     const css = readFileSync(join(appDir, "globals.css"), "utf8");
     const token = (name: string) => new RegExp(`--font-${name}:\\s*([^;]+);`).exec(css)?.[1].trim();
-    expect(token("serif")).toMatch(/^var\(--font-source-serif\)/);
-    expect(token("sans")).toMatch(/^var\(--font-plex-sans\)/);
+    expect(token("sans")).toMatch(/^var\(--font-atkinson\)/);
+    expect(token("display")).toMatch(/^var\(--font-jacquard\)/);
+    expect(token("fell")).toMatch(/^var\(--font-im-fell\)/);
+    // The archived page looks like a page without a style sheet.
+    expect(token("serif")).toBe('"Times New Roman", Times, serif');
     expect(token("mono")).toBe('ui-monospace, "SF Mono", Menlo, Consolas, monospace');
     // Tokens that read a runtime variable must be inlined, or Tailwind resolves them on :root.
-    expect(css).toMatch(/@theme inline\s*\{[^}]*--font-serif/);
+    expect(css).toMatch(/@theme inline\s*\{[^}]*--font-sans/);
   });
 
-  it("puts both font variables on <html> in the root layout", () => {
+  it("puts the font variables on <html> in the root layout", () => {
     const layout = readFileSync(join(appDir, "layout.tsx"), "utf8");
     expect(layout).toMatch(/import \{ fontVariables \} from "\.\/fonts"/);
     expect(layout).toMatch(/<html[^>]*className=\{fontVariables\}/);
+  });
+});
+
+describe("Jacquard 24 is set only at multiples of 24 px and never bold", () => {
+  const webDir = resolve(appDir, "..");
+  function sources(dir: string): string[] {
+    return readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) return sources(path);
+      return /\.tsx?$/.test(name) ? [path] : [];
+    });
+  }
+  const files = ["app", "components"].flatMap((d) => sources(join(webDir, d)));
+  /** Every class list (a string literal) that sets the display face. */
+  const displayClasses = files.flatMap((f) =>
+    [...readFileSync(f, "utf8").matchAll(/["'`]([^"'`]*\bfont-display\b[^"'`]*)["'`]/g)].map((m) => ({ file: basename(f), classes: m[1] })),
+  );
+
+  it("is used for the headline, headings, numbers and names", () => {
+    expect(displayClasses.length).toBeGreaterThan(4);
+  });
+
+  it.each(["text-px24", "text-px48", "text-px72", "text-px96"])("%s is a multiple of 24 px", (step) => {
+    const theme = readFileSync(join(appDir, "theme.css"), "utf8");
+    const px = Number(step.slice(7));
+    expect(theme).toContain(`--text-px${px}: ${px / 16}rem;`);
+  });
+
+  it("every use names a 24 px step, and none is bold or letter-spaced", () => {
+    for (const { file, classes } of displayClasses) {
+      const sizes = classes.split(/\s+/).filter((c) => /(?:^|:)text-(?:xs|sm|base|quote|lg|xl|title|2xl|display|display-sm|px\d+)$/.test(c));
+      expect(sizes.length, `${file}: ${classes}`).toBeGreaterThan(0);
+      for (const s of sizes) expect(s, `${file}: ${classes}`).toMatch(/text-px(?:24|48|72|96)$/);
+      expect(classes, file).not.toMatch(/font-(?:semibold|bold|medium)|tracking-/);
+    }
   });
 });

@@ -8,8 +8,8 @@ import type { Repair } from "../../lib/landing/story";
 
 export function RepairDiff({ repair }: { repair: Repair }) {
   return (
-    <section aria-labelledby="repair-heading" className="flex flex-col gap-4">
-      <h2 id="repair-heading" className="text-xl text-ink">
+    <section aria-labelledby="repair-heading" className="plate -mx-4 flex flex-col gap-4 px-4 py-6">
+      <h2 id="repair-heading" className="font-display text-px48 text-ink">
         It writes the repair
       </h2>
       <div className="flex max-w-4xl flex-col border border-rule bg-panel py-3 font-mono text-sm">

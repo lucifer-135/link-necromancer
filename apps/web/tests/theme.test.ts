@@ -60,27 +60,29 @@ function blockAt(css: string, start: number): { body: string; end: number } {
 
 const SURFACES = ["ground", "panel", "raised", "gone-bg", "new-bg"] as const;
 
-// The night ground: the visited-link purple #551A8B taken down to night, with a panel and a raised step of the same hue.
+// A warm near-black ground in front of the wall, with a solid field (panel) and a raised step.
 const DESIGN: Record<string, { hex: string; ratios?: number[]; floor?: number }> = {
-  ground: { hex: "#1B1030" },
-  panel: { hex: "#231739" },
-  raised: { hex: "#2E2147" },
-  "gone-bg": { hex: "#33241E" },
-  "new-bg": { hex: "#17213F" },
-  ink: { hex: "#EEEAF4", ratios: [15.22, 14.13, 12.43, 12.54, 13.36], floor: 4.5 },
-  muted: { hex: "#B9B0CB", ratios: [8.71, 8.09, 7.11, 7.18, 7.64], floor: 4.5 },
-  then: { hex: "#E8D5AE", ratios: [12.52, 11.62, 10.22, 10.31, 10.98], floor: 4.5 },
-  gone: { hex: "#BFA884", ratios: [7.86, 7.3, 6.42, 6.48, 6.9], floor: 4.5 },
-  cold: { hex: "#A3C6EA", ratios: [10.16, 9.43, 8.3, 8.37, 8.92], floor: 4.5 },
-  rule: { hex: "#8A7BA6", ratios: [4.7, 4.36, 3.84, 3.87, 4.12], floor: 3 },
-  focus: { hex: "#F4F4F4", ratios: [16.41, 15.24, 13.4, 13.52, 14.4], floor: 3 },
-  "link-night": { hex: "#B3BEFF", ratios: [10.08, 9.36, 8.23, 8.31, 8.84], floor: 4.5 },
-  vampire: { hex: "#FF7A7A", ratios: [7.15, 6.64, 5.84, 5.89, 6.27], floor: 4.5 },
-  ghost: { hex: "#BCC8DA", ratios: [10.67, 9.91, 8.71, 8.79, 9.36], floor: 4.5 },
-  zombie: { hex: "#9FD46E", ratios: [10.41, 9.67, 8.5, 8.58, 9.14], floor: 4.5 },
-  wanderer: { hex: "#82B6FF", ratios: [8.67, 8.05, 7.08, 7.14, 7.61], floor: 4.5 },
-  alive: { hex: "#F2C14E", ratios: [10.76, 9.99, 8.78, 8.86, 9.44], floor: 4.5 },
-  unknown: { hex: "#BBB0CC", ratios: [8.76, 8.14, 7.16, 7.22, 7.69], floor: 4.5 },
+  ground: { hex: "#100B09" },
+  panel: { hex: "#1B130E" },
+  raised: { hex: "#2A1E16" },
+  "gone-bg": { hex: "#2E1D15" },
+  "new-bg": { hex: "#132034" },
+  ink: { hex: "#F5ECDC", ratios: [16.68, 15.63, 13.83, 13.75, 13.95], floor: 4.5 },
+  muted: { hex: "#C9B79C", ratios: [10, 9.37, 8.29, 8.24, 8.36], floor: 4.5 },
+  then: { hex: "#E8D5AE", ratios: [13.56, 12.7, 11.24, 11.18, 11.34], floor: 4.5 },
+  gone: { hex: "#BFA884", ratios: [8.52, 7.98, 7.06, 7.02, 7.13], floor: 4.5 },
+  cold: { hex: "#A3C6EA", ratios: [11.01, 10.32, 9.12, 9.08, 9.21], floor: 4.5 },
+  rule: { hex: "#7F6A4C", ratios: [3.79, 3.55, 3.14, 3.12, 3.17], floor: 3 },
+  lamp: { hex: "#F6B948", ratios: [11.13, 10.43, 9.22, 9.17, 9.31], floor: 4.5 },
+  "link-night": { hex: "#B3BEFF", ratios: [10.92, 10.23, 9.05, 9, 9.13], floor: 4.5 },
+  // The wall's lines: decoration behind the page, never text to read.
+  wall: { hex: "#6A5640" },
+  vampire: { hex: "#FF6B4E", ratios: [6.95, 6.51, 5.76, 5.73, 5.81], floor: 4.5 },
+  ghost: { hex: "#EDE3D0", ratios: [15.36, 14.4, 12.73, 12.67, 12.85], floor: 4.5 },
+  zombie: { hex: "#A8CC5A", ratios: [10.66, 9.99, 8.84, 8.79, 8.92], floor: 4.5 },
+  wanderer: { hex: "#9FC0E8", ratios: [10.41, 9.75, 8.63, 8.58, 8.71], floor: 4.5 },
+  alive: { hex: "#F2C14E", ratios: [11.65, 10.92, 9.66, 9.61, 9.75], floor: 4.5 },
+  unknown: { hex: "#A89880", ratios: [6.95, 6.52, 5.76, 5.73, 5.82], floor: 4.5 },
 };
 
 // The white page of the landing wipe: text and links on paper, the browser's own link blue.
@@ -101,7 +103,7 @@ describe("colour tokens", () => {
     for (const [name, { hex }] of Object.entries({ ...DESIGN, ...PAPER })) expect(tokens.get(name), name).toBe(hex);
   });
 
-  it("keeps the ground in the hue of a visited link (#551A8B), very dark", () => {
+  it("keeps the ground warm and nearly black", () => {
     const hue = (hex: string) => {
       const n = Number.parseInt(hex.slice(1), 16);
       const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -113,8 +115,9 @@ describe("colour tokens", () => {
     };
     for (const surface of ["ground", "panel", "raised"]) {
       const hex = tokens.get(surface) ?? "";
-      expect(Math.abs(hue(hex) - hue("#551A8B")), surface).toBeLessThan(12);
-      expect(luminance(hex), surface).toBeLessThan(0.04);
+      expect(hue(hex), surface).toBeGreaterThan(10);
+      expect(hue(hex), surface).toBeLessThan(40);
+      expect(luminance(hex), surface).toBeLessThan(0.02);
     }
   });
 
@@ -152,8 +155,8 @@ describe("colour tokens", () => {
       });
     }
 
-    it("primary buttons (ground on ink) pass 4.5:1", () => {
-      expect(contrast(tokens.get("ground") ?? "", tokens.get("ink") ?? "")).toBeGreaterThanOrEqual(4.5);
+    it("primary buttons (ground on lamp) pass 4.5:1", () => {
+      expect(contrast(tokens.get("ground") ?? "", tokens.get("lamp") ?? "")).toBeGreaterThanOrEqual(4.5);
     });
   });
 });
@@ -261,9 +264,9 @@ describe("run styles and motion", () => {
     }
   });
 
-  it("draws a 2 px focus outline with a 2 px offset", () => {
+  it("draws a 2 px lamp focus outline with a 2 px offset", () => {
     const focus = blockAt(css, css.indexOf(":focus-visible")).body;
-    expect(focus).toContain("outline: 2px solid var(--color-focus)");
+    expect(focus).toContain("outline: 2px solid var(--color-lamp)");
     expect(focus).toContain("outline-offset: 2px");
   });
 
@@ -271,5 +274,94 @@ describe("run styles and motion", () => {
     const html = blockAt(css, css.indexOf("html {")).body;
     expect(html).toContain("background-color: var(--color-ground)");
     expect(html).toContain("color: var(--color-ink)");
+  });
+});
+
+describe("the lantern's light (app/lantern.css)", () => {
+  const lantern = stripComments(readFileSync(join(appDir, "lantern.css"), "utf8"));
+  const rgb = (hex: string) => {
+    const n = Number.parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const hex = (c: number[]) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+  /** `top` at `alpha` over `bottom`, in sRGB as a browser blends it. */
+  const over = (top: string, alpha: number, bottom: string) => hex(rgb(bottom).map((b, i) => b * (1 - alpha) + rgb(top)[i] * alpha));
+
+  /** Every colour stop of the warm tint: rgb(246 185 72 / a), the lamp colour. */
+  const tintAlphas = [...lantern.matchAll(/rgb\(246 185 72 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+  const brightestWall = over(tokens.get("lamp") ?? "", Math.max(...tintAlphas), tokens.get("wall") ?? "");
+
+  it("is imported after the theme", () => {
+    const lines = stripComments(globals)
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l !== "");
+    expect(lines.slice(0, 3)).toEqual(['@import "tailwindcss";', '@import "./theme.css";', '@import "./lantern.css";']);
+  });
+
+  it("tints the light with the lamp colour, faintly", () => {
+    expect(tokens.get("lamp")).toBe("#F6B948");
+    expect(tintAlphas.length).toBeGreaterThan(0);
+    expect(Math.max(...tintAlphas)).toBeLessThanOrEqual(0.15);
+  });
+
+  it("keeps the lamp focus ring at 3:1 against the brightest lit wall", () => {
+    expect(contrast(tokens.get("lamp") ?? "", brightestWall)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("would leave muted and verdict text under 4.5:1 on the lit wall, so text needs a solid plate", () => {
+    for (const name of ["muted", "vampire", "unknown"]) expect(contrast(tokens.get(name) ?? "", brightestWall), name).toBeLessThan(4.5);
+    // The plate is the ground itself, fully opaque: every ratio of the token table holds on it.
+    const plate = blockAt(lantern, lantern.indexOf(".plate {")).body;
+    expect(plate).toContain("background-color: var(--color-ground)");
+  });
+
+  it("keeps the wall faint: its lines show, but darker than any text token", () => {
+    const wall = tokens.get("wall") ?? "";
+    expect(contrast(wall, tokens.get("ground") ?? "")).toBeGreaterThan(2);
+    for (const name of ["ink", "muted", "then", "gone"]) expect(luminance(wall)).toBeLessThan(luminance(tokens.get(name) ?? ""));
+  });
+
+  it("draws gradients only in the dark layer and its tint", () => {
+    const rules = [...lantern.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    for (const [, selector, body] of rules) {
+      if (!/gradient/.test(body)) continue;
+      expect(selector.trim(), selector).toMatch(/^\.lantern-(?:dark|tint)\b/);
+    }
+    expect(lantern).toMatch(/radial-gradient/);
+  });
+
+  it("moves the light by transform only and darkens the scan page more", () => {
+    const dark = blockAt(lantern, lantern.indexOf(".lantern-dark {")).body;
+    expect(dark).toContain("transform: translate3d(var(--light-x), var(--light-y), 0)");
+    expect(dark).toContain("pointer-events: none");
+    expect(dark).toContain("position: fixed");
+    const alphas = (body: string) => [...body.matchAll(/rgb\(16 11 9 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+    const reading = blockAt(lantern, lantern.indexOf('.lantern-dark[data-mode="reading"] {')).body;
+    expect(Math.max(...alphas(reading))).toBeGreaterThan(Math.max(...alphas(dark)));
+  });
+
+  it("flickers only with motion allowed, and only by opacity", () => {
+    const mediaStart = lantern.indexOf("@media (prefers-reduced-motion: no-preference)");
+    expect(mediaStart).toBeGreaterThan(-1);
+    const media = blockAt(lantern, mediaStart);
+    expect(media.body).toMatch(/animation: lantern-flicker /);
+    const outside = lantern.slice(0, mediaStart) + lantern.slice(media.end);
+    expect(outside.replace(/@keyframes lantern-flicker/, "")).not.toMatch(/animation/);
+    const frames = blockAt(lantern, lantern.indexOf("@keyframes lantern-flicker")).body;
+    const properties = [...frames.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+    expect(new Set(properties)).toEqual(new Set(["opacity"]));
+    expect(lantern).not.toMatch(/transition|shadow|blur|filter:/);
+  });
+
+  it("keeps the wall and the figure out of the pointer's way and out of selection", () => {
+    const wall = blockAt(lantern, lantern.indexOf(".wall {")).body;
+    expect(wall).toContain("pointer-events: none");
+    expect(wall).toContain("user-select: none");
+    expect(wall).toContain("color: var(--color-wall)");
+    const figure = blockAt(lantern, lantern.indexOf(".lantern-figure {")).body;
+    expect(figure).toContain("pointer-events: none");
+    // The figure is the ground itself: it shows only where the wall's words are missing.
+    expect(blockAt(lantern, lantern.indexOf(".figure-pos {")).body).toContain("fill: var(--color-ground)");
   });
 });

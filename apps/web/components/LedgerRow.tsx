@@ -13,7 +13,7 @@ import type { Verdict } from "@link-necromancer/core/pure";
 import { formatLongDate } from "../lib/compare/now-statement";
 import type { Provenance } from "../lib/compare/comparison";
 import type { LedgerRow } from "../lib/scan/selectors";
-import { VERDICT_WORDS, VerdictIcon } from "./icons/VerdictIcon";
+import { RunsCodeIcon, VERDICT_WORDS, VerdictIcon } from "./icons/VerdictIcon";
 
 /** Each verdict colour is used only for its own verdict; unchecked rows use `unknown`. */
 export const VERDICT_TEXT: Readonly<Record<Verdict, string>> = {
@@ -84,7 +84,7 @@ function StatusWord({ row }: { row: LedgerRow }) {
   if (row.status === "unchecked") return <VerdictWord verdict="unknown" word="Unchecked" className="text-base" />;
   return (
     <span className="inline-flex items-center gap-2 text-base text-muted">
-      <span className="inline-block size-4" aria-hidden="true" />
+      <span className="inline-block size-6" aria-hidden="true" />
       Pending
     </span>
   );
@@ -131,7 +131,8 @@ export function LedgerRowView({ row, selected, tabIndex, onSelect }: LedgerRowVi
         <span className="flex items-center gap-4">
           <StatusWord row={row} />
           {row.runsCode !== undefined ? (
-            <span className="text-sm text-ink">
+            <span className="inline-flex items-center gap-2 text-sm text-ink">
+              <RunsCodeIcon />
               Runs code <span className="font-mono">{row.runsCode}</span>
             </span>
           ) : null}

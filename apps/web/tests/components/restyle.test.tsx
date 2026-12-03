@@ -165,13 +165,13 @@ describe("counters", () => {
   const numberClass = (n: number) => tokens(new RegExp(`<span class="([^"]*)">${n}</span>`).exec(html)?.[1] ?? "");
 
   it("sets the dead verdicts in large numbers", () => {
-    for (const n of [2, 12, 4]) expect(numberClass(n), String(n)).toContain("text-2xl");
+    for (const n of [2, 12, 4]) expect(numberClass(n), String(n)).toContain("text-px48");
   });
 
   it("sets alive, wanderer, unknown, unchecked and pending small", () => {
     for (const n of [300, 3, 1, 5, 673]) {
       expect(numberClass(n), String(n)).toContain("text-sm");
-      expect(numberClass(n), String(n)).not.toContain("text-2xl");
+      expect(numberClass(n), String(n)).not.toContain("text-px48");
     }
   });
 
@@ -188,7 +188,7 @@ describe("counters", () => {
 });
 
 describe("one strongest button per screen", () => {
-  const filled = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => /class="[^"]*\bbg-ink\b/.test(b));
+  const filled = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => /class="[^"]*\bbg-lamp\b/.test(b));
 
   it("is Export on the scan page, with no arrow in its text", () => {
     const menu = renderToStaticMarkup(<ExportMenuView open={false} unchecked={0} pending={0} />);

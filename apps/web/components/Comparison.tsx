@@ -8,10 +8,12 @@
 
 import type { Comparison } from "../lib/compare/comparison";
 import type { FixesState } from "../lib/scan/state";
+import { inscriptionFor } from "../lib/ui/inscription";
 import { CopyButton } from "./ActionInstall";
 import { DateLine } from "./DateLine";
 import { EvidenceList } from "./EvidenceList";
 import { STANDALONE_LINK } from "./buttons";
+import { RunsCodeIcon } from "./icons/VerdictIcon";
 import { UNVERIFIED_TEXT, VerdictWord, changedFromText, percent, savedLabel } from "./LedgerRow";
 import { EXTERNAL_LINK } from "./NowStatement";
 import { NowPanel, ThenPanel } from "./TextSide";
@@ -44,6 +46,7 @@ export function ComparisonView({ comparison: c, headingId = "comparison-heading"
   // A side that scrolls on its own needs a tab stop for keyboard scrolling; an excerpt does not scroll.
   const scrolls = excerptWords === undefined;
   const side = scrolls ? { tabIndex: 0 } : {};
+  const inscription = inscriptionFor(h.verdict, c.timeline);
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col bg-ground">
@@ -56,12 +59,23 @@ export function ComparisonView({ comparison: c, headingId = "comparison-heading"
             <span className="sr-only"> confidence</span>
           </span>
           {h.runsCode !== undefined ? (
-            <span className="text-ink">
+            <span className="inline-flex items-center gap-2 text-ink">
+              <RunsCodeIcon />
               Runs code <span className="font-mono">{h.runsCode}</span>
             </span>
           ) : null}
         </p>
-        <h2 id={headingId} tabIndex={-1} className="max-w-quote font-serif text-lg text-ink">
+        {inscription !== undefined ? (
+          <p className="flex flex-wrap gap-x-6 font-fell text-lg text-then" data-inscription="">
+            {inscription.linked !== undefined ? <span>Linked {inscription.linked}</span> : null}
+            {inscription.end !== undefined ? (
+              <span>
+                {inscription.end.word} {inscription.end.year}
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+        <h2 id={headingId} tabIndex={-1} className="max-w-quote text-lg text-ink">
           {heading ?? h.sentence}
         </h2>
         <p className="flex items-start gap-2 text-sm">
