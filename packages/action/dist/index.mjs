@@ -43913,6 +43913,15 @@ function isReservedName(hostname) {
   if (h.endsWith(".invalid")) return true;
   return /(?:^|\.)example\.[a-z]{2,}$/.test(h);
 }
+var GITHUB_OWNER_HOSTS = /* @__PURE__ */ new Set(["github.com", "www.github.com", "raw.githubusercontent.com"]);
+var PLACEHOLDER_GITHUB_OWNERS = /* @__PURE__ */ new Set(["yourusername", "yourorg", "username"]);
+var PLACEHOLDER_GITHUB_REPOS = /* @__PURE__ */ new Set(["user/repo", "owner/repo"]);
+function isPlaceholderUrl(url) {
+  if (!GITHUB_OWNER_HOSTS.has(url.hostname.toLowerCase().replace(/\.$/, ""))) return false;
+  const [owner = "", repo = ""] = url.pathname.split("/").slice(1);
+  if (PLACEHOLDER_GITHUB_OWNERS.has(owner.toLowerCase().replace(/[-_]/g, ""))) return true;
+  return PLACEHOLDER_GITHUB_REPOS.has(`${owner}/${repo.replace(/\.git$/i, "")}`.toLowerCase());
+}
 
 // ../core/src/check/history-check.ts
 var DEAD = /* @__PURE__ */ new Set(["vampire", "ghost", "zombie"]);
@@ -44911,15 +44920,35 @@ function trimBareUrl(candidate) {
     return s;
   }
 }
+function cutAtReferenceBracket(candidate) {
+  const idx = candidate.indexOf("][");
+  return idx === -1 ? candidate : candidate.slice(0, idx);
+}
+function isConnectionHintRel(rel) {
+  return rel.toLowerCase().split(/\s+/).some((token) => token === "preconnect" || token === "dns-prefetch");
+}
+var MAX_TAG_LOOKBACK = 2e3;
+var REL_ATTR_RE = /\brel\s*=\s*(?:\{\s*)?(?:(["'`])([^"'`]*)\1|([^\s>"'`{}]+))/;
+function insideConnectionHint(text5, start2) {
+  const open = text5.lastIndexOf("<", start2);
+  if (open === -1 || start2 - open > MAX_TAG_LOOKBACK) return false;
+  const before2 = text5.slice(open, start2);
+  if (before2.includes(">") || !/^<(?:link|LINK)[\s/]/.test(before2)) return false;
+  const close = text5.indexOf(">", start2);
+  const tag = text5.slice(open, close === -1 ? Math.min(text5.length, start2 + MAX_TAG_LOOKBACK) : close);
+  const rel = REL_ATTR_RE.exec(tag);
+  return rel !== null && isConnectionHintRel(rel[2] ?? rel[3] ?? "");
+}
 function extractBareUrls(text5, exclude = [], from = 0, to = text5.length) {
   const hits = [];
   const slice = text5.slice(0, to);
   BARE_URL_RE.lastIndex = from;
   for (let m = BARE_URL_RE.exec(slice); m !== null; m = BARE_URL_RE.exec(slice)) {
-    const raw = trimBareUrl(m[0]);
+    const raw = trimBareUrl(cutAtReferenceBracket(m[0]));
     if (/^https?:\/\/$/i.test(raw)) continue;
     const range = { start: m.index, end: m.index + raw.length };
     if (exclude.some((r) => overlaps(r, range))) continue;
+    if (insideConnectionHint(text5, range.start)) continue;
     hits.push({
       rawUrl: raw,
       url: raw,
@@ -53725,7 +53754,9 @@ function extractHtml(html2, offset2 = 0, asFragment2 = false) {
       const loc = node2.sourceCodeLocation;
       const attr = spec && node2.attrs.find((a) => a.name === spec.attr);
       const attrLoc = spec && loc?.attrs?.[spec.attr];
-      if (spec && attr && loc && attrLoc) {
+      const rel = node2.tagName === "link" ? node2.attrs.find((a) => a.name === "rel") : void 0;
+      const hint = rel !== void 0 && isConnectionHintRel(rel.value);
+      if (spec && attr && loc && attrLoc && !hint) {
         const attrSrc = html2.slice(attrLoc.startOffset, attrLoc.endOffset);
         const span = valueSpan(attrSrc);
         if (span && span.end > span.start) {
@@ -74300,8 +74331,8 @@ function extractMarkdown(body, offset2 = 0, mdx = false) {
   const tree = parseTree(body, mdx);
   const hits = [];
   const excluded = [];
-  const push3 = (node2, span, dest, kind, linkText) => {
-    const url = node2.url ?? "";
+  const push3 = (node2, span, dest, kind, linkText, parsedUrl = node2.url ?? "") => {
+    const url = parsedUrl;
     const where = dest && dest.end > dest.start ? dest : literalFallback(body, url, span);
     if (!where || url === "") return;
     hits.push({
@@ -74320,7 +74351,20 @@ function extractMarkdown(body, offset2 = 0, mdx = false) {
     if (span && EXCLUDED_TYPES.has(node2.type)) excluded.push(span);
     if (span && node2.type === "link") {
       const { dest, kind } = linkDestination(body, node2, span);
-      push3(node2, span, dest, kind, toText(node2));
+      if (dest === span) {
+        const raw = body.slice(span.start, span.end);
+        const cut = raw.includes("][") ? trimBareUrl(cutAtReferenceBracket(raw)) : raw;
+        const url = node2.url ?? "";
+        const dropped = raw.length - cut.length;
+        if (dropped > 0 && url.endsWith(raw.slice(cut.length))) {
+          const end = span.start + cut.length;
+          push3(node2, span, { start: span.start, end }, kind, cut, url.slice(0, url.length - dropped));
+        } else {
+          push3(node2, span, dest, kind, toText(node2));
+        }
+      } else {
+        push3(node2, span, dest, kind, toText(node2));
+      }
     } else if (span && node2.type === "image") {
       const close = body.charAt(span.start) === "!" ? findCloseBracket(body, span.start + 1, span.end) : -1;
       const dest = close !== -1 && body.charAt(close + 1) === "(" ? parseDestination(body, close + 2, span.end) : void 0;
@@ -74495,6 +74539,80 @@ function extractPackageJson(text5, offset2 = 0) {
   }));
 }
 
+// ../core/src/extract/template.ts
+var ENCODED_TEMPLATE_CHAR = /%(24|28|29|3C|3E|5B|5D|7B|7D)/gi;
+var ANYWHERE = /\$\{|\$\(|\{\{|\}\}|\{[A-Za-z_][\w.-]*\}|<[A-Za-z_][\w.-]*>/;
+var SHELL_NAME = /(?:\/v?|[-_.])\$([A-Za-z_][A-Za-z0-9_]*)/g;
+var ODATA_SEGMENTS = /* @__PURE__ */ new Set([
+  "all",
+  "batch",
+  "count",
+  "crossjoin",
+  "each",
+  "entity",
+  "metadata",
+  "query",
+  "ref",
+  "value"
+]);
+var SED_EXPRESSION = /\|https?:\/\//i;
+var HTML_INLINE_TAGS = /* @__PURE__ */ new Set([
+  "a",
+  "b",
+  "br",
+  "code",
+  "div",
+  "em",
+  "hr",
+  "i",
+  "img",
+  "kbd",
+  "li",
+  "p",
+  "s",
+  "small",
+  "span",
+  "strong",
+  "sub",
+  "sup",
+  "u",
+  "wbr"
+]);
+function decodeTemplateChars(s) {
+  return s.replace(ENCODED_TEMPLATE_CHAR, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+function hasBracketSegment(path7) {
+  const segments = path7.split("/");
+  return segments.some(
+    (seg, i2) => /^\[[^[\]]+\]$/.test(seg) || i2 === segments.length - 1 && /^\[[^[\]]+$/.test(seg)
+  );
+}
+function hasShellName(hostAndPath) {
+  for (const m of hostAndPath.matchAll(SHELL_NAME)) {
+    const name2 = m[1] ?? "";
+    const wholeSegment = m[0].startsWith("/") && !m[0].startsWith("/v");
+    const after2 = hostAndPath.charAt((m.index ?? 0) + m[0].length);
+    const segmentEnds = after2 === "" || after2 === "/" || after2 === "(";
+    if (wholeSegment && segmentEnds && ODATA_SEGMENTS.has(name2)) continue;
+    return true;
+  }
+  return false;
+}
+function hasTemplateText(url) {
+  if (SED_EXPRESSION.test(url)) return true;
+  const decoded = decodeTemplateChars(url);
+  if (ANYWHERE.test(decoded)) return true;
+  const rest = decoded.replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//, "");
+  const hostAndPath = rest.split(/[?#]/, 1)[0] ?? "";
+  if (hasShellName(hostAndPath)) return true;
+  const slash = hostAndPath.indexOf("/");
+  return slash !== -1 && hasBracketSegment(hostAndPath.slice(slash));
+}
+function followedByPlaceholder(textAfter) {
+  const m = /^<([A-Za-z_][\w.-]*)>/.exec(textAfter);
+  return m !== null && !HTML_INLINE_TAGS.has((m[1] ?? "").toLowerCase());
+}
+
 // ../core/src/extract/index.ts
 var WORKFLOW_RE = /(?:^|\/)\.github\/workflows\/[^/]+\.ya?ml$/i;
 function toPosixPath2(filePath) {
@@ -74549,6 +74667,9 @@ function workflowHits(text5) {
     execution: m.execution
   }));
 }
+function isTemplateHit(h, text5) {
+  return hasTemplateText(h.url) || hasTemplateText(h.rawUrl) || followedByPlaceholder(text5.slice(h.urlEnd, h.urlEnd + 64));
+}
 var SCHEME_RE = /^([A-Za-z][A-Za-z0-9+.-]*):/;
 function skippedFinding(key2, fragment, occurrences) {
   return {
@@ -74570,7 +74691,7 @@ async function extractUrlsWithSkipped(content3, filePath, blame, config) {
   const file = toPosixPath2(filePath);
   if (looksBinary(content3)) return { occurrences: [], skipped: [] };
   const src = new SourceText(content3);
-  const hits = runHandler(fileTypeOf(file), src);
+  const hits = runHandler(fileTypeOf(file), src).filter((h) => !isTemplateHit(h, src.text));
   const blameByLine = /* @__PURE__ */ new Map();
   const linkedAtFor = (line) => {
     let p = blameByLine.get(line);
@@ -75510,12 +75631,6 @@ async function guardedFetch(url, options, ports, scheduler, maxHopsOrOptions = D
     return { response, redirectChain, finalUrl: currentUrl };
   }
 }
-
-// ../core/src/check/browser-accept.ts
-var BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-
-// ../core/src/check/soft-404.ts
-import { randomInt } from "node:crypto";
 
 // ../../node_modules/.pnpm/linkedom@0.18.15/node_modules/linkedom/esm/shared/symbols.js
 var CHANGED = /* @__PURE__ */ Symbol("changed");
@@ -95665,7 +95780,163 @@ function pageMainText(page) {
   }
 }
 
+// ../core/src/check/parked.ts
+var PARKED_CONFIDENCE = 0.9;
+var PARKING_NAMESERVER_SUFFIXES = [
+  "sedoparking.com",
+  "bodis.com",
+  "parkingcrew.net",
+  "above.com",
+  "afternic.com",
+  "dan.com"
+];
+var PARKING_ASSET_HOSTS = [
+  "parkingcrew.net",
+  "sedoparking.com",
+  "bodis.com",
+  "above.com",
+  "afternic.com",
+  "dan.com"
+];
+var ADSENSE_FOR_DOMAINS_HOST = "www.google.com";
+var ADSENSE_FOR_DOMAINS_PATH = "/adsense/domains/";
+var PARKING_PHRASES = [
+  /\b(?:this|the) domain(?: name)?(?: [a-z0-9.-]+)? (?:is|may be|might be) for sale\b/,
+  /\bbuy this domain\b/,
+  /\bthis domain (?:is|has been) parked\b/,
+  /\bthis (?:web )?page is parked\b/,
+  /\bparked free,? courtesy of\b/,
+  /\bthis domain (?:name )?is available for (?:purchase|sale)\b/,
+  /\bmake an offer on this domain\b/,
+  // German: "this website / domain is for sale".
+  /\bdiese (?:website|webseite|domain) (?:steht|ist) zum verkauf\b/
+];
+var HOST_FOR_SALE = / (?:is|may be) for sale\b/g;
+var HOST_NAME = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
+var PARKING_TEXT_CAP = 4e3;
+var MAX_WORDS_PHRASE_IN_HEADING = 400;
+var MAX_WORDS_PHRASE_IN_BODY = 150;
+function isParkingNameserver(ns) {
+  const host = ns.trim().toLowerCase().replace(/\.+$/, "");
+  if (host === "") return false;
+  return PARKING_NAMESERVER_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));
+}
+function hasParkingSignature(html2) {
+  if (html2.trim() === "") return false;
+  let doc;
+  try {
+    doc = parseDocument2(html2);
+  } catch {
+    return false;
+  }
+  return documentHasParkingSignature(doc);
+}
+function documentHasParkingSignature(doc) {
+  try {
+    if (loadsParkingAsset(doc)) return true;
+    const visibleFull = documentText(doc);
+    const words = countWords(visibleFull);
+    if (words > MAX_WORDS_PHRASE_IN_HEADING) return false;
+    const parts = [documentTitle(doc)];
+    let length = parts[0].length;
+    for (const h of Array.from(doc.querySelectorAll("h1, h2"))) {
+      if (length > PARKING_TEXT_CAP) break;
+      const text5 = h.textContent ?? "";
+      parts.push(text5);
+      length += text5.length + 1;
+    }
+    const headings = phraseText(parts.join(" "));
+    if (matchesPhrase(headings)) return true;
+    return words <= MAX_WORDS_PHRASE_IN_BODY && matchesPhrase(phraseText(visibleFull));
+  } catch {
+    return false;
+  }
+}
+async function checkParked(input2, dns, scheduler) {
+  const etld1 = registrableDomain2(input2.url);
+  let parkingNs = false;
+  if (etld1) {
+    try {
+      const lookup = () => dns.resolveNs(etld1);
+      const ns = scheduler ? await scheduler.run(etld1, lookup) : await lookup();
+      parkingNs = ns.some(isParkingNameserver);
+    } catch {
+      parkingNs = false;
+    }
+  }
+  const pageSignatureMatch = hasParkingSignature(input2.body);
+  const evidence = { parkingNs, pageSignatureMatch };
+  if (!parkingNs && !pageSignatureMatch) return { candidate: void 0, evidence };
+  return {
+    candidate: { verdict: "vampire", reasonCode: "parked", confidence: PARKED_CONFIDENCE },
+    evidence
+  };
+}
+function phraseText(text5) {
+  return collapseWhitespace2(text5.slice(0, PARKING_TEXT_CAP * 2)).toLowerCase().slice(0, PARKING_TEXT_CAP);
+}
+function matchesPhrase(text5) {
+  if (text5 === "") return false;
+  return PARKING_PHRASES.some((re) => re.test(text5)) || hostIsForSale(text5);
+}
+function hostIsForSale(text5) {
+  HOST_FOR_SALE.lastIndex = 0;
+  for (let m = HOST_FOR_SALE.exec(text5); m; m = HOST_FOR_SALE.exec(text5)) {
+    let start2 = m.index;
+    while (start2 > 0 && isHostChar(text5.charCodeAt(start2 - 1))) start2--;
+    while (start2 < m.index && (text5.charCodeAt(start2) === 46 || text5.charCodeAt(start2) === 45)) start2++;
+    if (HOST_NAME.test(text5.slice(start2, m.index))) return true;
+  }
+  return false;
+}
+function isHostChar(c) {
+  return c >= 97 && c <= 122 || c >= 48 && c <= 57 || c === 45 || c === 46;
+}
+function loadsParkingAsset(doc) {
+  for (const el of Array.from(doc.querySelectorAll("script[src], iframe[src], frame[src]"))) {
+    const url = assetUrl(el.getAttribute("src") ?? "");
+    if (url === void 0) continue;
+    if (isParkingHost(url.hostname)) return true;
+    if (el.tagName.toLowerCase() === "script" && url.hostname === ADSENSE_FOR_DOMAINS_HOST && url.pathname.toLowerCase().startsWith(ADSENSE_FOR_DOMAINS_PATH)) {
+      return true;
+    }
+  }
+  for (const el of Array.from(doc.querySelectorAll("link[href][rel]"))) {
+    const rel = (el.getAttribute("rel") ?? "").toLowerCase().split(/\s+/);
+    if (!rel.includes("icon") && !rel.includes("stylesheet")) continue;
+    const url = assetUrl(el.getAttribute("href") ?? "");
+    if (url && isParkingHost(url.hostname)) return true;
+  }
+  return false;
+}
+function isParkingHost(host) {
+  return PARKING_ASSET_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+function assetUrl(src) {
+  const s = src.trim();
+  const absolute = /^https?:\/\//i.test(s) ? s : s.startsWith("//") ? `https:${s}` : void 0;
+  if (absolute === void 0) return void 0;
+  try {
+    return new URL(absolute);
+  } catch {
+    return void 0;
+  }
+}
+function registrableDomain2(url) {
+  let hostname;
+  try {
+    hostname = new URL(url).hostname;
+  } catch {
+    return void 0;
+  }
+  return registrableDomainOf(hostname, { privateSuffixes: false });
+}
+
+// ../core/src/check/browser-accept.ts
+var BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
 // ../core/src/check/soft-404.ts
+import { randomInt } from "node:crypto";
 var SOFT_404_SIMILARITY_THRESHOLD = 0.9;
 var SOFT_404_CONFIDENCE = 0.85;
 var SOFT_404_MIN_WORDS = 25;
@@ -96106,6 +96377,11 @@ function isRedirectToRoot(original, final, crossDomain) {
   return path7 !== "/" && !ROOT_INDEX_PATH.test(path7) && !ROOT_LANGUAGE_PATH.test(path7);
 }
 var NOT_JUDGED = { verdict: "unknown", reasonCode: "skipped", confidence: 0 };
+var GITHUB_HOSTS = /* @__PURE__ */ new Set(["github.com", "www.github.com"]);
+var SIGNED_IN_ONLY_PATH = /^\/[^/]+\/[^/]+\/(?:stargazers|watchers)\/?$/;
+function isSignedInOnlyGithubPage(url) {
+  return GITHUB_HOSTS.has(url.hostname) && SIGNED_IN_ONLY_PATH.test(url.pathname);
+}
 function squashName(s) {
   return s.toLowerCase().replace(/[-_]/g, "");
 }
@@ -96172,7 +96448,11 @@ async function classifyOutcome(originalUrl, outcome, probe) {
   }
   if (wall !== void 0) candidates2.push({ ...NOT_JUDGED });
   const fromStatus = statusCandidate(outcome.status);
-  if (fromStatus) candidates2.push(fromStatus);
+  if (outcome.status === 404 && isSignedInOnlyGithubPage(final)) {
+    candidates2.push({ ...NOT_JUDGED });
+  } else if (fromStatus) {
+    candidates2.push(fromStatus);
+  }
   if (outcome.status === 200 && redirected && !hostile) {
     const moved = movedToOwnSubdomain(original, final, crossDomain);
     if (wall === void 0 && !moved && isRedirectToRoot(original, final, crossDomain)) {
@@ -96408,7 +96688,7 @@ async function seance(url, linkedAt, ports, config, runtime, options) {
       misses.fetchFailed();
       continue;
     }
-    if (response.status !== 200 || !isHtml(response.headers, response.body)) {
+    if (response.status !== 200 || !isHtml(response.headers, response.body) || hasParkingSignature(response.body)) {
       misses.unusable();
       continue;
     }
@@ -96524,7 +96804,7 @@ var USER_CONTENT = "user-content-";
 var GITHUB_LINE_ANCHOR = /^L\d+(?:C\d+)?(?:-L\d+(?:C\d+)?)?$/;
 var GITLAB_LINE_ANCHOR = /^L\d+-\d+$/;
 var BITBUCKET_LINE_ANCHOR = /^lines-\d+(?:[:,-]\d+)*$/;
-var GITHUB_HOSTS = /* @__PURE__ */ new Set(["github.com", "www.github.com", "gist.github.com"]);
+var GITHUB_HOSTS2 = /* @__PURE__ */ new Set(["github.com", "www.github.com", "gist.github.com"]);
 var GITHUB_DYNAMIC_PREFIXES = [
   "issuecomment-",
   "issue-",
@@ -96687,145 +96967,10 @@ function safeDecode(s) {
 }
 function isGitHubHost(pageUrl) {
   try {
-    return GITHUB_HOSTS.has(new URL(pageUrl).hostname.toLowerCase());
+    return GITHUB_HOSTS2.has(new URL(pageUrl).hostname.toLowerCase());
   } catch {
     return false;
   }
-}
-
-// ../core/src/check/parked.ts
-var PARKED_CONFIDENCE = 0.9;
-var PARKING_NAMESERVER_SUFFIXES = [
-  "sedoparking.com",
-  "bodis.com",
-  "parkingcrew.net",
-  "above.com",
-  "afternic.com",
-  "dan.com"
-];
-var PARKING_ASSET_HOSTS = [
-  "parkingcrew.net",
-  "sedoparking.com",
-  "bodis.com",
-  "above.com",
-  "afternic.com",
-  "dan.com"
-];
-var PARKING_PHRASES = [
-  /\b(?:this|the) domain(?: name)?(?: [a-z0-9.-]+)? (?:is|may be|might be) for sale\b/,
-  /\bbuy this domain\b/,
-  /\bthis domain (?:is|has been) parked\b/,
-  /\bthis (?:web )?page is parked\b/,
-  /\bparked free,? courtesy of\b/,
-  /\bthis domain (?:name )?is available for (?:purchase|sale)\b/,
-  /\bmake an offer on this domain\b/
-];
-var HOST_FOR_SALE = / (?:is|may be) for sale\b/g;
-var HOST_NAME = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
-var PARKING_TEXT_CAP = 4e3;
-var MAX_WORDS_PHRASE_IN_HEADING = 400;
-var MAX_WORDS_PHRASE_IN_BODY = 150;
-function isParkingNameserver(ns) {
-  const host = ns.trim().toLowerCase().replace(/\.+$/, "");
-  if (host === "") return false;
-  return PARKING_NAMESERVER_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));
-}
-function hasParkingSignature(html2) {
-  if (html2.trim() === "") return false;
-  let doc;
-  try {
-    doc = parseDocument2(html2);
-  } catch {
-    return false;
-  }
-  return documentHasParkingSignature(doc);
-}
-function documentHasParkingSignature(doc) {
-  try {
-    if (loadsParkingAsset(doc)) return true;
-    const visibleFull = documentText(doc);
-    const words = countWords(visibleFull);
-    if (words > MAX_WORDS_PHRASE_IN_HEADING) return false;
-    const parts = [documentTitle(doc)];
-    let length = parts[0].length;
-    for (const h of Array.from(doc.querySelectorAll("h1, h2"))) {
-      if (length > PARKING_TEXT_CAP) break;
-      const text5 = h.textContent ?? "";
-      parts.push(text5);
-      length += text5.length + 1;
-    }
-    const headings = phraseText(parts.join(" "));
-    if (matchesPhrase(headings)) return true;
-    return words <= MAX_WORDS_PHRASE_IN_BODY && matchesPhrase(phraseText(visibleFull));
-  } catch {
-    return false;
-  }
-}
-async function checkParked(input2, dns, scheduler) {
-  const etld1 = registrableDomain2(input2.url);
-  let parkingNs = false;
-  if (etld1) {
-    try {
-      const lookup = () => dns.resolveNs(etld1);
-      const ns = scheduler ? await scheduler.run(etld1, lookup) : await lookup();
-      parkingNs = ns.some(isParkingNameserver);
-    } catch {
-      parkingNs = false;
-    }
-  }
-  const pageSignatureMatch = hasParkingSignature(input2.body);
-  const evidence = { parkingNs, pageSignatureMatch };
-  if (!parkingNs && !pageSignatureMatch) return { candidate: void 0, evidence };
-  return {
-    candidate: { verdict: "vampire", reasonCode: "parked", confidence: PARKED_CONFIDENCE },
-    evidence
-  };
-}
-function phraseText(text5) {
-  return collapseWhitespace2(text5.slice(0, PARKING_TEXT_CAP * 2)).toLowerCase().slice(0, PARKING_TEXT_CAP);
-}
-function matchesPhrase(text5) {
-  if (text5 === "") return false;
-  return PARKING_PHRASES.some((re) => re.test(text5)) || hostIsForSale(text5);
-}
-function hostIsForSale(text5) {
-  HOST_FOR_SALE.lastIndex = 0;
-  for (let m = HOST_FOR_SALE.exec(text5); m; m = HOST_FOR_SALE.exec(text5)) {
-    let start2 = m.index;
-    while (start2 > 0 && isHostChar(text5.charCodeAt(start2 - 1))) start2--;
-    while (start2 < m.index && (text5.charCodeAt(start2) === 46 || text5.charCodeAt(start2) === 45)) start2++;
-    if (HOST_NAME.test(text5.slice(start2, m.index))) return true;
-  }
-  return false;
-}
-function isHostChar(c) {
-  return c >= 97 && c <= 122 || c >= 48 && c <= 57 || c === 45 || c === 46;
-}
-function loadsParkingAsset(doc) {
-  for (const el of Array.from(doc.querySelectorAll("script[src], iframe[src], frame[src]"))) {
-    const host = assetHost(el.getAttribute("src") ?? "");
-    if (host && PARKING_ASSET_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return true;
-  }
-  return false;
-}
-function assetHost(src) {
-  const s = src.trim();
-  const absolute = /^https?:\/\//i.test(s) ? s : s.startsWith("//") ? `https:${s}` : void 0;
-  if (absolute === void 0) return void 0;
-  try {
-    return new URL(absolute).hostname.toLowerCase();
-  } catch {
-    return void 0;
-  }
-}
-function registrableDomain2(url) {
-  let hostname;
-  try {
-    hostname = new URL(url).hostname;
-  } catch {
-    return void 0;
-  }
-  return registrableDomainOf(hostname, { privateSuffixes: false });
 }
 
 // ../core/src/check/re-registration.ts
@@ -96845,6 +96990,57 @@ async function checkReRegistration(hostname, linkedAt, ports) {
   } catch {
     return { signal: false, evidence: {} };
   }
+}
+
+// ../core/src/check/service-origin.ts
+var DOCUMENT_EXTENSIONS = /* @__PURE__ */ new Set([".md", ".markdown", ".mdx", ".rst", ".txt", ".text"]);
+var DOCUMENT_NAMES = /* @__PURE__ */ new Set([
+  "authors",
+  "changelog",
+  "changes",
+  "contributing",
+  "contributors",
+  "copying",
+  "history",
+  "licence",
+  "license",
+  "news",
+  "notice",
+  "readme"
+]);
+function isDocumentFile(file) {
+  const base = (file.split("/").pop() ?? "").toLowerCase();
+  const dot = base.lastIndexOf(".");
+  if (dot <= 0) return DOCUMENT_NAMES.has(base);
+  return DOCUMENT_EXTENSIONS.has(base.slice(dot));
+}
+function isDocumentOccurrence(o) {
+  switch (o.kind) {
+    case "inline-link":
+    case "image":
+    case "autolink":
+      return true;
+    case "html-href":
+      return o.openTagEnd !== void 0;
+    case "bare-url":
+      return isDocumentFile(o.file);
+    case "html-src":
+    case "pkg-field":
+    case "code-command":
+    case "workflow-uses":
+      return false;
+  }
+}
+function isServiceOrigin(canonicalUrl, occurrences) {
+  if (occurrences.length === 0) return false;
+  let url;
+  try {
+    url = new URL(canonicalUrl);
+  } catch {
+    return false;
+  }
+  if (url.pathname !== "/" || url.search !== "") return false;
+  return !occurrences.some(isDocumentOccurrence);
 }
 
 // ../core/src/check/index.ts
@@ -96980,7 +97176,7 @@ function createClassifier(ports, options) {
       return skippedPage(canonicalUrl);
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") return skippedPage(canonicalUrl);
-    if (isReservedName(url.hostname)) return skippedPage(canonicalUrl);
+    if (isReservedName(url.hostname) || isPlaceholderUrl(url)) return skippedPage(canonicalUrl);
     const dnsStep = await checkDns(url.hostname, shared);
     if (dnsStep.kind === "final") {
       return { ...skippedPage(canonicalUrl, dnsStep.evidence), candidates: [dnsStep.candidate] };
@@ -97060,7 +97256,8 @@ function createClassifier(ports, options) {
   }
   async function classify(canonicalUrl, fragment, occurrences, linkedAtOverride) {
     const p = await page(canonicalUrl);
-    const candidates2 = p.candidates.map((c) => ({ ...c }));
+    const serviceOrigin = p.status === 404 && isServiceOrigin(canonicalUrl, occurrences);
+    const candidates2 = p.candidates.map((c) => serviceOrigin && c.reasonCode === "http-404" ? { ...SKIPPED2 } : { ...c });
     const evidence = { ...p.evidence };
     if (fragment !== void 0 && p.pageChecks && p.html !== void 0) {
       const result = checkFragment(fragment, anchorIndex(canonicalUrl, p.html), p.finalUrl);
@@ -97068,7 +97265,7 @@ function createClassifier(ports, options) {
     }
     const linkedAt = linkedAtOverride ?? earliestLinkedAt(occurrences);
     let reRegistrationSignal = false;
-    const answered = p.status === 200 || p.status === 404 || p.status === 410;
+    const answered = !serviceOrigin && (p.status === 200 || p.status === 404 || p.status === 410);
     if (linkedAt && p.resolved && answered) {
       const rr = await checkReRegistration(new URL(canonicalUrl).hostname, linkedAt, { rdap });
       Object.assign(evidence, rr.evidence);
@@ -97647,7 +97844,7 @@ function cachedLookup(map3, key2, load) {
 // ../core/src/resurrect/github-rename.ts
 var GITHUB_RENAME_CONFIDENCE = 0.9;
 var GITHUB_API_HOST = "api.github.com";
-var GITHUB_HOSTS2 = /* @__PURE__ */ new Set(["github.com", "www.github.com"]);
+var GITHUB_HOSTS3 = /* @__PURE__ */ new Set(["github.com", "www.github.com"]);
 var NAME_RE = /^[A-Za-z0-9_.-]{1,100}$/;
 var RESERVED_OWNERS = /* @__PURE__ */ new Set([
   "about",
@@ -97676,7 +97873,7 @@ var RESERVED_OWNERS = /* @__PURE__ */ new Set([
 ]);
 function parseGitHubRepoUrl(raw) {
   const url = parseHttpUrl(raw);
-  if (!url || !GITHUB_HOSTS2.has(url.hostname.toLowerCase())) return null;
+  if (!url || !GITHUB_HOSTS3.has(url.hostname.toLowerCase())) return null;
   const segments = url.pathname.split("/").filter((s) => s.length > 0);
   const [owner, repo, ...rest] = segments;
   if (!owner || !repo) return null;
@@ -98011,16 +98208,34 @@ var sitemapMatch = async (ctx) => {
 
 // ../core/src/resurrect/snapshot-pin.ts
 var SNAPSHOT_PIN_CONFIDENCE = 0.9;
-async function findCapture(ctx, options) {
+var VAMPIRE_MAX_CAPTURE_READS = 3;
+async function findCaptures(ctx, options, limit = 1) {
   const original = ctx.finding.canonicalUrl;
-  const captures = await cdxQuery(ctx, original, { statusFilter: [200], limit: 1, ...options });
+  const captures = await cdxQuery(ctx, original, { statusFilter: [200], limit, ...options });
+  const found = [];
   for (const c of captures) {
+    if (found.length >= limit) break;
     if (c.status !== 200 || !isValidTimestamp(c.timestamp)) continue;
     if (options.before && c.timestamp >= toCdxTimestamp(options.before)) continue;
     const url = parseHttpUrl(c.url)?.toString() ?? original;
-    return { timestamp: c.timestamp, url };
+    found.push({ timestamp: c.timestamp, url });
   }
-  return null;
+  return found;
+}
+async function findCapture(ctx, options) {
+  return (await findCaptures(ctx, options))[0] ?? null;
+}
+function isGoodCapture(response) {
+  if (response.status !== 200) return false;
+  let page;
+  try {
+    page = parsePage(response.body);
+  } catch {
+    return false;
+  }
+  if (documentHasParkingSignature(page.doc)) return false;
+  const title = documentTitle(page.doc);
+  return spamMatch(title, pageMainText(page)) === void 0;
 }
 function pin(ctx, timestamp, url, confidence2) {
   return {
@@ -98043,8 +98258,11 @@ async function vampireFix(ctx) {
   const takeover = contextTakeoverDate(ctx) ?? contextLinkedAt(ctx);
   if (takeover) {
     try {
-      const capture = await findCapture(ctx, { before: takeover, sort: "newest" });
-      if (capture) return pin(ctx, capture.timestamp, capture.url, confidence2);
+      const captures = await findCaptures(ctx, { before: takeover, sort: "newest" }, VAMPIRE_MAX_CAPTURE_READS);
+      for (const capture of captures) {
+        const response = await fetchCapture(ctx, capture.timestamp, capture.url);
+        if (isGoodCapture(response)) return pin(ctx, capture.timestamp, capture.url, confidence2);
+      }
     } catch {
     }
   }
