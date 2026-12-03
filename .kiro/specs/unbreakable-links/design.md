@@ -271,11 +271,11 @@ export function inputDigest(input: CensusInput): string;      // sha256 of the c
 
 // clone.ts
 export function cloneArgs(slug: string, dest: string, base?: string): string[];   // base defaults to 'https://github.com/'; tests only
-//   ['-c','credential.helper=','-c','core.symlinks=false','-c','protocol.allow=never','-c','protocol.https.allow=always',
+//   ['-c','credential.helper=','-c','core.symlinks=false','-c','core.longpaths=true','-c','protocol.allow=never','-c','protocol.https.allow=always',
 //    'clone','--depth=1','--single-branch','--no-tags','--no-recurse-submodules','--filter=blob:limit=1m','--',
 //    `${base}${slug}.git`, dest]
 //   env: GIT_TERMINAL_PROMPT=0, GIT_LFS_SKIP_SMUDGE=1, GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=<empty temp file>, no GITHUB_TOKEN/GH_TOKEN
-//   execFile('git', args, { shell: false, timeout: 300_000 })
+//   execFile('git', args, { shell: false, timeout: 600_000 }); a clone over 1 GiB is killed and removed
 
 // sample.ts
 export function sampleUrls(slug: string, urls: readonly string[], max = 100): string[];   // ascending sha256(`${slug}\n${url}`)

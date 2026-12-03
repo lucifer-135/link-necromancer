@@ -20,9 +20,9 @@ import { findGitOnPath } from "@link-necromancer/core/node";
 import { isValidSlug } from "./input.js";
 
 export const DEFAULT_BASE = "https://github.com/";
-export const CLONE_TIMEOUT_MS = 300_000;
+export const CLONE_TIMEOUT_MS = 600_000;
 /** Largest clone kept on disk; a bigger one is killed and removed. */
-export const MAX_CLONE_BYTES = 512 * 1024 * 1024;
+export const MAX_CLONE_BYTES = 1024 * 1024 * 1024;
 const SIZE_POLL_MS = 2_000;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 
@@ -110,6 +110,8 @@ export function cloneArgs(slug: string, dest: string, base: string = DEFAULT_BAS
   return [
     "-c", "credential.helper=",
     "-c", "core.symlinks=false",
+    // Windows refuses paths over 260 characters without this; other systems ignore it.
+    "-c", "core.longpaths=true",
     "-c", "protocol.allow=never",
     "-c", "protocol.https.allow=always",
     ...(scheme === "file" ? ["-c", "protocol.file.allow=always"] : []),

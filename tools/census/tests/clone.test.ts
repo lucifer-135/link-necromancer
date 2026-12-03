@@ -8,6 +8,7 @@ import { findGitOnPath } from "@link-necromancer/core/node";
 import {
   CLONE_TIMEOUT_MS,
   CloneError,
+  MAX_CLONE_BYTES,
   cloneArgs,
   cloneEnv,
   cloneRepo,
@@ -59,6 +60,7 @@ describe("cloneArgs", () => {
     expect(cloneArgs("octo-org/hello.world", "/tmp/dest")).toEqual([
       "-c", "credential.helper=",
       "-c", "core.symlinks=false",
+      "-c", "core.longpaths=true",
       "-c", "protocol.allow=never",
       "-c", "protocol.https.allow=always",
       "clone", "--depth=1", "--single-branch", "--no-tags", "--no-recurse-submodules",
@@ -67,6 +69,15 @@ describe("cloneArgs", () => {
       "https://github.com/octo-org/hello.world.git",
       "/tmp/dest",
     ]);
+  });
+
+  it("allows long file names, so deep trees clone on Windows", () => {
+    const args = cloneArgs("o/r", "/d");
+    expect(args.slice(0, args.indexOf("clone"))).toContain("core.longpaths=true");
+  });
+
+  it("keeps clones up to 1 GiB", () => {
+    expect(MAX_CLONE_BYTES).toBe(1024 * 1024 * 1024);
   });
 
   it("allows the file protocol only for a file base", () => {
@@ -149,7 +160,7 @@ describe("cloneRepo with a fake execFile", () => {
     expect(call.args).toEqual(cloneArgs("o/r", dest));
     expect(call.options.shell).toBe(false);
     expect(call.options.timeout).toBe(CLONE_TIMEOUT_MS);
-    expect(CLONE_TIMEOUT_MS).toBe(300_000);
+    expect(CLONE_TIMEOUT_MS).toBe(600_000);
     expect(call.options.env.GITHUB_TOKEN).toBeUndefined();
     expect(call.options.env.GIT_TERMINAL_PROMPT).toBe("0");
     // The temporary config directory is removed afterwards.
