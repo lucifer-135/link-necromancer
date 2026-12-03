@@ -35,6 +35,23 @@ describe("ThenPanel and NowPanel", () => {
     expect(renderToStaticMarkup(<NowPanel now={nowText("x")} provenance={saved} />)).toContain("checked 10 January 2026");
   });
 
+  it("shows the live page's first words in quotation marks after the headline, as text, never as a link", () => {
+    const quoted = {
+      headline: "A different site. The page now shows gambling content that the archived copy did not have.",
+      evidence: [],
+      showsText: false,
+      quote: "Bet at https://bets.example.net/win today <b>now</b>",
+    };
+    const html = renderToStaticMarkup(<NowStatementView statement={quoted} />);
+    const headline = html.indexOf(quoted.headline);
+    const quote = html.indexOf("“Bet at https://bets.example.net/win today &lt;b&gt;now&lt;/b&gt;”");
+    expect(headline).toBeGreaterThanOrEqual(0);
+    expect(quote).toBeGreaterThan(headline);
+    expect(html).not.toContain("href");
+    expect(html).not.toContain("<b>");
+    expect(renderToStaticMarkup(<NowStatementView statement={{ ...quoted, quote: undefined }} />)).not.toContain("“");
+  });
+
   it("breaks long addresses in the now statement instead of running out of the pane", () => {
     const long = { headline: `The page moved to https://example.com/${"a".repeat(200)}.`, evidence: [], showsText: false };
     expect(renderToStaticMarkup(<NowStatementView statement={long} />)).toMatch(/<p class="[^"]*\[overflow-wrap:anywhere\][^"]*">The page moved/);

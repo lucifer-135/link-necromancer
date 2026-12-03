@@ -60,6 +60,15 @@ describe("ScanScreenView", () => {
     expect(html).toMatch(/id="comparison"[^>]*tabindex="-1"/);
   });
 
+  it("says the archived copy is being fetched for the row the page chose while its recall runs", () => {
+    const s = scanReducer(withGhost(), { type: "recall-started", key: KEY_A, auto: true });
+    expect(s.selected).toBe(KEY_A);
+    expect(s.selectedBy).toBe("auto");
+    const html = render(props(s));
+    expect(html).toContain("Fetching the archived copy (archive requests are paced 2 s apart)");
+    expect(html).not.toContain("Not compared with the archive yet.");
+  });
+
   it("orders the DOM: header, counters, filters, ledger, then comparison", () => {
     const html = render(props(withGhost()));
     const at = (s: string) => {
@@ -114,7 +123,15 @@ describe("ScanScreenView", () => {
       { type: "plan-ready", plan: plan({}, [occurrence({ file: `docs/${"very-long-folder-name/".repeat(8)}file.md` })]) },
       { type: "finding", key: KEY_A, finding: finding(), checkedAt: "2026-01-10T07:59:00.000Z", provenance: live },
     ]);
-    expect(render(props(s))).toMatch(/<select id="file-filter"[^>]*class="[^"]*\bw-full max-w-60\b/);
+    expect(render(props(s))).toMatch(/<select id="file-filter"[^>]*class="[^"]*\bw-full max-w-52\b/);
+  });
+
+  it("keeps the counters on one row at 1280 px: no Unchecked counter while it is 0, compact chips", () => {
+    const html = render(props(withGhost()));
+    const bar = /role="group" aria-label="Show only"[\s\S]*?<\/div>/.exec(html)?.[0] ?? "";
+    expect(bar).not.toContain("Unchecked");
+    expect([...bar.matchAll(/<button/g)].length).toBe(7);
+    expect(bar).toMatch(/<button[^>]*class="[^"]*\bgap-1\.5\b[^"]*\bpx-2\.5\b/);
   });
 
   it("hides the scrollbar under the verdict filters on a phone, and keeps them scrollable", () => {

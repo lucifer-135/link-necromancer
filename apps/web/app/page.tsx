@@ -13,6 +13,7 @@ import { ComparisonView } from "../components/Comparison";
 import { RepoForm } from "../components/RepoForm";
 import featuredLink from "../demo/featured.json";
 import savedScan from "../demo/saved-scan.json";
+import { forLanding } from "../lib/compare/comparison";
 import { parseRepoName, parseRepoUrl } from "../lib/repo-url";
 import { checkedLine, featuredHeading, loadFeaturedLink, validateFeatured } from "../lib/scan/demo";
 import { loadServerConfig } from "../lib/server-config";
@@ -24,7 +25,7 @@ const PITCH = "Links die quietly. Link Necromancer shows what the page said when
 const EXCERPT_WORDS = 60;
 
 const FEATURED_LINK = validateFeatured(featuredLink);
-const FEATURED = loadFeaturedLink(FEATURED_LINK);
+const FEATURED = forLanding(loadFeaturedLink(FEATURED_LINK));
 const HEADING = featuredHeading(FEATURED_LINK);
 const CHECKED = checkedLine(FEATURED_LINK);
 const DEMO_HREF = `/scan/${encodeURIComponent(savedScan.plan.repo.owner)}/${encodeURIComponent(savedScan.plan.repo.repo)}`;

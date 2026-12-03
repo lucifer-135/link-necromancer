@@ -88,6 +88,30 @@ describe("landing page /", () => {
     for (const name of [link.repo.owner, link.repo.repo, link.plan.occurrences[0].file]) expect(html).not.toContain(name);
   });
 
+  it("quotes the first words of the hijacked page as plain text after the now sentence", async () => {
+    const html = await landing();
+    const quote = featured.now.statement.quote;
+    expect(link.finding.reasonCode).toBe("page-hijacked");
+    expect(quote).toBe("Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025");
+    const sentence = html.indexOf(escapeHtml(featured.now.statement.headline));
+    const quoted = html.indexOf(`“${escapeHtml(quote ?? "")}”`);
+    expect(sentence).toBeGreaterThanOrEqual(0);
+    expect(quoted).toBeGreaterThan(sentence);
+    // Plain text: no element starts inside the quotation marks.
+    expect(html.slice(quoted, html.indexOf("”", quoted))).not.toContain("<");
+  });
+
+  it("leaves out what a first-time visitor cannot use: Changed from, the redirect row and the drift marks", async () => {
+    const html = await landing();
+    // The full comparison (the scan page) has all three.
+    expect(featured.header.changedFrom).toBeDefined();
+    expect(featured.evidence.some((l) => l.label === "Redirect")).toBe(true);
+    expect(html).not.toContain("Changed from");
+    expect(html).not.toContain(">Redirect<");
+    expect(html).not.toMatch(/mark for|marks:|strong drift/);
+    expect(html).toContain("100% of the text changed<");
+  });
+
   it("renders the featured comparison from the saved file on the server, labelled saved", async () => {
     const html = await landing();
     expect(featured.then.kind).toBe("text");

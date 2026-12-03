@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReportFormat } from "@link-necromancer/core/pure";
 import { createApiClient } from "../lib/scan/api-client";
-import { recallNow, resumeScan, runScan, selectionChanged, type ScanContext } from "../lib/scan/controller";
+import { openRequestLimit, recallNow, resumeScan, runScan, selectionChanged, type ScanContext } from "../lib/scan/controller";
 import { createDemoHooks, toSavedData, validateSavedScan, type SavedScan } from "../lib/scan/demo";
 import {
   comparisonFor,
@@ -360,6 +360,14 @@ function isPhone(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(max-width: 1023.98px)").matches;
 }
 
+/** The protocol the page was loaded over ("h2", "h3", "http/1.1"), when the browser reports it. */
+function pageProtocol(): string | undefined {
+  if (typeof performance === "undefined" || typeof performance.getEntriesByType !== "function") return undefined;
+  const nav = performance.getEntriesByType("navigation")[0];
+  const protocol = nav !== undefined && "nextHopProtocol" in nav ? nav.nextHopProtocol : undefined;
+  return typeof protocol === "string" ? protocol : undefined;
+}
+
 function rowButton(key: string): HTMLButtonElement | null {
   return document.querySelector<HTMLButtonElement>(`button[data-row-key="${CSS.escape(key)}"]`);
 }
@@ -430,6 +438,7 @@ export function ScanScreen({ owner, repo, scansEnabled, message, demo, demoPath,
         dispatch: store.dispatch,
         getState: store.get,
         signal: controller.signal,
+        maxOpenRequests: openRequestLimit(pageProtocol()),
       };
       if (demo) {
         demoRef.current ??= createDemoHooks(loadSaved, store.dispatch, () => setOfferSaved(true));

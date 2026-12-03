@@ -60,6 +60,9 @@ export function NowStatementView({ statement }: { statement: NowStatement }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="max-w-quote font-serif text-lg text-cold [overflow-wrap:anywhere]">{statement.headline}</p>
+      {statement.quote !== undefined ? (
+        <p className="max-w-quote font-serif text-quote text-ink [overflow-wrap:anywhere]">{`“${statement.quote}”`}</p>
+      ) : null}
       <EvidenceRows lines={statement.evidence} />
     </div>
   );

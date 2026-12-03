@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Evidence, Finding } from "@link-necromancer/core/pure";
 import { REASON_CODE_VERDICT, type ReasonCode } from "@link-necromancer/core/pure";
-import { formatLongDate, nowStatement, NOW_STATEMENTS } from "../../lib/compare/now-statement";
+import { formatLongDate, livePageQuote, nowStatement, NOW_STATEMENTS, QUOTE_WORDS } from "../../lib/compare/now-statement";
 
 const VERDICT_OF = REASON_CODE_VERDICT;
 
@@ -341,6 +341,70 @@ describe("NOW_STATEMENTS evidence and text", () => {
         },
       ),
     );
+  });
+});
+
+const SPORTSBOOK =
+  "Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025, the online sports betting landscape continues to expand, giving U.S. players access to the Best Offshore Sportsbooks.";
+
+describe("livePageQuote", () => {
+  it("quotes the first words of the page, at most 14, cut at a word and at the last clause mark", () => {
+    expect(livePageQuote(SPORTSBOOK)).toBe("Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025");
+    const words = Array.from({ length: 20 }, (_, i) => `w${i + 1}`).join(" ");
+    expect(livePageQuote(words)).toBe(`${words.split(" ").slice(0, QUOTE_WORDS).join(" ")}…`);
+    expect(livePageQuote("Cheap pills here.")).toBe("Cheap pills here.");
+    expect(QUOTE_WORDS).toBe(14);
+  });
+
+  it("removes control and format characters and folds white space", () => {
+    expect(livePageQuote("Win\u0000 big\u202E now\u0007\n\ttoday\u200B!")).toBe("Win big now today!");
+    expect(livePageQuote("\u0000\u0007 \n")).toBeUndefined();
+    expect(livePageQuote("")).toBeUndefined();
+  });
+
+  it("never quotes more than 120 characters, even for one long word", () => {
+    expect(livePageQuote("x".repeat(500))).toBe(`${"x".repeat(120)}…`);
+  });
+
+  it("property: at most 14 words, no control characters, the start of the page's words", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 400 }), (text) => {
+        const q = livePageQuote(text);
+        if (q === undefined) return;
+        expect(q.split(" ").length).toBeLessThanOrEqual(QUOTE_WORDS);
+        expect(q).not.toMatch(/[\p{Cc}\p{Cf}]/u);
+        expect(q.length).toBeLessThanOrEqual(121);
+        const start = q.replace(/…$/, "").split(" ")[0];
+        expect(text.replace(/\p{Cf}/gu, "").replace(/\p{Cc}/gu, " ")).toContain(start.replace(/[,;:]$/, ""));
+      }),
+    );
+  });
+});
+
+describe("page-hijacked quote", () => {
+  const hijacked = (category: "gambling" | "adult" | "pharmacy" | "payday-loans" | undefined, liveText = SPORTSBOOK) =>
+    finding("page-hijacked", {
+      httpStatus: 200,
+      ...(category ? { hijack: { category, terms: ["sportsbook"] } } : {}),
+      seance: { snapshotTimestamp: "20180811204926", snapshotUrl: "https://web.archive.org/web/20180811204926id_/x", drift: 1, liveText, archiveText: "Old", wordDiff: "" },
+    });
+
+  it("quotes the live page after the sentence for a hijacked page", () => {
+    const s = nowStatement(hijacked("gambling"));
+    expect(s.headline).toBe("A different site. The page now shows gambling content that the archived copy did not have.");
+    expect(s.quote).toBe("Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025");
+    expect(nowStatement(hijacked("pharmacy")).quote).toBeDefined();
+  });
+
+  it("uses the recalled live text when it is given", () => {
+    expect(nowStatement(hijacked("gambling", ""), "Fresh odds every day").quote).toBe("Fresh odds every day");
+  });
+
+  it("never quotes adult content, a page without a category, or any other reason", () => {
+    expect(nowStatement(hijacked("adult")).quote).toBeUndefined();
+    expect(nowStatement(hijacked(undefined)).quote).toBeUndefined();
+    for (const code of CODES.filter((c) => c !== "page-hijacked"))
+      expect(nowStatement(finding(code, { httpStatus: 200, hijack: { category: "gambling", terms: [] } }), SPORTSBOOK).quote, code).toBeUndefined();
   });
 });
 

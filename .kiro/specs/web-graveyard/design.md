@@ -18,11 +18,11 @@ sequenceDiagram
     P->>G: repo, branch SHA, tree, raw files, links.lock, batched blame (date + commit)
     P-->>B: PlanResponse (targets + tags + scan token + commits)
     B->>B: ledger lists every target as pending
-    par check lane: up to 4 batches in flight (≤20 targets each, ≤4 undecided per host across them)
+    par check lane: up to 4 batches deciding (≤20 targets each, ≤4 undecided per host across them); a slot frees when its last target is decided, the request stays open for fix events; ≤6 requests open per scan (10 over HTTP/2 or HTTP/3), one place kept for the row on screen
         B->>C: { scanToken, targets }
         C->>W: core checkUrls + resurrect (SSRF-guarded)
         C-->>B: NDJSON finding (+checkedAt) / fixes / unchecked / done (read to the end)
-    and recall lane: 1 automatic + 1 for the selected row
+    and recall lane: 1 automatic + 1 for the row on screen (selected by the user or followed by the page)
         B->>S: ?url&date&key&scan&tag&want=both|then
         S->>W: core runSeance or then-only recall; newest capture lookup (address without #fragment)
         S-->>B: RecallResponse
@@ -241,8 +241,8 @@ Tags are the first 16 bytes of `HMAC(tagKey, 'tag\nv1\n' + sid + '\n' + key + '\
 | Scan flooding | 3 plans per IP per 10 min; check 160 and séance 90 requests per IP per 10 min; sliding-window log per key in a `Map` capped at 10,000 keys (oldest evicted) |
 | Draining the GitHub token | Blame batched 10 files per query and only for files with URLs; raw files via `raw.githubusercontent.com`; 500-unit reserve gives `503 github-budget` |
 | Large or slow repos | 300 files, 1 MB per file, 30 MB total, 2 MB lock, 1,000 targets, 5,000 occurrences, 150 s plan deadline |
-| Hammering one host through a crafted repo | ≤ 4 targets per host per batch and ≤ 4 undecided targets per host across the (at most 4) batches in flight, core per-host concurrency 2 per request, identifying `User-Agent` |
-| Hammering the Wayback Machine | At most 2 recalls per scan in flight (1 automatic, 1 for the selected row), 25 automatic per scan, core Wayback slot per instance (1 at a time, 2 s gap, back-off on 429) |
+| Hammering one host through a crafted repo | ≤ 4 targets per host per batch and ≤ 4 undecided targets per host across the (at most 4) deciding batches, core per-host concurrency 2 per request, identifying `User-Agent` |
+| Hammering the Wayback Machine | At most 2 recalls per scan in flight (1 automatic, 1 for the row on screen), 25 automatic per scan, core Wayback slot per instance (1 at a time, 2 s gap, back-off on 429). Fix searches that stay open after their batch is decided go through the same slot, and a scan has at most 6 requests open (10 over HTTP/2 or HTTP/3), so freeing deciding slots early adds no Wayback traffic and no check requests; the 160 / 90 per-IP limits are unchanged |
 | Oversized or malformed bodies | Size caps before parsing; hand-written guards (no schema library) |
 | Cross-site use | `Origin` check on all routes |
 | Information leaks | Errors are `{ code, message }` only; secrets never logged; `Cache-Control: no-store` |
@@ -301,6 +301,8 @@ export const NOW_STATEMENTS: Record<ReasonCode, (f: Finding) => NowStatement>;
 | `ok` | "The page still answers." | status | yes |
 | `http-403`, `http-429`, `http-999`, `http-5xx`, `timeout`, `tls-error` | "Could not read the page now (`<cause>`). This does not mean it is gone." | status | no |
 | `skipped` | "Not checked: `<private address, reserved name or unsupported scheme>`." | SSRF rejection | no |
+
+`page-hijacked` ("A different site. The page now shows `<category in words>` that the archived copy did not have.", redirect chain and drift, no text) adds `NowStatement.quote` unless the category is `adult`: `livePageQuote(liveText)` (the recall's live text, else the finding's séance) removes `\p{Cf}`, turns `\p{Cc}` into spaces, folds white space and keeps at most 14 words and 120 characters, cut at a word; when the page goes on it ends at the last clause mark from the seventh word on (a trailing comma, colon or semicolon dropped), else with "…". `NowStatementView` renders it after the headline as one text node in “ ”, never a link.
 
 Plain-language reason labels for the header and ledger ("domain changed hands", "page gone", …) live in `lib/ui/reasons.ts` as `Record<ReasonCode, string>`.
 
@@ -414,9 +416,9 @@ export function nextRecall(queue: string[], selected: string | undefined, entrie
 
 1. Plan, with the 10 s demo timer (Requirement 13.3).
 2. Two lanes run side by side until both are empty.
-3. Check lane: a queue of pending targets in plan order. Up to `CHECK_CONCURRENCY = 4` batches are in flight. A batch takes targets in queue order, at most 20, skipping a target whose host key already has 4 undecided targets in flight or in the batch; a target's host slot frees when its `finding` or `unchecked` event arrives, even while its batch still searches for fixes. A new batch waits until it can be as large as the queue allows (the sum over hosts of `min(4, queued)`, capped at 20), unless no batch runs, so requests are not split into small pieces and the request count stays near targets ÷ 20. Each batch reads NDJSON with `lib/scan/ndjson.ts` (buffers partial lines, ignores blank lines, rejects lines over 4 MB) to the end of the stream, past `done`, and dispatches events; failures per Requirement 3.7. When the queue drains, `time-limit` keys are queued once more.
-4. A pending row the user selects (`selectionChanged(ctx)` wakes the controller) moves to the front of the queue and goes out in the next batch, or alone in one extra request when all 4 slots are busy and its host has a free slot.
-5. Recall lane: one automatic recall at a time. While checks run it takes the most severe decided dead finding (`pickRecalls(…, 1, dead)`), while `autoRecalls < 25`; when the check lane ends it dispatches `recall-queued` with the rest of the budget in the same order and works through it. A second lane runs the selected row's recall at once. Each recall has a 60 s client timeout (20 s for the demo before the saved recall).
+3. Check lane: a queue of pending targets in plan order. Up to `CHECK_CONCURRENCY = 4` batches decide at once. A batch takes targets in queue order, at most 20, skipping a target whose host key already has 4 undecided targets in flight or in the batch; a target's host slot frees when its `finding` or `unchecked` event arrives, and the batch's slot frees once every target in it has one, while the request stays open for its `fixes` and `fix-timeout` events. Check and recall requests open at once never exceed `ctx.maxOpenRequests`: `openRequestLimit(nextHopProtocol)` is `MAX_OPEN_REQUESTS = 6` (a browser's connections per origin over HTTP/1.1) or 10 over `h2`/`h3`. One place is kept for the recall of the row on screen; checks and the automatic recall share the rest. The scan is done only when every check stream has ended. A new batch waits until it can be as large as the queue allows (the sum over hosts of `min(4, queued)`, capped at 20), unless no batch runs, so requests are not split into small pieces and the request count stays near targets ÷ 20. Each batch reads NDJSON with `lib/scan/ndjson.ts` (buffers partial lines, ignores blank lines, rejects lines over 4 MB) to the end of the stream, past `done`, and dispatches events; failures per Requirement 3.7. When every target is decided, `time-limit` keys are queued once more.
+4. A pending row the user selects (`selectionChanged(ctx)` wakes the controller) moves to the front of the queue and goes out in the next batch, or alone in one extra request when all 4 slots are busy, its host has a free slot and a shared place is free.
+5. Recall lane: one automatic recall at a time. While checks run it takes the most severe decided dead finding (`pickRecalls(…, 1, dead)`), while `autoRecalls < 25`; when the check lane ends it dispatches `recall-queued` with the rest of the budget in the same order and works through it. The row on screen (`state.selected`) is recalled first, whoever chose it: a row the page followed goes in the automatic lane when it is free (counted in the budget while budget remains) and otherwise in the second lane; a row the user selected goes in the second lane, outside the budget, and a recall still running there for a row no longer on screen moves to the automatic lane when that lane is free. Each recall has a 60 s client timeout (20 s for the demo before the saved recall).
 
 All requests share the scan's `AbortController`; a batch failure that ends the scan (401, 429, a 4xx) aborts the other batches. Cancel, unmount, route change or a new scan calls `abort()`; the controller checks `signal.aborted` before every send. Resume reuses the plan and token and sends only keys that are neither decided nor unchecked-after-retry.
 
@@ -431,7 +433,7 @@ export function validateSavedScan(x: unknown): SavedScan;   // throws on any mis
 export function loadFeatured(saved: SavedScan): Comparison; // server component path
 ```
 
-`app/page.tsx` imports `demo/featured.json` in a server component, checks it with `validateFeatured`, calls `loadFeaturedLink`, and renders `Comparison` with `provenance: saved`, the heading from `featuredHeading` and 60-word excerpts; only the rendered HTML reaches the client. `loadFeatured(saved)` (the demo result's `featuredKey`) stays for the scan page and tests. The scan page loads the full saved file with a dynamic `import()` only when it is needed. `scripts/save-demo.ts` runs the server handlers in-process against the live demo repository, picks `featuredKey` (first by: `vampire/domain-reregistered`, then `zombie/content-drift`, then any dead verdict, each requiring archive then text), writes the file, and refuses to run unless `NECRO_LIVE=1`.
+`app/page.tsx` imports `demo/featured.json` in a server component, checks it with `validateFeatured`, calls `loadFeaturedLink`, passes the result through `forLanding` (drops `header.changedFrom` and every `Redirect` evidence line, and cuts "Text changed" to "`<n>`% of the text changed", Requirement 1.9), and renders `Comparison` with `provenance: saved`, the heading from `featuredHeading` and 60-word excerpts; only the rendered HTML reaches the client. `loadFeatured(saved)` (the demo result's `featuredKey`) stays for the scan page and tests. The scan page loads the full saved file with a dynamic `import()` only when it is needed. `scripts/save-demo.ts` runs the server handlers in-process against the live demo repository, picks `featuredKey` (first by: `vampire/domain-reregistered`, then `zombie/content-drift`, then any dead verdict, each requiring archive then text), writes the file, and refuses to run unless `NECRO_LIVE=1`.
 
 ```ts
 interface FeaturedLink { kind: 'featured-link'; v: 1; savedAt: string; label: string;
@@ -559,7 +561,7 @@ Spacing uses Tailwind steps `1 2 3 4 6 8 12 16`. Radius 4 px on controls, 0 on p
 
 ```
 Link Necromancer · owner/repo @ abc1234                       [Cancel scan] [Export ▾]
-Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Unchecked 0  Pending 12  [Files ▾]
+Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Pending 12  [Files ▾]
 ┌ Ledger 360 px ───────────────┐┌ Comparison ─────────────────────────────────────────────┐
 │▌[icon] Vampire       90%     ││ [icon] Vampire · domain changed hands · 90% · Runs code  │
 │ README.md:14                 ││ README.md line 14 linked this page on 12 March 2019      │
@@ -576,7 +578,7 @@ Vampire 2  Ghost 5  Zombie 3  Wanderer 4  Unknown 1  Alive 40  Unchecked 0  Pend
 
 - DOM and Tab order: skip link, header, counters, filters, ledger, comparison.
 - "Cancel scan" appears once, in the header; the planning notice has no button. The GitHub Action instructions appear once the scan has a result.
-- The File select has a fixed maximum width (`max-w-60`) so long file names never squeeze the verdict filters onto more rows.
+- The File select has a fixed maximum width (`max-w-52`) so long file names never squeeze the verdict filters onto more rows. Counter chips are compact (`px-2.5`, `gap-1.5`), and the Unchecked chip is left out while its count is 0 and its filter is off, so at 1280 px the seven chips (counts up to 1,000) and the File select fit on one row (measured in headless Chrome with the bundled IBM Plex Sans: 930 px of chips in 992 px).
 - With saved data on screen, one notice box carries the saved banner, the reason the live scan stopped (error message, or limit and countdown) and one primary action: "Try live again", or "Scan another repository" for `repo-not-found` and `invalid-repo-url`.
 - Now-statement headlines and evidence values wrap long addresses (`overflow-wrap: anywhere`).
 - Ledger rows are `<li><button aria-current>`; the selected row uses `raised` and a 3 px left bar in the verdict colour. Vampire old URLs are text only.
@@ -645,14 +647,14 @@ One motion only. In `TextSide`, `removed` runs get `class="run-gone"` and `added
 
 ## Correctness properties
 
-1. **Batch partition**: `makeBatches` puts every target in exactly one batch, keeps plan order, and no batch has more than 20 targets or more than 4 sharing a `hostKey`; the controller sends every pending target exactly once per pass, keeps at most 4 batches (plus one for a selected row) in flight, and never more than 4 undecided targets of one host across them. Validates 3.1, 3.10.
+1. **Batch partition**: `makeBatches` puts every target in exactly one batch, keeps plan order, and no batch has more than 20 targets or more than 4 sharing a `hostKey`; the controller sends every pending target exactly once per pass, keeps at most 4 batches deciding (plus one for a selected row), at most `maxOpenRequests` check and recall requests open, and never more than 4 undecided targets of one host across them. Validates 3.1, 3.10.
 2. **Merge order independence**: any permutation of the same live `FindingReceived` and `FixesReceived` events gives the same `ScanState` (ignoring `selected`); applying an event twice equals applying it once. Validates 3.3, 4.3.
 3. **Live beats saved**: after any interleaving of saved and live findings for a key, the entry is live if any live event arrived. Validates 13.3–13.6.
 4. **Saved is labelled**: every rendered ledger row and comparison whose provenance is saved contains "Saved" and the saved date, and its date line says "Checked", never "Today". Validates 6.1, 13.7.
 5. **Ledger order and counts**: rows follow Requirement 4.2; each entry appears once; counters equal row counts per verdict; decided + unchecked + pending = target count. Validates 4.2, 4.5.
 6. **Never dead by default**: `unknown` entries and unchecked targets are never counted in, coloured as, or given the icon of a dead verdict, and their now statement never says "Nothing". Validates 4.7, 5.6.
 7. **Selection follows the top row**: for any event sequence without a `Selected` event, after each event `selected` is the top ledger row when that row is decided and not `alive`, and is unset otherwise. Validates 4.4.
-8. **Recall selection**: `pickRecalls` returns at most `budget` keys, only eligible ones, most severe first in the stated order; `recallMode` is `both` iff `httpStatus === 200`; `nextRecall` returns the selected key first when it needs a recall; at most one automatic and one selected recall are in flight. Validates 7.1–7.3.
+8. **Recall selection**: `pickRecalls` returns at most `budget` keys, only eligible ones, most severe first in the stated order; `recallMode` is `both` iff `httpStatus === 200`; `nextRecall` returns the selected key first when it needs a recall; the row on screen starts its recall before any other waiting recall; at most one automatic and one on-screen recall are in flight. Validates 7.1–7.3.
 9. **Alignment fidelity**: for any two strings, if `alignTexts` returns `aligned`, joining the then runs gives the then text exactly, joining the now runs gives the now text exactly, the then side has no `added` runs, the now side has no `removed` runs, and the sequences of `same` runs are equal on both sides. Validates 5.3, 5.4.
 10. **Date line honesty**: every moment comes from a present input value with its exact date; removing an input removes only its moment; groups are in date order with no two groups on one day; `domain-changed` appears only when `reRegistrationSignal` is true and `rdapRegistrationDate` is present. Validates 6.1–6.4.
 11. **No record, only with proof**: `noArchiveRecord` is false whenever the archive status is `unavailable`, a capture exists, or the verdict is not dead. Validates 8.5.

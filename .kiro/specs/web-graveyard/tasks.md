@@ -130,7 +130,7 @@ The DNS, RDAP, Wayback, HTTP and GitHub ports come from core; the web adds only 
   - Test first: NDJSON event order with `checkedAt`; one `checkUrls` call per target with a shared `Runtime` and séance off; `resurrect` only for fixable verdicts; 120 s `unchecked` and 200 s `fix-timeout` with fake timers; 401 and 400 cases; private-IP link gives `unknown/skipped` with no connection; redirect to `169.254.169.254` rejected; abort stops outbound calls on the `MockAgent`
   - Requirements: 3.2–3.5, 10.2–10.4, 11.1, 12.3
 
-- [ ] 5.3 Séance (recall) — `lib/server/seance.ts`, `app/api/seance/route.ts`, `tests/server/seance.test.ts`, `fixtures/web/seance/` (depends on 4.6)
+- [x] 5.3 Séance (recall) — `lib/server/seance.ts`, `app/api/seance/route.ts`, `tests/server/seance.test.ts`, `fixtures/web/wayback/` (shared with the then-recall tests; CDX rows are inline) (depends on 4.6)
   - Test first: tag binds URL and date; `want=both` calls `runSeance`, `want=then` calls then-recall only; newest capture in both modes; failure and 60 s deadline give `ran: false` with `archive-unavailable`; rate limit; abort propagates
   - Requirements: 7.5, 7.6, 10.2, 10.3, 12.3
 

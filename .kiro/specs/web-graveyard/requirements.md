@@ -42,6 +42,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 6. AT a 1280 × 800 viewport, the form and the first lines of both sides of the featured comparison SHALL be visible without scrolling; at 375 × 812, the form SHALL be.
 7. ON the landing page only, each side of the featured comparison SHALL show a short excerpt of about 60 words, cut at the end of a word and followed by an ellipsis when text was left out, with no inner scrollbar and no "Show all".
 8. THE featured link SHALL be saved by `scripts/save-featured.ts`, which checks one link of one public repository with the hosted plan, check and recall handlers (including its blame date), reads `GITHUB_TOKEN` from the environment only, works without it while GitHub's anonymous limits allow, and never writes or logs the token.
+9. ON the landing page only, THE featured comparison SHALL leave out what a first-time visitor cannot act on: the "Changed from `<old>` after comparing with the archive" line, every "Redirect" evidence row, and the words about marks and drift in "Text changed", which reads only "`<n>`% of the text changed". THE scan page SHALL keep all three.
 
 ### Requirement 2: Planning a scan
 
@@ -62,7 +63,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 
 **User Story:** As a visitor, I want findings to appear as they are decided, so that I see a useful result within seconds.
 
-1. THE browser SHALL keep up to 4 check batches in flight, each with at most 20 targets, and SHALL never have more than 4 undecided targets sharing a host key across the batches in flight. A new batch SHALL wait until it can be as large as the remaining targets allow, unless no batch is running.
+1. THE browser SHALL keep up to 4 check batches deciding at once, each with at most 20 targets, and SHALL never have more than 4 undecided targets sharing a host key across the batches in flight. A batch's slot SHALL free as soon as every target in it has its finding or is unchecked, while its request stays open and its fix events keep streaming. A new batch SHALL wait until it can be as large as the remaining targets allow, unless no batch is running. Check and recall requests of one scan open at the same time SHALL never exceed 6 (a browser's connections per origin over HTTP/1.1), or 10 when the page was loaded over HTTP/2 or HTTP/3; one of those places SHALL be kept for the recall of the row on screen (7.3).
 2. WHEN `POST /api/check` receives a valid batch, THE route SHALL decide each target with core `checkUrls` (one call per target, all sharing one `Runtime` with a scheduler, an in-memory cache and an abort signal), with séance disabled.
 3. THE route SHALL stream newline-delimited JSON, writing each finding with the server time it was decided as soon as it is decided.
 4. WHEN a decided finding's verdict is `vampire`, `ghost`, `zombie` or `wanderer`, THE route SHALL run core `resurrect` for it and stream its fix candidates as a separate event.
@@ -71,7 +72,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 7. IF a batch request fails with a network error or `5xx` before its stream ends, THEN THE browser SHALL resend only that batch's undecided targets up to 2 times with 2 s and 4 s waits, then mark them unchecked with the reason "request failed" and continue.
 8. WHEN the plan response arrives, THE page SHALL list every target in the ledger as pending before any verdict is known.
 9. FOR a repository with at most 50 scannable files on a warm deployment, THE first decided ledger row SHALL appear within 10 s of pressing "Scan", measured by hand as described in the README.
-10. WHEN the user selects a row that is still pending, THE browser SHALL move its target to the front of the queue and send it as soon as its host has a free slot, in a request of its own when every batch slot is busy, so its result appears within seconds.
+10. WHEN the user selects a row that is still pending, THE browser SHALL move its target to the front of the queue and send it as soon as its host has a free slot and an open-request place is free (3.1), in a request of its own when every batch slot is busy, so its result appears within seconds.
 11. THE browser SHALL read every check response to the end of its stream, past the `done` event, and SHALL cancel a response only when the scan is cancelled.
 
 ### Requirement 4: Ledger
@@ -82,7 +83,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 2. THE ledger SHALL start with what needs action: rows ordered by verdict in the order vampire, ghost, zombie, wanderer, unknown, alive; within one verdict, links that run code first; then confidence descending, then first `file:line`. Unchecked targets SHALL sit with `unknown`, and pending targets SHALL come last.
 3. WHEN the user selects a row, THE comparison SHALL show that row's finding, and THE selected key SHALL be stored in the query string as `link`.
 4. UNTIL the user selects a row, THE comparison SHALL follow the top ledger row whenever it is a decided finding that is not `alive`, so it always shows the most severe finding so far; once the user selects a row, arrivals SHALL NOT change the selection.
-5. THE header SHALL show a counter per verdict plus unchecked and pending counts, updated as findings merge; each counter SHALL also toggle a verdict filter on the ledger.
+5. THE header SHALL show a counter per verdict plus unchecked and pending counts, updated as findings merge; each counter SHALL also toggle a verdict filter on the ledger. THE unchecked counter SHALL be left out while its count is 0 and its filter is off, and at 1280 px width the counters and the file filter SHALL fit on one row.
 6. THE ledger SHALL offer a file filter listing files with at least one finding, with a fixed maximum width so long file names never push the verdict filters onto more rows, and SHALL store verdict and file filters in the query string.
 7. THE ledger SHALL count `unknown` and unchecked targets separately from dead verdicts and SHALL never style them with dead-verdict colours or icons.
 8. WHEN a finding has `unverified: true`, THE row and the comparison SHALL show "Unverified: the page was not compared with its archived copy".
@@ -116,11 +117,11 @@ All classification, séance, resurrection and report logic comes from `packages/
 
 1. WHILE the check pass runs, THE browser SHALL send recalls in their own lane beside the checks: one automatic recall at a time, the most severe decided finding first (ledger verdict order, then runs-code, re-registration signal, oldest `linkedAt`, key), taking only dead verdicts until the check pass ends (including the retry in 3.6) and then any eligible finding, up to 25 automatic recalls per scan.
 2. A finding SHALL be eligible when its target has a `linkedAt`; THE recall SHALL ask for both sides when `evidence.httpStatus` is 200 and for the then side only otherwise.
-3. WHEN the user selects a row whose recall has not run, THE browser SHALL start its recall at once in a second lane, beside the automatic one and outside the 25-link budget; at most 2 recalls of one scan SHALL be in flight.
+3. THE row on screen SHALL get its recall first, whether the user selected it or the comparison follows it (4.4): a row the page chose SHALL go in the automatic lane when that lane is free and otherwise in the second lane; a row the user selected SHALL start at once in the second lane, outside the 25-link budget (a recall still running in that lane for a row no longer on screen moves to the automatic lane when it is free). At most 2 recalls of one scan SHALL be in flight.
 4. WHEN a both-sides recall returns, THE browser SHALL update the finding with core `applySeance` and re-place the row; when the verdict changes, the row and the comparison SHALL say "Changed from `<old>` after comparing with the archive".
 5. THE séance route SHALL run core `runSeance` for both-sides recalls, fetch the closest archived capture within 365 days of `linkedAt` for then-only recalls, and look up the newest capture of the URL for the date line, all through the core Wayback client and all for the address without its `#fragment`, since the archive stores pages, not fragments.
 6. IF a recall fails or exceeds 60 s, THEN THE browser SHALL show "Not compared: the archive was slow or unavailable" with "Try again", keep the finding unchanged, and continue the queue.
-7. WHILE a recall for the selected row runs, THE comparison SHALL say "Fetching the archived copy (archive requests are paced 2 s apart)".
+7. WHILE a recall for the row on screen runs, whoever selected it, THE comparison SHALL say "Fetching the archived copy (archive requests are paced 2 s apart)".
 
 ### Requirement 8: links.lock, runs-code and missing history
 
@@ -167,7 +168,7 @@ All classification, séance, resurrection and report logic comes from `packages/
 4. THE app SHALL render an `href` only for a parsed `http:` or `https:` URL, and SHALL NOT render a clickable link to any URL whose finding verdict is `vampire` (the old address, every redirect hop and the page that took its place) or to the final host of a `hostile-redirect`, on any page including the landing page; those are shown as text with a copy button. The archived copy on `web.archive.org` stays a link.
 5. EXTERNAL links SHALL use `rel="noopener noreferrer nofollow"` and `target="_blank"`.
 6. THE app SHALL send a Content Security Policy that allows scripts only from self with a per-request nonce, `connect-src` only to self and `https://raw.githubusercontent.com`, `font-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, plus `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
-7. THE now side SHALL NOT show the text of a parked or hostile page; it SHALL show the statement and evidence only.
+7. THE now side SHALL NOT show the text of a parked or hostile page; it SHALL show the statement and evidence only. The one exception: for `page-hijacked`, unless the category is `adult`, THE now side SHALL quote the first words of the live page after the statement, in quotation marks, as plain text with control and format characters removed, cut at a word, at most 14 words and 120 characters, never as a link.
 
 ### Requirement 12: Cancelling a scan
 

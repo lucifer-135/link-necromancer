@@ -23,7 +23,7 @@ export interface FiltersProps {
 
 function FileSelect({ id, files, file, onFile }: { id: string; files: string[]; file?: string; onFile?: (f: string | undefined) => void }) {
   return (
-    <span className="flex w-full min-w-0 max-w-60 flex-col gap-1">
+    <span className="flex w-full min-w-0 max-w-52 flex-col gap-1">
       <label htmlFor={id} className="text-xs text-muted">
         File
       </label>
@@ -31,7 +31,7 @@ function FileSelect({ id, files, file, onFile }: { id: string; files: string[]; 
         id={id}
         value={file ?? ""}
         onChange={(e) => onFile?.(e.target.value === "" ? undefined : e.target.value)}
-        className="w-full max-w-60 min-h-11 min-w-0 truncate rounded-control border border-rule bg-panel px-3 font-mono text-sm text-ink"
+        className="w-full max-w-52 min-h-11 min-w-0 truncate rounded-control border border-rule bg-panel px-3 font-mono text-sm text-ink"
       >
         <option value="">All files</option>
         {files.map((f) => (

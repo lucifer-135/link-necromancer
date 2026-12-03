@@ -22,7 +22,7 @@ Open http://localhost:3000. Without the two secrets below the app still shows th
 
 ## How it works
 
-The browser asks `POST /api/plan` for the links of a repository (files, blame dates and commits, signed targets), sends them to `POST /api/check` in batches of at most 20, up to four at a time, and recalls archived copies beside the checks through `GET /api/seance`, the most severe findings first and the selected row at once. All checks run in `packages/core`, behind its SSRF guard. Fetched HTML never reaches the browser; the routes return plain text and evidence.
+The browser asks `POST /api/plan` for the links of a repository (files, blame dates and commits, signed targets), sends them to `POST /api/check` in batches of at most 20, up to four deciding at a time (a batch's place frees once all its links are decided, while its fix search keeps streaming; at most 6 requests open per scan, 10 over HTTP/2 or HTTP/3), and recalls archived copies beside the checks through `GET /api/seance`, the row on screen first, then the most severe findings. All checks run in `packages/core`, behind its SSRF guard. Fetched HTML never reaches the browser; the routes return plain text and evidence.
 
 ## Configuration
 

@@ -18,6 +18,8 @@ export interface NowStatement {
   headline: string;
   evidence: EvidenceLine[];
   showsText: boolean;
+  /** page-hijacked only (never adult): the live page's first words, plain text, shown in quotation marks after the headline. */
+  quote?: string;
 }
 
 const MONTHS = [
@@ -202,13 +204,58 @@ const both =
 
 // ── Headlines ───────────────────────────────────────────────────────────────
 
-/** The spam category of a hijacked page in words; the page itself is never quoted. */
+/** The spam category of a hijacked page in words. */
 const HIJACK_LABEL: Record<NonNullable<Evidence["hijack"]>["category"], string> = {
   gambling: "gambling content",
   adult: "adult content",
   pharmacy: "pharmacy spam",
   "payday-loans": "payday loan ads",
 };
+
+/** Most words quoted from a hijacked page. */
+export const QUOTE_WORDS = 14;
+/** Most characters quoted, so one very long "word" cannot fill the pane. */
+const QUOTE_CHARS = 120;
+/** A clause mark ending a word; the quote stops at the last one when the page goes on. */
+const CLAUSE_END = /[.,:;!?]$/;
+
+/**
+ * The first words of a page as one plain line: control and format characters
+ * removed, white space folded, at most 14 words and 120 characters, cut at a
+ * word. When the page goes on, the quote ends at the last clause mark among
+ * those words (from the seventh on, dropping a trailing comma, colon or
+ * semicolon), or else with an ellipsis. Undefined when nothing is left.
+ */
+export function livePageQuote(text: string): string | undefined {
+  const words = text
+    .replace(/\p{Cf}/gu, "")
+    .replace(/\p{Cc}/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w !== "");
+  if (words.length === 0) return undefined;
+  const taken: string[] = [];
+  let chars = 0;
+  for (const w of words.slice(0, QUOTE_WORDS)) {
+    const next = chars + (taken.length > 0 ? 1 : 0) + w.length;
+    if (next > QUOTE_CHARS) break;
+    taken.push(w);
+    chars = next;
+  }
+  if (taken.length === 0) return `${Array.from(words[0]).slice(0, QUOTE_CHARS).join("")}…`;
+  if (taken.length === words.length) return taken.join(" ");
+  let end = -1;
+  for (let i = taken.length - 1; i >= Math.min(6, taken.length - 1); i--) {
+    if (CLAUSE_END.test(taken[i])) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return `${taken.join(" ")}…`;
+  return taken
+    .slice(0, end + 1)
+    .join(" ")
+    .replace(/[,;:]$/, "");
+}
 
 function statement(headline: string, evidence: EvidenceLine[], showsText: boolean): NowStatement {
   return { headline, evidence, showsText };
@@ -337,6 +384,15 @@ export const NOW_STATEMENTS: Record<ReasonCode, (f: Finding) => NowStatement> = 
   skipped: (f) => statement(`Not checked: ${skippedWhy(f)}.`, ssrf(f), false),
 };
 
-export function nowStatement(f: Finding): NowStatement {
-  return NOW_STATEMENTS[f.reasonCode](f);
+/**
+ * The now statement for a finding. `liveText` is the live page's main text
+ * from the recall when there is one (else the finding's séance evidence); it
+ * is only ever used for the quote of a hijacked page that is not adult content.
+ */
+export function nowStatement(f: Finding, liveText: string | undefined = f.evidence.seance?.liveText): NowStatement {
+  const s = NOW_STATEMENTS[f.reasonCode](f);
+  const category = f.evidence.hijack?.category;
+  if (f.reasonCode !== "page-hijacked" || category === undefined || category === "adult" || liveText === undefined) return s;
+  const quote = livePageQuote(liveText);
+  return quote === undefined ? s : { ...s, quote };
 }

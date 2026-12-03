@@ -19,6 +19,14 @@ describe("CounterBar", () => {
     expect(html).not.toContain("aria-live");
   });
 
+  it("leaves out Unchecked while its count is 0, unless its filter is on", () => {
+    const none = { ...counts, unchecked: 0 };
+    const html = renderToStaticMarkup(<CounterBar counts={none} active={[]} />);
+    expect(html).not.toContain("Unchecked");
+    expect([...html.matchAll(/<button/g)].length).toBe(7);
+    expect(renderToStaticMarkup(<CounterBar counts={none} active={["unchecked"]} />)).toContain("Unchecked");
+  });
+
   it("scrolls horizontally with snap points on narrow screens and keeps 44 px targets", () => {
     const html = renderToStaticMarkup(<CounterBar counts={counts} active={[]} />);
     expect(html).toContain("overflow-x-auto");

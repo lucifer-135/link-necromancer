@@ -16,7 +16,7 @@ function Mark({ k }: { k: CounterKey }) {
   if (k === "pending") return <span className="text-muted">{WORDS[k]}</span>;
   const verdict = k === "unchecked" ? "unknown" : k;
   return (
-    <span className={`inline-flex items-center gap-2 ${VERDICT_TEXT[verdict]}`}>
+    <span className={`inline-flex items-center gap-1.5 ${VERDICT_TEXT[verdict]}`}>
       <VerdictIcon verdict={verdict} />
       {WORDS[k]}
     </span>
@@ -31,13 +31,15 @@ export interface CounterBarProps {
 }
 
 export function CounterBar({ counts, active, onToggle, label = "Show only" }: CounterBarProps) {
+  // Unchecked only appears once a target is unchecked (or while its filter is on), so the row fits at 1280 px.
+  const keys = COUNTER_KEYS.filter((k) => k !== "unchecked" || counts.unchecked > 0 || active.includes(k));
   return (
     <div
       role="group"
       aria-label={label}
       className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto scrollbar-none px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
     >
-      {COUNTER_KEYS.map((k) => {
+      {keys.map((k) => {
         const pressed = active.includes(k);
         return (
           <button
@@ -45,7 +47,7 @@ export function CounterBar({ counts, active, onToggle, label = "Show only" }: Co
             type="button"
             aria-pressed={pressed}
             onClick={onToggle ? () => onToggle(k) : undefined}
-            className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-control border px-3 text-sm ${
+            className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-control border px-2.5 text-sm ${
               pressed ? "border-ink bg-raised font-semibold" : "border-rule hover:bg-raised"
             }`}
           >

@@ -2,15 +2,24 @@
  * Runs one scan in the browser (design, Controller): the plan, then two
  * lanes side by side until both are empty.
  *
- * - Checks: up to 4 batches in flight, each at most 20 targets. A host never
- *   has more than 4 undecided targets across the running batches, and a new
- *   batch waits until it can be as large as the queue allows, so requests are
- *   not split into small pieces. A pending row the user selects moves to the
- *   front of the queue; when every batch slot is busy it goes out alone as
- *   one extra request. Time-limited targets are re-batched once at the end.
- * - Recalls: one from the automatic budget (25 per scan) at a time, the most
- *   severe finding first (dead verdicts while checks run, the rest of the
- *   budget once they end), plus one for the row the user selected.
+ * - Checks: up to 4 batches deciding at once, each at most 20 targets. A
+ *   batch's slot frees as soon as every target in it has its finding or is
+ *   unchecked; its request stays open while the server streams fix events,
+ *   and is read to the end. A host never has more than 4 undecided targets
+ *   across the running batches, and a new batch waits until it can be as
+ *   large as the queue allows, so requests are not split into small pieces.
+ *   A pending row the user selects moves to the front of the queue; when
+ *   every batch slot is busy it goes out alone as one extra request.
+ *   Time-limited targets are re-batched once at the end.
+ * - Recalls: one automatic recall at a time, the most severe finding first
+ *   (dead verdicts while checks run, the rest of the budget of 25 once they
+ *   end), plus one lane for the row on screen. The row on screen is always
+ *   recalled first, whoever chose it: a row the page chose goes in the
+ *   automatic lane when it is free, else in the second lane; a row the user
+ *   chose goes in the second lane, outside the budget.
+ * - Open requests: checks and recalls together never exceed the open-request
+ *   limit (6, or 10 over HTTP/2 and HTTP/3, see `openRequestLimit`). One place
+ *   is kept for the row on screen, so its recall never waits for a check.
  *
  * Every request shares the scan's abort signal, and the signal is checked
  * before every send, so nothing is sent once the scan is cancelled.
@@ -43,14 +52,25 @@ export interface ScanContext {
   getState: () => ScanState;
   signal: AbortSignal;
   demo?: DemoHooks;
+  /** Check and recall requests open at once; `MAX_OPEN_REQUESTS` when absent. */
+  maxOpenRequests?: number;
   /** Waits between retries; replaceable in tests. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
 /** Waits before the second and third attempt of a failed batch (Requirement 3.7). */
 export const RETRY_WAITS_MS = [2000, 4000] as const;
-/** Check batches in flight at once. */
+/** Check batches deciding at once. */
 export const CHECK_CONCURRENCY = 4;
+/** Check and recall requests open at once over HTTP/1.1: a browser opens 6 connections per origin. */
+export const MAX_OPEN_REQUESTS = 6;
+/** Over HTTP/2 and HTTP/3 one connection carries every request; the cap keeps the server's fix searches few. */
+export const MAX_OPEN_REQUESTS_MULTIPLEXED = 10;
+
+/** The open-request limit for the page's protocol (`PerformanceNavigationTiming.nextHopProtocol`). */
+export function openRequestLimit(protocol: string | undefined): number {
+  return protocol === "h2" || protocol === "h3" ? MAX_OPEN_REQUESTS_MULTIPLEXED : MAX_OPEN_REQUESTS;
+}
 
 const LIVE: Provenance = { source: "live" };
 const DEAD: ReadonlySet<Verdict> = new Set<Verdict>(["vampire", "ghost", "zombie"]);
@@ -118,6 +138,12 @@ export function selectionChanged(ctx: ScanContext): void {
 
 type Pass = "main" | "retry" | "done";
 
+/** A check request's place among the deciding batches; freed once, when every target is decided. */
+interface Slot {
+  readonly priority: boolean;
+  freed: boolean;
+}
+
 class Run {
   private readonly wait: (ms: number, signal: AbortSignal) => Promise<void>;
   private readonly byKey: Map<string, PlanTarget>;
@@ -126,15 +152,18 @@ class Run {
 
   private queue: PlanTarget[] = [];
   private pass: Pass = "main";
+  /** Batches still deciding (not counting the priority request). */
   private normalRunning = 0;
   private priorityRunning = false;
+  /** Check requests open, deciding or streaming fix events. */
+  private openChecks = 0;
   private readonly hostLoad = new Map<string, number>();
   private readonly inFlight = new Set<string>();
   private readonly work = new Set<Promise<void>>();
   private fatal: { error: unknown } | undefined;
 
   private autoRunning: string | undefined;
-  private selectedRunning: string | undefined;
+  private shownRunning: string | undefined;
   private recallOrder: string[] | undefined;
 
   private kicked = false;
@@ -231,7 +260,7 @@ class Run {
   }
 
   /** One batch: up to three attempts, each sending only the targets still undecided. */
-  private async sendBatch(batch: PlanTarget[]): Promise<void> {
+  private async sendBatch(batch: PlanTarget[], slot: Slot): Promise<void> {
     const settled = new Set<string>();
     const open = () => batch.filter((t) => !settled.has(t.key) && !this.isLive(t.key));
     for (let attempt = 0; attempt <= RETRY_WAITS_MS.length; attempt++) {
@@ -248,6 +277,8 @@ class Run {
         for await (const e of events) {
           this.guard();
           this.handle(e, settled);
+          // Every target decided: the slot goes to the next batch while fix events keep streaming.
+          if (open().length === 0) this.freeSlot(slot);
           if (e.type === "done") done = true;
         }
         if (done) return;
@@ -262,15 +293,25 @@ class Run {
     for (const t of open()) this.ctx.dispatch({ type: "unchecked", key: t.key, reason: "request-failed" });
   }
 
+  private freeSlot(slot: Slot): void {
+    if (slot.freed) return;
+    slot.freed = true;
+    if (slot.priority) this.priorityRunning = false;
+    else this.normalRunning--;
+    this.wake();
+  }
+
   private launch(batch: PlanTarget[], priority: boolean): void {
     this.guard();
     for (const t of batch) {
       this.inFlight.add(t.key);
       this.hostLoad.set(t.hostKey, (this.hostLoad.get(t.hostKey) ?? 0) + 1);
     }
+    const slot: Slot = { priority, freed: false };
     if (priority) this.priorityRunning = true;
     else this.normalRunning++;
-    const p = this.sendBatch(batch)
+    this.openChecks++;
+    const p = this.sendBatch(batch, slot)
       .catch((err: unknown) => {
         if (err instanceof Stop || this.signal.aborted || this.fatal) return;
         this.fatal = { error: err };
@@ -278,10 +319,20 @@ class Run {
       })
       .finally(() => {
         for (const t of batch) this.settle(t.key);
-        if (priority) this.priorityRunning = false;
-        else this.normalRunning--;
+        this.openChecks--;
+        this.freeSlot(slot);
       });
     this.track(p);
+  }
+
+  /** The open-request limit, at least 3: one check, one automatic recall, one for the row on screen. */
+  private get openLimit(): number {
+    return Math.max(3, this.ctx.maxOpenRequests ?? MAX_OPEN_REQUESTS);
+  }
+
+  /** A place for a check request or the automatic recall; one place stays free for the row on screen. */
+  private sharedFree(): boolean {
+    return this.openChecks + (this.autoRunning !== undefined ? 1 : 0) < this.openLimit - 1;
   }
 
   private hostFree(t: PlanTarget, extra = 0): boolean {
@@ -335,14 +386,14 @@ class Run {
       const [t] = this.queue.splice(at, 1);
       this.queue.unshift(t);
       front = true;
-      if (this.normalRunning >= CHECK_CONCURRENCY && !this.priorityRunning && this.hostFree(t)) {
+      if (this.normalRunning >= CHECK_CONCURRENCY && !this.priorityRunning && this.hostFree(t) && this.sharedFree()) {
         this.queue.shift();
         this.launch([t], true);
         front = false;
       }
     }
 
-    while (this.normalRunning < CHECK_CONCURRENCY && this.queue.length > 0) {
+    while (this.normalRunning < CHECK_CONCURRENCY && this.queue.length > 0 && this.sharedFree()) {
       const batch = this.takeBatch(front && this.queue[0]?.key === selected);
       if (!batch) break;
       front = false;
@@ -366,42 +417,59 @@ class Run {
 
   private nextAuto(): string | undefined {
     const s = this.ctx.getState();
-    const skip = this.selectedRunning;
+    const busy = (k: string) => k === this.shownRunning || k === this.autoRunning;
     if (this.pass !== "done") {
       if (s.autoRecalls >= LIMITS.recallAuto) return undefined;
-      return pickRecalls(s.entries, this.plan.targets, 1, (e) => DEAD.has(e.finding.verdict) && e.key !== skip)[0];
+      return pickRecalls(s.entries, this.plan.targets, 1, (e) => DEAD.has(e.finding.verdict) && !busy(e.key))[0];
     }
-    const order = (this.recallOrder ?? []).filter((k) => k !== skip);
+    const order = (this.recallOrder ?? []).filter((k) => !busy(k));
     return nextRecall(order, undefined, s.entries, this.eligible);
   }
 
+  /** True when `key` is decided, eligible, has not been recalled and is not being recalled now. */
+  private needsRecall(key: string): boolean {
+    if (key === this.shownRunning || key === this.autoRunning) return false;
+    return nextRecall([], key, this.ctx.getState().entries, this.eligible) === key;
+  }
+
+  /** Whether a recall of the row on screen counts against the automatic budget of 25. */
+  private budgeted(key: string, s: ScanState): boolean {
+    if (s.selectedBy === "user") return false;
+    if (this.pass === "done") return (this.recallOrder ?? []).includes(key);
+    return s.autoRecalls < LIMITS.recallAuto;
+  }
+
+  private startRecall(key: string, lane: "auto" | "shown", auto: boolean): void {
+    if (lane === "auto") this.autoRunning = key;
+    else this.shownRunning = key;
+    this.track(
+      this.recallOne(key, auto)
+        .catch(() => undefined)
+        .finally(() => {
+          if (this.autoRunning === key) this.autoRunning = undefined;
+          if (this.shownRunning === key) this.shownRunning = undefined;
+        }),
+    );
+  }
+
   private pumpRecalls(): void {
-    const selected = this.userSelection();
-    if (selected !== undefined && this.selectedRunning === undefined && this.autoRunning !== selected) {
-      const s = this.ctx.getState();
-      if (nextRecall([], selected, s.entries, this.eligible) === selected) {
-        this.selectedRunning = selected;
-        this.track(
-          this.recallOne(selected, false)
-            .catch(() => undefined)
-            .finally(() => {
-              this.selectedRunning = undefined;
-            }),
-        );
-      }
+    const s = this.ctx.getState();
+    const shown = s.selected;
+    if (shown !== undefined && this.needsRecall(shown)) {
+      const autoFree = this.autoRunning === undefined && this.sharedFree();
+      if (s.selectedBy === "user") {
+        // The recall of a row no longer on screen moves to the automatic lane, so the user's row starts at once.
+        if (this.shownRunning !== undefined && autoFree) {
+          this.autoRunning = this.shownRunning;
+          this.shownRunning = undefined;
+        }
+        if (this.shownRunning === undefined) this.startRecall(shown, "shown", false);
+      } else if (autoFree) this.startRecall(shown, "auto", this.budgeted(shown, s));
+      else if (this.shownRunning === undefined) this.startRecall(shown, "shown", this.budgeted(shown, s));
     }
-    if (this.autoRunning === undefined) {
+    if (this.autoRunning === undefined && this.sharedFree()) {
       const key = this.nextAuto();
-      if (key !== undefined) {
-        this.autoRunning = key;
-        this.track(
-          this.recallOne(key, true)
-            .catch(() => undefined)
-            .finally(() => {
-              this.autoRunning = undefined;
-            }),
-        );
-      }
+      if (key !== undefined) this.startRecall(key, "auto", true);
     }
   }
 
@@ -441,8 +509,9 @@ class Run {
       this.pass === "done" &&
       this.normalRunning === 0 &&
       !this.priorityRunning &&
+      this.openChecks === 0 &&
       this.autoRunning === undefined &&
-      this.selectedRunning === undefined
+      this.shownRunning === undefined
     );
   }
 

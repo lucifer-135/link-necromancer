@@ -73,7 +73,7 @@ export interface ComparisonInput {
 
 export type PlanView = Pick<PlanResponse, "occurrences" | "commits" | "targets">;
 
-/** Reasons whose live page text is never shown (Requirement 11.7). */
+/** Reasons whose live page text is never shown (Requirement 11.7); a hijacked page gets only its quote (now-statement.ts). */
 const HIDDEN_LIVE_TEXT = new Set<Finding["reasonCode"]>(["parked", "hostile-redirect", "page-hijacked"]);
 
 const CDX_TIMESTAMP = /^(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?$/;
@@ -224,7 +224,7 @@ function thenSide(
 
 function nowSide(input: ComparisonInput, seance: SeanceEvidence | undefined): NowSide {
   const f = input.finding;
-  const statement = nowStatement(f);
+  const statement = nowStatement(f, seance?.liveText);
   if (input.recallStatus === "running" && f.evidence.httpStatus === 200) return { kind: "fetching", statement };
   const liveText = HIDDEN_LIVE_TEXT.has(f.reasonCode) ? undefined : seance?.liveText;
   if (statement.showsText && liveText)
@@ -281,4 +281,26 @@ export function buildComparison(input: ComparisonInput, plan: PlanView): Compari
   };
   if (then.kind === "text" && now.kind === "text") comparison.alignment = alignTexts(then.text, now.text);
   return comparison;
+}
+
+/** Evidence as the landing page shows it: no redirect rows, and the changed share of the text without the marks. */
+function landingLines(lines: EvidenceLine[]): EvidenceLine[] {
+  return lines
+    .filter((l) => l.label !== "Redirect")
+    .map((l) => {
+      const share = l.label === "Text changed" ? /^\d+% of the text changed/.exec(l.value)?.[0] : undefined;
+      return share === undefined ? l : { ...l, value: share };
+    });
+}
+
+/**
+ * The comparison for the landing page, where a first-time visitor has no scan
+ * to act on: without "Changed from", the redirect rows, and the words about
+ * marks and drift in "Text changed". The scan page keeps all of them.
+ */
+export function forLanding(c: Comparison): Comparison {
+  const header: ComparisonHeader = { ...c.header };
+  delete header.changedFrom;
+  const now: NowSide = { ...c.now, statement: { ...c.now.statement, evidence: landingLines(c.now.statement.evidence) } };
+  return { ...c, header, now, evidence: landingLines(c.evidence) };
 }

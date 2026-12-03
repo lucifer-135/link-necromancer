@@ -207,6 +207,36 @@ describe("GET /api/seance: modes", () => {
     expect(body).toEqual({ key: KEY, want: "then", then: { ran: false }, archive: { status: "unavailable" }, reason: "archive-unavailable" });
   });
 
+  it("answers ran: false with archive-unavailable when runSeance fails", async () => {
+    const d = deps({
+      runSeance: vi.fn<RunSeanceFn>(async () => {
+        throw new Error("CDX 503");
+      }),
+    });
+    const { status, body } = await recall(d);
+    expect(status).toBe(200);
+    expect(body).toEqual({ key: KEY, want: "both", seance: { ran: false }, archive: { status: "unavailable" }, reason: "archive-unavailable" });
+    expect(d.newestCapture).not.toHaveBeenCalled();
+  });
+
+  it("answers ran: false with archive-unavailable at the 60 s deadline for want=then", async () => {
+    vi.useFakeTimers();
+    let seen: AbortSignal | undefined;
+    const d = deps({
+      recallThen: vi.fn<RecallThenFn>(
+        (_u, _l, _w, signal) =>
+          new Promise<ThenRecall>(() => {
+            seen = signal;
+          }),
+      ),
+    });
+    const pending = createSeanceHandler(d)(seanceRequest(query({ want: "then" })));
+    await vi.advanceTimersByTimeAsync(LIMITS.recallDeadlineMs + 1);
+    const res = await pending;
+    expect(seen?.aborted).toBe(true);
+    expect(await res.json()).toEqual({ key: KEY, want: "then", then: { ran: false }, archive: { status: "unavailable" }, reason: "archive-unavailable" });
+  });
+
   it("answers ran: false with archive-unavailable at the 60 s deadline", async () => {
     vi.useFakeTimers();
     let seen: AbortSignal | undefined;

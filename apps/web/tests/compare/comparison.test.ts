@@ -4,6 +4,7 @@ import type { RecallResponse } from "../../lib/api-types";
 import {
   buildComparison,
   evidenceLines,
+  forLanding,
   type ComparisonInput,
   type PlanView,
 } from "../../lib/compare/comparison";
@@ -208,6 +209,25 @@ describe("buildComparison: now side", () => {
     expect(c.alignment).toBeUndefined();
   });
 
+  it("quotes the first words of a hijacked page after the sentence, from the recalled live text, never the whole page", () => {
+    const liveText = `Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025, then ${"more betting words ".repeat(40)}`;
+    const hijacked = (category: "gambling" | "adult") =>
+      finding({
+        verdict: "vampire",
+        reasonCode: "page-hijacked",
+        confidence: 0.9,
+        evidence: { httpStatus: 200, hijack: { category, terms: ["sportsbook"] } },
+      });
+    const recall = recallBoth(KEY, seanceEvidence({ liveText, drift: 1 }));
+    const c = buildComparison(input({ finding: hijacked("gambling"), recall, recallStatus: "done" }), view());
+    expect(c.now.kind).toBe("statement");
+    expect(c.now.statement.quote).toBe("Best Offshore Sportsbook for US Players 2025: Top-Rated Betting Sites Online In 2025");
+    expect(JSON.stringify(c.now)).not.toContain("more betting words");
+    const adult = buildComparison(input({ finding: hijacked("adult"), recall, recallStatus: "done" }), view());
+    expect(adult.now.statement.quote).toBeUndefined();
+    expect(JSON.stringify(adult.now)).not.toContain("Sportsbook");
+  });
+
   it("is fetching while a both-sides recall runs", () => {
     const f = finding({ verdict: "alive", reasonCode: "ok", evidence: { httpStatus: 200 } });
     expect(buildComparison(input({ finding: f, recallStatus: "running" }), view()).now.kind).toBe("fetching");
@@ -293,5 +313,42 @@ describe("evidenceLines", () => {
     expect(evidenceLines(v)[0].href).toBeNull();
     const w = finding({ verdict: "wanderer", reasonCode: "permanent-redirect", evidence: { redirectChain: [{ url: "https://new.example/", status: 301 }] } });
     expect(evidenceLines(w)[0].href).toBe("https://new.example/");
+  });
+});
+
+describe("forLanding", () => {
+  const hijacked = finding({
+    verdict: "vampire",
+    reasonCode: "page-hijacked",
+    confidence: 0.9,
+    evidence: {
+      httpStatus: 200,
+      redirectChain: [{ url: "http://blog.example.com/post", status: 301 }],
+      hijack: { category: "gambling", terms: ["sportsbook"] },
+      seance: seanceEvidence({ drift: 1, liveText: "Best odds for every game this week" }),
+    },
+  });
+  const full = buildComparison(input({ finding: hijacked, previousVerdict: "zombie", recallStatus: "done", recall: recallBoth(KEY, seanceEvidence({ drift: 1, liveText: "Best odds for every game this week" })) }), view());
+
+  it("keeps the scan page's comparison whole", () => {
+    expect(full.header.changedFrom).toBe("zombie");
+    expect(full.now.statement.evidence.some((l) => l.label === "Redirect")).toBe(true);
+    expect(full.evidence.some((l) => l.label === "Redirect")).toBe(true);
+    expect(full.now.statement.evidence.find((l) => l.label === "Text changed")?.value).toContain("marks");
+  });
+
+  it("leaves out Changed from, the redirect rows and the words about marks and drift", () => {
+    const c = forLanding(full);
+    expect(c.header.changedFrom).toBeUndefined();
+    for (const lines of [c.now.statement.evidence, c.evidence]) {
+      expect(lines.some((l) => l.label === "Redirect")).toBe(false);
+      expect(lines.find((l) => l.label === "Text changed")?.value).toBe("100% of the text changed");
+      expect(JSON.stringify(lines)).not.toMatch(/mark|drift/i);
+    }
+    expect(c.now.statement.headline).toBe(full.now.statement.headline);
+    expect(c.now.statement.quote).toBe("Best odds for every game this week");
+    expect(c.then).toEqual(full.then);
+    expect(c.timeline).toEqual(full.timeline);
+    expect(c.fixes).toEqual(full.fixes);
   });
 });
