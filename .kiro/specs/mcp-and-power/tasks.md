@@ -94,7 +94,7 @@ Prerequisite: core-engine tasks that export the public API (see design, Core cha
   - Files: `src/create-server.ts`, `src/server.ts`.
   - Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 6.7, 11.5, 11.6
 
-- [ ] 18. Injection end-to-end and live smoke test
+- [x] 18. Injection end-to-end and live smoke test
   - Test first (this task is tests only): add `fixtures/mcp/injection/` (live page, archived capture, CDX response) and `tests/integration/injection.test.ts` running all four tools against them through the server, asserting R8 and Property 4 end to end; add `tests/live.smoke.test.ts` gated by `NECRO_LIVE=1`.
   - Files: `fixtures/mcp/injection/*`, `packages/mcp/tests/integration/injection.test.ts`, `packages/mcp/tests/live.smoke.test.ts`.
   - Requirements: 8.1, 8.2, 8.3, 8.4, 8.6, 14.1, 14.2

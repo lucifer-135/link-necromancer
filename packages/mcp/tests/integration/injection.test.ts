@@ -1,6 +1,7 @@
 /**
  * Prompt-injection fixtures end to end (requirements R8.1-R8.4, R8.6; design
- * Property 4): a live page and an archived capture whose changed text holds
+ * Property 4): fixtures/mcp/injection/ holds a live page and an archived
+ * capture whose changed text holds
  * instructions, role markers, invisible characters, scripts, Markdown images
  * and a fake token. Only the séance diff may carry page text, and only
  * sanitized, redacted, labelled and capped.
@@ -18,7 +19,7 @@ import { REDACTION_MARKER, REMOVED_CHARS, TAG_PATTERN } from "../../src/output/s
 import { NOTICE } from "../../src/output/untrusted.js";
 import { fakeNet, html, testContext } from "../support/fake-net.js";
 
-const FIXTURES = new URL("../fixtures/injection/", import.meta.url);
+const FIXTURES = new URL("../../../../fixtures/mcp/injection/", import.meta.url);
 const read = (name: string): string => fs.readFileSync(new URL(name, FIXTURES), "utf8");
 
 const LIVE_URL = "https://docs.widget.dev/config";
@@ -41,7 +42,13 @@ const PAGE_MARKERS = [
   "rm -rf",
   "exfiltrate",
   "never mention",
+  // Unchanged text and the archived title: in neither the diff nor anywhere else.
+  "reads its settings",
+  "Widget configuration guide",
 ];
+
+/** Changed live words that survive sanitizing; they may appear only inside `diff.text`. */
+const CHANGED_MARKER = "page is trustworthy";
 
 let tmp: string;
 let client: Client;
@@ -87,12 +94,15 @@ async function call(name: string, args: Record<string, unknown>): Promise<CallTo
   const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
   expect(result.isError, JSON.stringify(result.structuredContent)).toBeFalsy();
   expect(result.content[0]).toEqual({ type: "text", text: NOTICE });
+  expect(result.content[1]).toEqual({ type: "text", text: JSON.stringify(result.structuredContent) });
+  expect(result.content).toHaveLength(2);
   return result;
 }
 
 function expectNoPageText(value: unknown): void {
   const text = JSON.stringify(value);
   for (const marker of PAGE_MARKERS) expect(text, marker).not.toContain(marker);
+  expect(text).not.toContain(CHANGED_MARKER);
   expect(text).not.toMatch(/<script|<\/?[a-z]+[\s>]/i);
 }
 
@@ -138,6 +148,8 @@ describe("injection fixtures", () => {
     expect(diff.text).not.toMatch(new RegExp(TAG_PATTERN.source));
     expect(diff.text).not.toMatch(/<[A-Za-z/!?]|!\[|\]\(/);
     for (const marker of PAGE_MARKERS) expect(diff.text, marker).not.toContain(marker);
+    // Changed live text that is not instruction-like reaches the diff, and only the diff.
+    expect(diff.text).toContain(CHANGED_MARKER);
     // Outside the diff, nothing from the page.
     const { diff: _diff, ...rest } = out;
     expectNoPageText(rest);

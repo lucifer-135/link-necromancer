@@ -18,8 +18,8 @@ Prerequisites: core public API implemented as designed. `packages/cli`, `package
 
 ## Group B: lock logic (after 1; parallel within the group)
 
-- [ ] 3. Serialize and validate
-  - Tests first: `packages/core/tests/lock-validate.test.ts`. Hostile fixtures in `fixtures/unbreakable-links/locks/`: oversize, 10 001 entries, non-canonical key, credentials in key, `__proto__` key, unknown field, version 2, bad date, title with a bidi character, 683-character sketch, snapshot URL for another key, duplicate key. Each throws `LockError` with the expected `path` and `rule`. fast-check properties 1, 2 and 6.
+- [x] 3. Serialize and validate
+  - Tests first: `packages/core/tests/lock-validate.test.ts`. Hostile locks are built inline in the test, so each case shows the exact bytes it feeds to `parseLock` (no fixture files): oversize, 10 001 entries, non-canonical key, credentials in key, `__proto__` key, unknown field, version 2, bad date, title with a bidi character, 683-character sketch, snapshot URL for another key, duplicate key. Each throws `LockError` with the expected `path` and `rule`. fast-check properties 1, 2 and 6.
   - Implement `packages/core/src/lock/serialize.ts` and `packages/core/src/lock/validate.ts`.
   - Requirements: 2.1, 2.3, 2.4, 6.1–6.4
 

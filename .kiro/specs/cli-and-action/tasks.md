@@ -15,7 +15,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
 
 ## Task List
 
-- [ ] 0. Confirm core changes
+- [x] 0. Confirm core changes
   - Raise C1–C10 from design.md "Core changes needed" against `.kiro/specs/core-engine/`. Do not edit core from this spec.
   - C10 is done: tasks 2–8 were implemented in `packages/core/src/node/` and are imported from `@link-necromancer/core/node`. Task 19 (the Action mirror) is dropped. No surface keeps its own copy of these helpers.
   - Requirements: none (tracking only)
@@ -163,7 +163,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Implement dispatch and top-level error handling. `bin.ts` sets `process.exitCode` and never calls `process.exit` before the streams flush.
   - Requirements: 1.10, 7.4
 
-- [ ] 18. CLI integration tests (`packages/cli/tests/integration/cli.test.ts`)
+- [x] 18. CLI integration tests (`packages/cli/tests/integration/cli.test.ts`)
   - Tests:
     - A temp repo with the hostile names and branch from R8.6 and R15.2. Run `scan`, `scan --changed-since HEAD~1`, `fix --dry-run`, `baseline` and `check`, and assert the exit codes, the `file:line` keys in the JSON output, and that no `pwned` file exists.
     - A test on `examples/haunted-docs/` with fixture-backed mock ports once core task 20 exists.
@@ -299,7 +299,7 @@ Every task is test-first: write the listed tests, see them fail, then implement 
   - Tests: run `main()` end to end against temp repos (merge-commit checkout, hostile file and branch names) with `MockAgent` and core mock ports, for `pr` same-repo, `pr` fork, and `patrol`. Assert no `pwned` file, no unexpected network call, and that the `GITHUB_OUTPUT` contents parse.
   - Requirements: 8.6, 11.3, 15.1, 15.2
 
-- [ ] 33. Build and commit `dist/` (`packages/action/scripts/build.mjs`, `packages/action/dist/`, `packages/action/action.yml`, `.gitignore`, `.gitattributes`, `.github/workflows/ci.yml`)
+- [x] 33. Build and commit `dist/` (`packages/action/scripts/build.mjs`, `packages/action/dist/`, `packages/action/action.yml`, `.gitignore`, `.gitattributes`, `.github/workflows/ci.yml`)
   - Needs approval: `esbuild` as a dev dependency. If it is refused, use the `pnpm deploy` fallback from design.md and set `runs.main` to match.
   - Check GitHub's documentation for the newest supported `runs.using` Node version, and set `action.yml` and the build target to it.
   - Tests first: add the `action-dist` CI job: build, `git diff --exit-code -- packages/action/dist`, then the clean-directory smoke run expecting exit 2 and `::error::`.
