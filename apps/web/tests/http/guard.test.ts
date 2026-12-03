@@ -83,6 +83,84 @@ describe("guardRequest", () => {
     expect(explicit.ok).toBe(true);
   });
 
+  describe("Origin compared with the Host header when appOrigin is not given", () => {
+    function local(headers: Record<string, string>): Request {
+      return new Request("http://localhost:3300/api/plan", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: "{}",
+      });
+    }
+
+    it("accepts the same host under another name than req.url", async () => {
+      const r = await guardRequest(
+        local({ origin: "http://127.0.0.1:3300", host: "127.0.0.1:3300" }),
+        opts(),
+      );
+      expect(r.ok).toBe(true);
+    });
+
+    it("compares in lower case and accepts a host without a port", async () => {
+      const r = await guardRequest(
+        local({ origin: "https://App.Example", host: "app.EXAMPLE" }),
+        opts(),
+      );
+      expect(r.ok).toBe(true);
+    });
+
+    it("refuses a different host", async () => {
+      const r = await guardRequest(
+        local({ origin: "https://evil.example", host: "127.0.0.1:3300" }),
+        opts(),
+      );
+      expect(!r.ok && r.response.status).toBe(403);
+    });
+
+    it("refuses the same name with a different port", async () => {
+      const r = await guardRequest(
+        local({ origin: "http://127.0.0.1:4000", host: "127.0.0.1:3300" }),
+        opts(),
+      );
+      expect(!r.ok && r.response.status).toBe(403);
+    });
+
+    it("refuses Origin null even when Host is present", async () => {
+      const r = await guardRequest(local({ origin: "null", host: "null" }), opts());
+      expect(!r.ok && r.response.status).toBe(403);
+    });
+
+    it("refuses a malformed Origin or Host", async () => {
+      const badOrigin = await guardRequest(
+        local({ origin: "127.0.0.1:3300", host: "127.0.0.1:3300" }),
+        opts(),
+      );
+      expect(!badOrigin.ok && badOrigin.response.status).toBe(403);
+      const badHost = await guardRequest(
+        local({ origin: "http://127.0.0.1:3300", host: "127.0.0.1:3300/x" }),
+        opts(),
+      );
+      expect(!badHost.ok && badHost.response.status).toBe(403);
+    });
+
+    it("falls back to the req.url rule when Host is missing", async () => {
+      const req = local({ origin: "http://127.0.0.1:3300" });
+      req.headers.delete("host");
+      const r = await guardRequest(req, opts());
+      expect(!r.ok && r.response.status).toBe(403);
+      const same = local({ origin: "http://localhost:3300" });
+      same.headers.delete("host");
+      expect((await guardRequest(same, opts())).ok).toBe(true);
+    });
+
+    it("does not consult Host when appOrigin is given", async () => {
+      const r = await guardRequest(
+        local({ origin: "http://127.0.0.1:3300", host: "127.0.0.1:3300" }),
+        opts({ appOrigin: "https://pub.example" }),
+      );
+      expect(!r.ok && r.response.status).toBe(403);
+    });
+  });
+
   it("returns 400 for an oversize body, by header and by actual bytes", async () => {
     const big = JSON.stringify({ repoUrl: "x".repeat(3000) });
     const r = await guardRequest(post(big), opts());

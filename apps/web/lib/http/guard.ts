@@ -1,8 +1,9 @@
 /**
  * Request guard run first by every API route: server config (503
  * `misconfigured`), method (405), JSON content type for POST (415), `Origin`
- * equal to the app origin when present (403), body size (400), then the rate
- * limiter (429).
+ * equal to the app origin when present (403; without `appOrigin`, an Origin
+ * whose host equals the `Host` header also counts), body size (400), then the
+ * rate limiter (429).
  */
 
 import type { RateLimiter } from "../rate-limit";
@@ -69,6 +70,31 @@ async function readCapped(req: Request, max: number): Promise<string | undefined
   return new TextDecoder().decode(bytes);
 }
 
+/**
+ * True when the host (name and port) of an http(s) `Origin` equals the
+ * `Host` header, compared in lower case. Next.js builds `req.url` from the
+ * name the server was started with, so this is what recognises the app's own
+ * page opened by IP address or behind a proxy. A missing or malformed value
+ * on either side never matches; `Origin: null` fails to parse.
+ */
+function originMatchesHost(origin: string, hostHeader: string | null): boolean {
+  if (hostHeader === null) return false;
+  const host = hostHeader.trim().toLowerCase();
+  const wanted = origin.trim().toLowerCase();
+  if (host === "" || wanted === "") return false;
+  try {
+    const o = new URL(wanted);
+    if (o.protocol !== "http:" && o.protocol !== "https:") return false;
+    if (o.origin !== wanted) return false;
+    const h = new URL(`${o.protocol}//${host}`);
+    if (h.host !== host || h.pathname !== "/" || h.username !== "" || h.password !== "")
+      return false;
+    return o.host === h.host;
+  } catch {
+    return false;
+  }
+}
+
 export async function guardRequest(req: Request, options: GuardOptions): Promise<GuardResult> {
   const fail = (response: Response): GuardResult => ({ ok: false, response });
   const config = options.serverConfig;
@@ -99,7 +125,10 @@ export async function guardRequest(req: Request, options: GuardOptions): Promise
         appOrigin = undefined;
       }
     }
-    if (appOrigin === undefined || origin !== appOrigin) {
+    const own =
+      origin === appOrigin ||
+      (options.appOrigin === undefined && originMatchesHost(origin, req.headers.get("host")));
+    if (!own) {
       return fail(
         errorResponse(403, "forbidden-origin", "Requests from other sites are not accepted."),
       );
