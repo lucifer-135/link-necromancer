@@ -1,0 +1,41 @@
+name: Link Necromancer
+description: Find dead, hijacked and drifted links, with evidence, and propose fixes.
+author: Link Necromancer contributors
+inputs:
+  mode:
+    description: "Run mode: pr checks changed lines of a pull request; patrol scans everything and opens a Resurrection pull request."
+    required: true
+  token:
+    description: GitHub token used for comments, pull requests and API lookups.
+    required: false
+    default: ${{ github.token }}
+  config:
+    description: Path to the config file, relative to the workspace.
+    required: false
+    default: necromancer.config.json
+  fail-on:
+    description: "Lowest verdict that fails the run in pr mode: vampire, ghost, zombie or none. Overrides the config value when set."
+    required: false
+  sarif-file:
+    description: Path for the SARIF 2.1.0 report, relative to the workspace.
+    required: false
+    default: necromancer.sarif
+  lock-check:
+    description: "pr mode only: when true, fail the run if links.lock in the pull request is missing a linked URL, has an unused entry, or is not in canonical form."
+    required: false
+    default: "false"
+outputs:
+  sarif-file:
+    description: Path of the SARIF report that was written.
+  findings:
+    description: Number of visible findings after the baseline is applied.
+  failed:
+    description: "true when the failure threshold was met, otherwise false."
+  resurrection-pr:
+    description: URL of the Resurrection pull request, or empty.
+runs:
+  using: node24
+  main: dist/index.mjs
+branding:
+  icon: link
+  color: purple
