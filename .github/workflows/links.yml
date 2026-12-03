@@ -1,9 +1,8 @@
 name: Links
 
 on:
+  # No schedule: a patrol pushes a branch and opens a PR, and the hackathon rules forbid repository changes between the deadline and the winners' announcement.
   pull_request:
-  schedule:
-    - cron: "17 6 * * 1"
   workflow_dispatch:
 
 permissions: {}
@@ -40,7 +39,7 @@ jobs:
 
   patrol:
     name: Patrol every link and open a Resurrection PR
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write

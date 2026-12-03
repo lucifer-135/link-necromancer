@@ -61,12 +61,13 @@ describe(".github/workflows/links.yml", () => {
     }
   });
 
-  it("triggers on pull_request, a weekly schedule and workflow_dispatch", () => {
+  it("triggers on pull_request and workflow_dispatch only, with no schedule", () => {
     const on = blockText(block("on", 0));
     expect(on).toMatch(/^\s{2}pull_request:/m);
-    expect(on).toMatch(/^\s{2}schedule:/m);
-    expect(on).toMatch(/cron: "\S+ \S+ \* \* \d"/);
     expect(on).toMatch(/^\s{2}workflow_dispatch:/m);
+    expect(on).not.toMatch(/^\s*schedule:/m);
+    expect(text).not.toMatch(/^\s*-?\s*cron:/m);
+    expect(text).not.toContain("github.event_name == 'schedule'");
   });
 
   it("grants nothing at the workflow level", () => {
@@ -88,11 +89,10 @@ describe(".github/workflows/links.yml", () => {
     expect(pr).toMatch(/id: necro\b/);
   });
 
-  it("runs the patrol job on schedule and dispatch with contents and pull-requests write only", () => {
+  it("runs the patrol job on manual dispatch only with contents and pull-requests write only", () => {
     const jobs = block("jobs", 0);
     const patrol = blockText(block("patrol", 2, jobs[0]));
-    expect(patrol).toContain("github.event_name == 'schedule'");
-    expect(patrol).toContain("github.event_name == 'workflow_dispatch'");
+    expect(patrol).toContain("if: github.event_name == 'workflow_dispatch'\n");
     const perms = patrol.slice(patrol.indexOf("permissions:")).split("\n").slice(1, 3).map((l) => l.trim());
     expect(perms.sort()).toEqual(["contents: write", "pull-requests: write"]);
     expect(patrol).not.toContain("security-events");

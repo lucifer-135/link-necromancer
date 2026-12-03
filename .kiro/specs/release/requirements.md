@@ -47,7 +47,7 @@ This spec covers what a visitor to the repository sees: the root README, `docs/A
 2. A hook SHALL check the links in a Markdown file when that file is saved. It SHALL match only README files and Markdown files directly under `docs/`, time out within 30 s, run the same on Windows, macOS and Linux, and exit 0 with a one-line notice when the build is missing, the network is down or the check is too slow. It SHALL NOT change any file.
 3. THE repository SHALL commit `links.lock`, and `necro lock --check` SHALL pass on it.
 4. `necromancer.config.json` SHALL exclude files whose links are planted or are test data.
-5. A workflow SHALL run this repository's own Action in `pr` mode on pull requests, with `lock-check` on, and in `patrol` mode on a schedule, each with the fewest permissions its mode needs.
+5. A workflow SHALL run this repository's own Action in `pr` mode on pull requests, with `lock-check` on, and in `patrol` mode only when started by hand (`workflow_dispatch`), each with the fewest permissions its mode needs. It SHALL have no `schedule` trigger, because the hackathon rules forbid any change to the repository between the deadline and the announcement of the winners, and a scheduled patrol pushes a branch and opens a pull request.
 
 ## Requirement 5: Named paths exist
 
