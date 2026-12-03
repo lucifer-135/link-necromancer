@@ -787,6 +787,8 @@ If the URL scheme is not `http` or `https`, record `unknown/skipped` and stop. N
 
 If the hostname is `localhost`, matches `example.*`, or ends with `.test`, `.invalid`, or `.localhost`, record `unknown/skipped` and stop. No network access is attempted.
 
+The same applies to a GitHub URL with a placeholder owner (Requirement 4.21): `isPlaceholderUrl` in `src/check/reserved.ts` checks `PLACEHOLDER_GITHUB_OWNERS` (`yourusername`, `yourorg`, `username`, compared lower case without `-` and `_`) and `PLACEHOLDER_GITHUB_REPOS` (`user/repo`, `owner/repo`, without a trailing `.git`) on `github.com`, `www.github.com` and `raw.githubusercontent.com`. Because the page is skipped, the owner lookup for `namespace-available` never runs.
+
 ### Step 3 — SSRF Guard (pre-connection)
 
 Resolve the hostname via `DnsResolver.resolve()`. If the hostname is an IP literal, skip DNS and run `checkIp` directly against the literal.
@@ -876,6 +878,10 @@ Dispatch on the **final hop's** status after following the full redirect chain v
 | TLS error | `unknown` | `tls-error` | 0 |
 
 Non-200/non-redirect statuses not explicitly listed above: record `unknown/skipped`.
+
+Two 404s are not judged (`unknown/skipped`, confidence 0):
+- **GitHub pages for signed-in users** (Requirement 5.26): `isSignedInOnlyGithubPage` in `src/check/http-check.ts` matches a final URL `/<owner>/<repo>/stargazers` or `/<owner>/<repo>/watchers` on `github.com` or `www.github.com`. GitHub answers 404 there to anybody not signed in. The owner lookup for `namespace-available` still runs, since it uses the API and not this page.
+- **Service origins** (Requirement 5.25): decided per finding in `classify` (`src/check/index.ts`), because only the finding has occurrences. `isServiceOrigin` in `src/check/service-origin.ts` is true for a bare origin (path `/`, no query) when there is at least one occurrence and none comes from a document (`isDocumentOccurrence`: Markdown link, image or autolink; an HTML `<a>`, which is the only kind with `openTagEnd`; a bare URL in a `.md`, `.markdown`, `.mdx`, `.rst`, `.txt` or `.text` file or in an extensionless `README`, `LICENSE` and similar). The `http-404` candidate is replaced with `unknown/skipped`, and Step 8 does not run. The shared page check and its cache entry are unchanged.
 
 For wanderer and redirect-to-root candidates: continue to Step 7 on the final page (do not short-circuit before soft-404 and fragment checks).
 
@@ -1116,6 +1122,9 @@ interface Extractor {
 - Record file path as POSIX-relative from scan root (forward slashes, no leading `./`), normalised using `path.posix`.
 - Record file path, line, column, `PatchRange`, `kind`, `linkText`, and `linkedAt` for every occurrence.
 - Record `unknown/skipped` without network access for non-`http(s)` schemes and `ignoreUrls` matches.
+- Drop, without a skipped record, every hit with template text (Requirement 2.10). `hasTemplateText` and `followedByPlaceholder` in `src/extract/template.ts` run on every handler's hits in `extractUrlsWithSkipped`, before byte offsets are computed; each kept hit's offsets come from the source text, so dropping one never moves another.
+- End a bare URL and a GFM autolink literal before `][` (`cutAtReferenceBracket` in `src/extract/bare-url.ts`, Requirement 2.11).
+- Skip `<link rel="preconnect">` and `rel="dns-prefetch"` (Requirement 2.12): the HTML extractor checks the parsed `rel`; the bare-URL extractor (`insideConnectionHint`) looks back for an enclosing `<link` tag in JSX, MDX and other text and reads its `rel` (quoted, unquoted or `rel={'…'}`). `<Link>` (a component) does not count.
 
 ### Normalizer
 

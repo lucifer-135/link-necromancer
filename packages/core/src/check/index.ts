@@ -56,6 +56,8 @@ import { checkReRegistration, earliestLinkedAt } from "./re-registration.js";
 import { checkSoft404 } from "./soft-404.js";
 import { checkHistory, isDead, withHistory } from "./history-check.js";
 import { isReservedName, schedulerKey, type SchedulerLike } from "./ssrf.js";
+import { isPlaceholderUrl } from "./reserved.js";
+import { isServiceOrigin } from "./service-origin.js";
 import { githubOwnerOf } from "../exec/github-owner.js";
 import type { GitHubOwnerStatus } from "../ports/github.js";
 import { NAMESPACE_AVAILABLE_CONFIDENCE } from "../verdicts.js";
@@ -303,7 +305,7 @@ export function createClassifier(ports: Ports, options: ClassifierOptions): Clas
       return skippedPage(canonicalUrl);
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") return skippedPage(canonicalUrl);
-    if (isReservedName(url.hostname)) return skippedPage(canonicalUrl);
+    if (isReservedName(url.hostname) || isPlaceholderUrl(url)) return skippedPage(canonicalUrl);
 
     // Steps 3–4: DNS, SSRF guard on every address, NXDOMAIN → RDAP.
     const dnsStep = await checkDns(url.hostname, shared);
@@ -403,7 +405,10 @@ export function createClassifier(ports: Ports, options: ClassifierOptions): Clas
     linkedAtOverride?: Date,
   ): Promise<{ finding: Finding; page: PageCheck }> {
     const p = await page(canonicalUrl);
-    const candidates = p.candidates.map((c) => ({ ...c }));
+    // A bare origin that answers 404, named only in code or configuration,
+    // is a service endpoint: its 404 says nothing (R5.25).
+    const serviceOrigin = p.status === 404 && isServiceOrigin(canonicalUrl, occurrences);
+    const candidates = p.candidates.map((c) => (serviceOrigin && c.reasonCode === "http-404" ? { ...SKIPPED } : { ...c }));
     const evidence: Evidence = { ...p.evidence };
 
     // Step 7, per finding: the fragment check on the shared page.
@@ -415,7 +420,7 @@ export function createClassifier(ports: Ports, options: ClassifierOptions): Clas
     // Step 8: re-registration signal, only for a host that resolved and a page that decided something.
     const linkedAt = linkedAtOverride ?? earliestLinkedAt(occurrences);
     let reRegistrationSignal = false;
-    const answered = p.status === 200 || p.status === 404 || p.status === 410;
+    const answered = !serviceOrigin && (p.status === 200 || p.status === 404 || p.status === 410);
     if (linkedAt && p.resolved && answered) {
       const rr = await checkReRegistration(new URL(canonicalUrl).hostname, linkedAt, { rdap });
       Object.assign(evidence, rr.evidence);

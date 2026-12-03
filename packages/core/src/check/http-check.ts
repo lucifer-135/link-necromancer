@@ -293,6 +293,18 @@ function isRedirectToRoot(original: URL, final: URL, crossDomain: boolean): bool
 /** A bot challenge, sign-in or consent page answered with 200: the link was not judged. */
 const NOT_JUDGED: VerdictCandidate = { verdict: "unknown", reasonCode: "skipped", confidence: 0 };
 
+const GITHUB_HOSTS: ReadonlySet<string> = new Set(["github.com", "www.github.com"]);
+const SIGNED_IN_ONLY_PATH = /^\/[^/]+\/[^/]+\/(?:stargazers|watchers)\/?$/;
+
+/**
+ * True for GitHub pages that answer 404 to anybody who is not signed in:
+ * `/OWNER/REPO/stargazers` and `/OWNER/REPO/watchers` (R5.26). Their 404
+ * says nothing about the link, like a sign-in page.
+ */
+export function isSignedInOnlyGithubPage(url: URL): boolean {
+  return GITHUB_HOSTS.has(url.hostname) && SIGNED_IN_ONLY_PATH.test(url.pathname);
+}
+
 /** Lower case with hyphens and underscores removed, for comparing names. */
 function squashName(s: string): string {
   return s.toLowerCase().replace(/[-_]/g, "");
@@ -394,7 +406,11 @@ async function classifyOutcome(
   if (wall !== undefined) candidates.push({ ...NOT_JUDGED });
 
   const fromStatus = statusCandidate(outcome.status);
-  if (fromStatus) candidates.push(fromStatus);
+  if (outcome.status === 404 && isSignedInOnlyGithubPage(final)) {
+    candidates.push({ ...NOT_JUDGED });
+  } else if (fromStatus) {
+    candidates.push(fromStatus);
+  }
 
   if (outcome.status === 200 && redirected && !hostile) {
     const moved = movedToOwnSubdomain(original, final, crossDomain);

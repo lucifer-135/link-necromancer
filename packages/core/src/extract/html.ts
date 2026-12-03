@@ -1,6 +1,8 @@
 /**
  * HTML extractor: `href`/`src` on <a>, <img>, <link>, <script>, <source>.
  * A `<script src>` is marked `execution: 'script-src'`: the page runs it.
+ * A `<link rel="preconnect">` or `rel="dns-prefetch"` names a server, not a
+ * page, and is not extracted (R2.12).
  *
  * Positions come from parse5's `sourceCodeLocationInfo`, which reports the
  * span of each whole attribute (`href="..."`); the value span inside the
@@ -12,6 +14,7 @@ import type { DefaultTreeAdapterTypes } from "parse5";
 import type { OccurrenceKind } from "../types.js";
 import type { RawHit } from "./source.js";
 import { collapseWhitespace } from "./source.js";
+import { isConnectionHintRel } from "./bare-url.js";
 
 type Node = DefaultTreeAdapterTypes.Node;
 type Element = DefaultTreeAdapterTypes.Element;
@@ -79,7 +82,10 @@ export function extractHtml(html: string, offset = 0, asFragment = false): RawHi
       const loc = node.sourceCodeLocation;
       const attr = spec && node.attrs.find((a) => a.name === spec.attr);
       const attrLoc = spec && loc?.attrs?.[spec.attr];
-      if (spec && attr && loc && attrLoc) {
+      // <link rel="preconnect"> and rel="dns-prefetch" name a server, not a page (R2.12).
+      const rel = node.tagName === "link" ? node.attrs.find((a) => a.name === "rel") : undefined;
+      const hint = rel !== undefined && isConnectionHintRel(rel.value);
+      if (spec && attr && loc && attrLoc && !hint) {
         const attrSrc = html.slice(attrLoc.startOffset, attrLoc.endOffset);
         const span = valueSpan(attrSrc);
         if (span && span.end > span.start) {

@@ -18,7 +18,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkMdx from "remark-mdx";
-import { extractBareUrls } from "./bare-url.js";
+import { cutAtReferenceBracket, extractBareUrls, trimBareUrl } from "./bare-url.js";
 import { extractHtml } from "./html.js";
 import { codeBlockHits, inlineCodeHits } from "./code-runs.js";
 import type { CharRange, RawHit } from "./source.js";
@@ -175,8 +175,9 @@ export function extractMarkdown(body: string, offset = 0, mdx = false): RawHit[]
     dest: CharRange | undefined,
     kind: RawHit["kind"],
     linkText: string,
+    parsedUrl: string = node.url ?? "",
   ): void => {
-    const url = node.url ?? "";
+    const url = parsedUrl;
     const where = dest && dest.end > dest.start ? dest : literalFallback(body, url, span);
     if (!where || url === "") return;
     hits.push({
@@ -197,7 +198,21 @@ export function extractMarkdown(body: string, offset = 0, mdx = false): RawHit[]
 
     if (span && node.type === "link") {
       const { dest, kind } = linkDestination(body, node, span);
-      push(node, span, dest, kind, toText(node));
+      if (dest === span) {
+        // GFM autolink literal: like a bare URL, it ends before `][` (R2.11).
+        const raw = body.slice(span.start, span.end);
+        const cut = raw.includes("][") ? trimBareUrl(cutAtReferenceBracket(raw)) : raw;
+        const url = node.url ?? "";
+        const dropped = raw.length - cut.length;
+        if (dropped > 0 && url.endsWith(raw.slice(cut.length))) {
+          const end = span.start + cut.length;
+          push(node, span, { start: span.start, end }, kind, cut, url.slice(0, url.length - dropped));
+        } else {
+          push(node, span, dest, kind, toText(node));
+        }
+      } else {
+        push(node, span, dest, kind, toText(node));
+      }
     } else if (span && node.type === "image") {
       const close =
         body.charAt(span.start) === "!" ? findCloseBracket(body, span.start + 1, span.end) : -1;

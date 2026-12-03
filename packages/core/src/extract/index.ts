@@ -7,7 +7,9 @@
  * network check. URLs with a non-http(s) scheme, URLs that do not parse, and
  * URLs matching `ignoreUrls` are left out of that list; use
  * `extractUrlsWithSkipped` to also get them as `unknown/skipped` findings
- * (R2.7, R2.8), built without any network access.
+ * (R2.7, R2.8), built without any network access. URLs with template text
+ * (`$NAME`, `${...}`, `{{...}}`, ...; see template.ts) are dropped from both
+ * lists (R2.10).
  */
 
 import path from "node:path";
@@ -21,6 +23,7 @@ import { extractHtml } from "./html.js";
 import { extractMarkdown } from "./markdown.js";
 import { extractPackageJson } from "./package-json.js";
 import { findWorkflowUses } from "../exec/workflow.js";
+import { followedByPlaceholder, hasTemplateText } from "./template.js";
 import type { RawHit } from "./source.js";
 import { SourceText } from "./source.js";
 
@@ -99,6 +102,19 @@ function workflowHits(text: string): RawHit[] {
   }));
 }
 
+/**
+ * True when a hit is an address built from template text (R2.10): the URL
+ * itself has a template form, or the bare URL stops right before a
+ * `<name>` placeholder.
+ */
+function isTemplateHit(h: RawHit, text: string): boolean {
+  return (
+    hasTemplateText(h.url) ||
+    hasTemplateText(h.rawUrl) ||
+    followedByPlaceholder(text.slice(h.urlEnd, h.urlEnd + 64))
+  );
+}
+
 const SCHEME_RE = /^([A-Za-z][A-Za-z0-9+.-]*):/;
 
 function skippedFinding(
@@ -136,7 +152,9 @@ export async function extractUrlsWithSkipped(
   if (looksBinary(content)) return { occurrences: [], skipped: [] };
 
   const src = new SourceText(content);
-  const hits = runHandler(fileTypeOf(file), src);
+  // Template addresses are dropped here; every other hit keeps its own
+  // offsets, which are computed from the source below, not from neighbours.
+  const hits = runHandler(fileTypeOf(file), src).filter((h) => !isTemplateHit(h, src.text));
 
   // Blame once per line; several links often share a line.
   const blameByLine = new Map<number, Promise<Date | null>>();

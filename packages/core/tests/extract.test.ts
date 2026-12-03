@@ -12,6 +12,7 @@ import type { BlameProvider } from "../src/ports/blame.js";
 import type { Occurrence } from "../src/types.js";
 import type { NecroConfig } from "../src/config.js";
 import { normalizeUrl } from "../src/normalize/index.js";
+import { hasTemplateText } from "../src/extract/template.js";
 import * as fc from "fast-check";
 
 const noBlame = makeMockBlameProvider(null);
@@ -166,9 +167,10 @@ describe("markdown extraction", () => {
   it("property: canonicalUrl equals normalizeUrl of the URL as written", async () => {
     // Entity references are decoded by Markdown, so the written text would not be the URL.
     const entity = /&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);/;
+    // Addresses with template text are not extracted at all (R2.10).
     const urls = fc
       .webUrl({ withQueryParameters: true, withFragments: true })
-      .filter((u) => !entity.test(u));
+      .filter((u) => !entity.test(u) && !hasTemplateText(u));
     await fc.assert(
       fc.asyncProperty(urls, async (url) => {
         let expected: string;

@@ -37,6 +37,45 @@ export function trimBareUrl(candidate: string): string {
 }
 
 /**
+ * A bare address ends before `][`: in `[https://a.dev/faq][FAQ]` the
+ * address is followed by a reference-style link label (R2.11).
+ */
+export function cutAtReferenceBracket(candidate: string): string {
+  const idx = candidate.indexOf("][");
+  return idx === -1 ? candidate : candidate.slice(0, idx);
+}
+
+/** True when a `rel` value names a connection hint: `preconnect` or `dns-prefetch` (R2.12). */
+export function isConnectionHintRel(rel: string): boolean {
+  return rel
+    .toLowerCase()
+    .split(/\s+/)
+    .some((token) => token === "preconnect" || token === "dns-prefetch");
+}
+
+/** How far back from a URL the opening `<link` of its tag may be. */
+const MAX_TAG_LOOKBACK = 2000;
+
+const REL_ATTR_RE = /\brel\s*=\s*(?:\{\s*)?(?:(["'`])([^"'`]*)\1|([^\s>"'`{}]+))/;
+
+/**
+ * True when the URL at `start` sits inside a `<link>` tag (HTML in a text
+ * file, JSX, MDX) whose `rel` is `preconnect` or `dns-prefetch`. Such a tag
+ * names a server, not a page.
+ */
+export function insideConnectionHint(text: string, start: number): boolean {
+  const open = text.lastIndexOf("<", start);
+  if (open === -1 || start - open > MAX_TAG_LOOKBACK) return false;
+  const before = text.slice(open, start);
+  // `<Link>` is a component (next/link), not the HTML element.
+  if (before.includes(">") || !/^<(?:link|LINK)[\s/]/.test(before)) return false;
+  const close = text.indexOf(">", start);
+  const tag = text.slice(open, close === -1 ? Math.min(text.length, start + MAX_TAG_LOOKBACK) : close);
+  const rel = REL_ATTR_RE.exec(tag);
+  return rel !== null && isConnectionHintRel(rel[2] ?? rel[3] ?? "");
+}
+
+/**
  * Find bare http(s) URLs in `text` between `from` and `to`, skipping any match
  * that overlaps one of the `exclude` ranges. Indices are relative to `text`.
  */
@@ -50,11 +89,12 @@ export function extractBareUrls(
   const slice = text.slice(0, to);
   BARE_URL_RE.lastIndex = from;
   for (let m = BARE_URL_RE.exec(slice); m !== null; m = BARE_URL_RE.exec(slice)) {
-    const raw = trimBareUrl(m[0]);
+    const raw = trimBareUrl(cutAtReferenceBracket(m[0]));
     // A scheme with nothing after it is not a URL.
     if (/^https?:\/\/$/i.test(raw)) continue;
     const range = { start: m.index, end: m.index + raw.length };
     if (exclude.some((r) => overlaps(r, range))) continue;
+    if (insideConnectionHint(text, range.start)) continue;
     hits.push({
       rawUrl: raw,
       url: raw,
