@@ -22,7 +22,6 @@ import { devNull } from "node:os";
 import path from "node:path";
 import { Semaphore } from "../scheduler/semaphore.js";
 import { RepoError } from "./errors.js";
-import { isInside } from "./files.js";
 
 export const GIT_PREFIX: readonly string[] = Object.freeze([
   "--no-pager",
@@ -104,8 +103,11 @@ export interface CreateGitOptions {
 export interface FindGitOptions {
   /** PATH value to walk; defaults to `process.env.PATH`. */
   path?: string | undefined;
-  /** Directories inside this one are skipped; defaults to `process.cwd()`. */
-  cwd?: string;
+  /**
+   * Directories inside this one (or inside any of these) are skipped;
+   * defaults to `process.cwd()`. A file system root skips nothing.
+   */
+  cwd?: string | readonly string[];
 }
 
 const IS_WINDOWS = process.platform === "win32";
@@ -131,21 +133,42 @@ function isGitProgram(file: string): boolean {
 }
 
 /**
+ * True when the PATH entry `dir` lies inside one of `folders`. A folder that
+ * is a file system root (`/`, `C:\`, `\\server\share\`) is ignored: every
+ * entry lies inside it, so the rule would reject all of PATH. Both arguments
+ * are absolute; `p` selects Windows or POSIX path rules.
+ */
+export function isSkippedPathEntry(
+  dir: string,
+  folders: readonly string[],
+  p: path.PlatformPath = path,
+): boolean {
+  const target = p.resolve(dir);
+  return folders.some((folder) => {
+    const root = p.resolve(folder);
+    if (p.parse(root).root === root) return false;
+    const rel = p.relative(root, target);
+    return rel === "" || (!p.isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + p.sep));
+  });
+}
+
+/**
  * Walks PATH for the git program. Empty and relative entries are skipped, as
- * is every entry inside `cwd`. On Windows only `git.exe` is accepted (never
- * `.cmd` or `.bat`, which run through cmd.exe); elsewhere only an executable
- * regular file named `git`. Returns null when no entry qualifies.
+ * is every entry inside `cwd` unless `cwd` is a file system root. On Windows
+ * only `git.exe` is accepted (never `.cmd` or `.bat`, which run through
+ * cmd.exe); elsewhere only an executable regular file named `git`. Returns
+ * null when no entry qualifies.
  */
 export function findGitOnPath(opts: FindGitOptions = {}): string | null {
   const value = "path" in opts ? opts.path : process.env.PATH;
   if (!value) return null;
-  const cwd = canonical(opts.cwd ?? process.cwd());
+  const given = opts.cwd ?? process.cwd();
+  const folders = (typeof given === "string" ? [given] : given).map(canonical);
   for (const raw of value.split(path.delimiter)) {
     const entry = IS_WINDOWS ? raw.trim().replace(/^"(.*)"$/, "$1") : raw;
     if (entry === "" || !path.isAbsolute(entry)) continue;
     if (IS_WINDOWS && !/^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/?.])/.test(entry)) continue;
-    const dir = canonical(entry);
-    if (isInside(cwd, dir)) continue;
+    if (isSkippedPathEntry(canonical(entry), folders)) continue;
     const file = path.join(path.normalize(entry), GIT_FILE);
     if (isGitProgram(file)) return file;
   }
@@ -154,9 +177,15 @@ export function findGitOnPath(opts: FindGitOptions = {}): string | null {
 
 let processGit: string | null | undefined;
 
-function defaultGitPath(): string | null {
+/**
+ * The git for a run in `cwd`. The PATH walk for the process folder is done
+ * once; when its result lies inside `cwd`, PATH is walked again skipping
+ * entries inside either folder.
+ */
+function defaultGitPath(cwd: string): string | null {
   if (processGit === undefined) processGit = findGitOnPath();
-  return processGit;
+  if (processGit === null || !isSkippedPathEntry(canonical(processGit), [canonical(cwd)])) return processGit;
+  return findGitOnPath({ cwd: [process.cwd(), cwd] });
 }
 
 const processLimit = new Semaphore(GIT_MAX_PROCESSES);
@@ -186,10 +215,10 @@ export function createGit(cwd: string, opts: CreateGitOptions = {}): Git {
   const exec: ExecFileLike = opts.execFile ?? nodeExecFile;
   const env = childEnv(opts.env ?? process.env);
 
-  /** The program to start, refused when it is relative or lies inside the repository. */
+  /** The program to start, refused when it is relative or lies inside the repository (unless that is a root). */
   function program(): string {
-    const file = opts.gitPath === undefined ? defaultGitPath() : opts.gitPath;
-    if (file === null || !path.isAbsolute(file) || isInside(canonical(cwd), canonical(file))) {
+    const file = opts.gitPath === undefined ? defaultGitPath(cwd) : opts.gitPath;
+    if (file === null || !path.isAbsolute(file) || isSkippedPathEntry(canonical(file), [canonical(cwd)])) {
       throw new RepoError(NOT_FOUND, "GIT_FAILED");
     }
     return file;

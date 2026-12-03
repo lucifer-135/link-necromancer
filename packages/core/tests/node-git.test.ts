@@ -6,10 +6,10 @@
 import { execFileSync } from "node:child_process";
 import { promises as fsp } from "node:fs";
 import { devNull, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, parse, posix, resolve, win32 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findGitOnPath } from "../src/node/git.js";
+import { findGitOnPath, isSkippedPathEntry } from "../src/node/git.js";
 import {
   GIT_MAX_BUFFER,
   GIT_PREFIX,
@@ -304,6 +304,13 @@ describe("createGit: which git starts", () => {
     await expect(git.run(["status"])).rejects.toMatchObject({ code: "GIT_FAILED" });
     expect(calls).toHaveLength(0);
   });
+
+  it("starts git when the cwd of the run is a file system root", async () => {
+    const { calls, exec } = spyExec();
+    const root = parse(FAKE_GIT).root;
+    await createGit(root, { execFile: exec, env: {}, gitPath: FAKE_GIT }).run(["status"]);
+    expect(calls[0].file).toBe(FAKE_GIT);
+  });
 });
 
 describe("findGitOnPath", () => {
@@ -359,6 +366,29 @@ describe("findGitOnPath", () => {
     expect(findGitOnPath({ path: join(dir, "repo", "bin"), cwd: join(dir, "repo") })).toBeNull();
   });
 
+  it("does not skip entries when the cwd is a file system root, and still skips empty and relative ones", async () => {
+    const abs = await plant("abs");
+    await plant("rel");
+    const root = parse(dir).root;
+    expect(findGitOnPath({ path: join(dir, "abs"), cwd: root })).toBe(abs);
+    const rel = process.platform === "win32" ? ".\\rel" : "./rel";
+    const before = process.cwd();
+    process.chdir(dir);
+    try {
+      expect(findGitOnPath({ path: ["", ".", "rel", rel].join(sep), cwd: root })).toBeNull();
+      expect(findGitOnPath({ path: ["", "rel", rel, join(dir, "abs")].join(sep), cwd: root })).toBe(abs);
+    } finally {
+      process.chdir(before);
+    }
+  });
+
+  it("skips entries inside any of several folders", async () => {
+    await plant("repo/node_modules/.bin");
+    const outside = await plant("tools");
+    const path = [join(dir, "repo", "node_modules", ".bin"), join(dir, "tools")].join(sep);
+    expect(findGitOnPath({ path, cwd: [`${dir}-unrelated`, join(dir, "repo")] })).toBe(outside);
+  });
+
   it("skips a directory named like git", async () => {
     await fsp.mkdir(join(dir, "a", exe), { recursive: true });
     expect(findGitOnPath({ path: join(dir, "a"), cwd: `${dir}-unrelated` })).toBeNull();
@@ -390,6 +420,97 @@ describe("findGitOnPath", () => {
     expect(findGitOnPath({ path: join(dir, "a"), cwd: `${dir}-unrelated` })).toBeNull();
     await fsp.chmod(file, 0o755);
     expect(findGitOnPath({ path: join(dir, "a"), cwd: `${dir}-unrelated` })).toBe(file);
+  });
+});
+
+describe("isSkippedPathEntry", () => {
+  it.each([
+    ["C:\\", "C:\\Program Files\\Git\\cmd", false],
+    ["C:/", "C:\\Program Files\\Git\\cmd", false],
+    ["c:\\", "C:\\Windows\\System32", false],
+    ["\\\\server\\share\\", "\\\\server\\share\\tools", false],
+    ["C:\\work\\repo", "C:\\work\\repo\\node_modules\\.bin", true],
+    ["C:\\work\\repo", "c:\\WORK\\Repo\\bin", true],
+    ["C:\\work\\repo", "C:\\work\\repo", true],
+    ["C:\\work\\repo", "C:\\work\\repo-other\\bin", false],
+    ["C:\\work\\repo", "D:\\work\\repo\\bin", false],
+  ])("Windows: cwd %j, entry %j is skipped: %j", (cwd, entry, skipped) => {
+    expect(isSkippedPathEntry(entry, [cwd], win32)).toBe(skipped);
+  });
+
+  it.each([
+    ["/", "/usr/bin", false],
+    ["/", "/", false],
+    ["/work/repo", "/work/repo/node_modules/.bin", true],
+    ["/work/repo", "/work/repo", true],
+    ["/work/repo", "/work/repo-other/bin", false],
+    ["/work/repo", "/usr/bin", false],
+  ])("POSIX: cwd %j, entry %j is skipped: %j", (cwd, entry, skipped) => {
+    expect(isSkippedPathEntry(entry, [cwd], posix)).toBe(skipped);
+  });
+
+  it("skips an entry inside the folder of the run even when the process folder is a root", () => {
+    expect(isSkippedPathEntry("C:\\work\\repo\\node_modules\\.bin", ["C:\\", "C:\\work\\repo"], win32)).toBe(true);
+    expect(isSkippedPathEntry("/work/repo/node_modules/.bin", ["/", "/work/repo"], posix)).toBe(true);
+    expect(isSkippedPathEntry("/usr/bin", ["/", "/work/repo"], posix)).toBe(false);
+  });
+});
+
+describe("createGit: the default git and the folder of the run", () => {
+  const exe = process.platform === "win32" ? "git.exe" : "git";
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await fsp.realpath(await fsp.mkdtemp(join(tmpdir(), "necro-runcwd-")));
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    await fsp.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+
+  async function plant(sub: string): Promise<string> {
+    const d = join(dir, sub);
+    await fsp.mkdir(d, { recursive: true });
+    const file = join(d, exe);
+    await fsp.writeFile(file, "");
+    await fsp.chmod(file, 0o755);
+    return file;
+  }
+
+  it("never starts a git from <repository>/node_modules/.bin when that repository is the cwd", async () => {
+    const repo = join(dir, "repo");
+    await plant("repo/node_modules/.bin");
+    const outside = await plant("tools");
+    vi.stubEnv("PATH", [join(repo, "node_modules", ".bin"), join(dir, "tools")].join(delimiter));
+    vi.resetModules();
+    const fresh = await import("../src/node/git.js");
+
+    const { calls, exec } = spyExec();
+    await fresh.createGit(repo, { execFile: exec, env: {} }).run(["status"]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].file).toBe(outside);
+
+    // A run elsewhere may still use the first entry.
+    const other = spyExec();
+    await fresh.createGit(join(dir, "elsewhere"), { execFile: other.exec, env: {} }).run(["status"]);
+    expect(other.calls[0].file).toBe(join(repo, "node_modules", ".bin", exe));
+  });
+
+  it("reports git as not found when the only git lies inside the repository", async () => {
+    const repo = join(dir, "repo");
+    await plant("repo/node_modules/.bin");
+    vi.stubEnv("PATH", join(repo, "node_modules", ".bin"));
+    vi.resetModules();
+    const fresh = await import("../src/node/git.js");
+
+    const { calls, exec } = spyExec();
+    await expect(fresh.createGit(repo, { execFile: exec, env: {} }).run(["status"])).rejects.toMatchObject({
+      code: "GIT_FAILED",
+      message: "git was not found on PATH",
+    });
+    expect(calls).toHaveLength(0);
   });
 });
 
