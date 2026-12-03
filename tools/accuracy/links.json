@@ -1,0 +1,602 @@
+[
+  {
+    "url": "https://datatracker.ietf.org/doc/html/rfc3986",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"RFC 3986 - Uniform Resource Identifier (URI): Generic Syntax\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://datatracker.ietf.org/doc/html/rfc9110",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"RFC 9110 - HTTP Semantics\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.rfc-editor.org/info/rfc2606/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"RFC 2606: Reserved Top Level DNS Names | RFC Editor\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.ietf.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"IETF | Internet Engineering Task Force\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.w3.org/TR/WCAG21/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Web Content Accessibility Guidelines (WCAG) 2.1\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.w3.org/about/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"About us | W3C\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"JavaScript | MDN\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://nodejs.org/api/fs.html",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"File system | Node.js v26.14.0 Documentation\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.python.org/3/library/os.html",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"os — Miscellaneous operating system interfaces — Python 3.15.2 documentation\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://peps.python.org/pep-0008/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"PEP 8 – Style Guide for Python Code | peps.python.org\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.python.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Welcome to Python.org\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.typescriptlang.org/docs/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"TypeScript: The starting point for learning TypeScript\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://react.dev/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"React\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://doc.rust-lang.org/book/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"The Rust Programming Language - The Rust Programming Language\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://go.dev/doc/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Documentation - The Go Programming Language\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://pkg.go.dev/net/http",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"http package - net/http - Go Packages\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://kubernetes.io/docs/home/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Kubernetes Documentation | Kubernetes\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.docker.com/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Docker Docs\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://git-scm.com/docs/git-blame",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Git - git-blame Documentation\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, no title.",
+    "confirmed": false
+  },
+  {
+    "url": "https://opensource.org/license/MIT",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"The MIT License – Open Source Initiative\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Deed - Attribution 4.0 International - Creative Commons\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://en.wikipedia.org/wiki/Link_rot",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Link rot - Wikipedia\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.iana.org/domains/reserved",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"IANA-managed Reserved Domains\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://tc39.es/ecma262/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"ECMAScript® 2027 Language Specification\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://url.spec.whatwg.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"URL Standard\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://fetch.spec.whatwg.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Fetch Standard\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/nodejs/node",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"GitHub - nodejs/node: Node.js JavaScript runtime ✨🐢🚀✨ · GitHub\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/torvalds/linux",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"GitHub - torvalds/linux: Linux kernel source tree · GitHub\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/microsoft/TypeScript",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"GitHub - microsoft/TypeScript: TypeScript is a superset of JavaScript that compiles to cle\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/git/git",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"GitHub - git/git: Git Source Code Mirror - This is a publish-only repository but pull requ\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/python/cpython",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"GitHub - python/cpython: The Python programming language · GitHub\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.github.com/en/actions",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"GitHub Actions documentation - GitHub Docs\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://pnpm.io/workspaces",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Workspace | pnpm\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://vitest.dev/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Vitest | Next Generation testing framework\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://web.archive.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Wayback Machine\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://archive.org/about/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Internet Archive: Digital Library of Free & Borrowable Texts, Movies, Music & Wayb\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.mozilla.org/en-US/about/manifesto/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"The Mozilla Manifesto\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.debian.org/social_contract",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Debian Social Contract\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.kernel.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"The Linux Kernel Archives\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.postgresql.org/docs/current/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"PostgreSQL: Documentation: 19: PostgreSQL 19.0 Documentation\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.sqlite.org/lang.html",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Query Language Understood by SQLite\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://curl.se/docs/manpage.html",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"curl - How To Use\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.openssl.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"OpenSSL\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://letsencrypt.org/docs/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Documentation - Let's Encrypt\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.eff.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Electronic Frontier Foundation | Defending your rights in the digital world\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.bbc.co.uk/news",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Home - BBC News\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.nasa.gov/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"NASA\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.gov.uk/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Welcome to GOV.UK\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.nist.gov/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"National Institute of Standards and Technology\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.oasis-open.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"OASIS Open | Setting The Standard For Open Collaboration\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://json-schema.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"JSON Schema\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://semver.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Semantic Versioning 2.0.0 | Semantic Versioning\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://spdx.org/licenses/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"SPDX License List | Software Package Data Exchange (SPDX)\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Static Analysis Results Interchange Format (SARIF) Version 2.1.0 Plus Errata 01\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.freebsd.org/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"The FreeBSD Project\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.chromium.org/Home/",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Chromium\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://nodejs.org/api/fs.html#fsreadfilepath-options-callback",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"File system | Node.js v26.14.0 Documentation\", the HTML has an element with id or name \"fsreadfilepath-options-callback\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.python.org/3/library/os.html#os.listdir",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"os — Miscellaneous operating system interfaces — Python 3.15.2 documentation\", the HTML has an element with id or name \"os.listdir\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://en.wikipedia.org/wiki/Link_rot#Prevalence",
+    "expected": "alive",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"Link rot - Wikipedia\", the HTML has an element with id or name \"Prevalence\".",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/nodejs/node/blob/main/this-file-does-not-exist.md",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/torvalds/linux/tree/master/no-such-directory",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/microsoft/TypeScript/blob/main/no-such-file.ts",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://github.com/git/git/blob/master/no-such-file.txt",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.github.com/en/no-such-page",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.python.org/3/library/no-such-module.html",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://nodejs.org/api/no-such-api.html",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://developer.mozilla.org/en-US/docs/No/Such/Page",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.w3.org/TR/no-such-spec/",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.apache.org/no-such-page",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://en.wikipedia.org/wiki/This_article_does_not_exist_necro",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.bbc.co.uk/news/no-such-article-000",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.gov.uk/no-such-page",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.docker.com/no-such-page/",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://kubernetes.io/docs/no-such-page/",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://pkg.go.dev/no.such/module",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.postgresql.org/docs/current/no-such-page.html",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.microsoft.com/en-us/no-such-page",
+    "expected": "ghost",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 404. A made-up path on a site its owner keeps.",
+    "confirmed": false
+  },
+  {
+    "url": "https://nodejs.org/api/fs.html#no-such-anchor-necro",
+    "expected": "zombie",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"File system | Node.js v26.14.0 Documentation\", no element with id or name \"no-such-anchor-necro\" in the HTML. Expected reason: fragment-missing.",
+    "confirmed": false
+  },
+  {
+    "url": "https://docs.python.org/3/library/os.html#no-such-anchor-necro",
+    "expected": "zombie",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 200, title \"os — Miscellaneous operating system interfaces — Python 3.15.2 documentation\", no element with id or name \"no-such-anchor-necro\" in the HTML. Expected reason: fragment-missing.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.rfc-editor.org/rfc/rfc2606",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://www.rfc-editor.org/info/rfc2606/. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.rfc-editor.org/rfc/rfc6761",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://www.rfc-editor.org/info/rfc6761/. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.rfc-editor.org/rfc/rfc9110",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://www.rfc-editor.org/info/rfc9110/. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.w3.org/Consortium/",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://www.w3.org/about/. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.rust-lang.org/",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://rust-lang.org/. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "https://opensource.org/licenses/MIT",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://opensource.org/license/MIT. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.ecma-international.org/",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://ecma-international.org/. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "https://developer.github.com/v3/",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://docs.github.com/v3/. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "https://help.github.com/articles/about-pull-requests/",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://docs.github.com/articles/about-pull-requests. Same registrable domain; expected reason: permanent-redirect.",
+    "confirmed": false
+  },
+  {
+    "url": "http://www.w3.org/",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://www.w3.org/. Same registrable domain; expected reason: https-upgrade.",
+    "confirmed": false
+  },
+  {
+    "url": "http://www.ietf.org/",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://www.ietf.org/. Same registrable domain; expected reason: https-upgrade.",
+    "confirmed": false
+  },
+  {
+    "url": "http://www.apache.org/licenses/LICENSE-2.0",
+    "expected": "wanderer",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 301 to https://www.apache.org/licenses/LICENSE-2.0. Same registrable domain; expected reason: https-upgrade.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.gnu.org/",
+    "expected": "unknown",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 403. Likely a bot wall for a plain client, not a missing page; check in a browser. Expected reason: http-403.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "expected": "unknown",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 403. Likely a bot wall for a plain client, not a missing page; check in a browser. Expected reason: http-403.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.gnu.org/no-such-page.html",
+    "expected": "unknown",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 403. The path is made up, but a 403 never decides a link is dead. Expected reason: http-403.",
+    "confirmed": false
+  },
+  {
+    "url": "http://www.gnu.org/licenses/gpl-3.0.html",
+    "expected": "unknown",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 403. Likely a bot wall for a plain client, not a missing page; check in a browser. Expected reason: http-403.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.iso.org/home.html",
+    "expected": "unknown",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 403. Likely a bot wall for a plain client, not a missing page; check in a browser. Expected reason: http-403.",
+    "confirmed": false
+  },
+  {
+    "url": "https://www.npmjs.com/package/typescript",
+    "expected": "unknown",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 403. Likely a bot wall for a plain client, not a missing page; check in a browser. Expected reason: http-403.",
+    "confirmed": false
+  },
+  {
+    "url": "https://stackoverflow.com/questions",
+    "expected": "unknown",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 403. Likely a bot wall for a plain client, not a missing page; check in a browser. Expected reason: http-403.",
+    "confirmed": false
+  },
+  {
+    "url": "https://medium.com/",
+    "expected": "unknown",
+    "note": "Plain GET on 2026-12-03, redirects not followed: 403. Likely a bot wall for a plain client, not a missing page; check in a browser. Expected reason: http-403.",
+    "confirmed": false
+  }
+]
