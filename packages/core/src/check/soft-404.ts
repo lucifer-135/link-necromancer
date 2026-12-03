@@ -1,0 +1,349 @@
+/**
+ * Soft-404 check (design Step 7, R6.1).
+ *
+ * A page that answers 200 is a soft-404 when a request for a random path on
+ * the same scheme and host also answers 200 with the same main text: the
+ * server returns one generic page for anything, so the linked page is most
+ * likely that generic page too.
+ *
+ * Procedure:
+ *   1. Build a probe URL: `<scheme>//<host[:port]>/<20 random alphanumerics>`.
+ *   2. Fetch it through `guardedFetch` (SSRF guard on every hop, Scheduler).
+ *   3. If the probe's final status is 200, extract the main text of the page
+ *      and of the probe and compute the 5-word shingle Jaccard similarity.
+ *   4. Similarity >= 0.9 gives a `zombie/soft-404` candidate (confidence 0.85),
+ *      subject to the false-alarm guards below.
+ *
+ * False-alarm guards (a live page must never be reported dead):
+ *   - Site root pages (`/`) are not probed: a home page is not a soft-404 of
+ *     itself, and many sites send unknown paths to the home page.
+ *   - When the probe was redirected onto the linked page itself and the link
+ *     was not redirected, the probe says nothing about the page.
+ *   - Short pages (fewer than MIN_WORDS words of main text on either side),
+ *     JavaScript-rendered pages whose served body is nearly empty, and
+ *     single-page-app shells are never flagged on similarity alone. They are
+ *     flagged only when the page text itself reads as a not-found page.
+ *   - Sign-in walls (a password field, a sign-in title or a sign-in URL),
+ *     cookie consent pages and bot challenges (for example a Cloudflare
+ *     interstitial) give no verdict: a site that answers every path with one
+ *     of them says nothing about the linked page. See `detectWall`.
+ *   - Any probe failure (network error, SSRF rejection, too many redirects)
+ *     or non-200 probe status yields no candidate. The check never throws.
+ *
+ * The page title, scripts and form fields are read from the parsed document,
+ * never with a regex over the raw body, so a hostile 2 MB body is handled in
+ * linear time.
+ */
+
+import { randomInt } from "node:crypto";
+import type { HttpClient, HttpRequestOptions } from "../ports/http.js";
+import type { Ports } from "../ports/index.js";
+import type { Evidence, VerdictCandidate } from "../types.js";
+import {
+  collapseWhitespace,
+  documentTitle,
+  extractMainText,
+  pageMainText,
+  parsePage,
+  type ParsedPage,
+} from "../seance/readability.js";
+import { shingleJaccard, tokenize } from "../seance/shingle.js";
+import { guardedFetch, type SchedulerLike } from "./ssrf.js";
+
+/** Main-text Jaccard similarity at or above which a page counts as a soft-404. */
+export const SOFT_404_SIMILARITY_THRESHOLD = 0.9;
+/** Confidence assigned to `zombie/soft-404`. */
+export const SOFT_404_CONFIDENCE = 0.85;
+/** Pages with less main text than this are not judged on similarity alone. */
+export const SOFT_404_MIN_WORDS = 25;
+/** Length of the random probe path segment. */
+export const PROBE_SEGMENT_LENGTH = 20;
+
+const DEFAULT_TIMEOUT_MS = 10_000;
+const ALPHANUMERIC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+/** Wording that marks a page as an error / not-found page. */
+const NOT_FOUND_WORDING =
+  /\b(?:404|page not found|not found|could not be found|cannot be found|can't be found|couldn't find|could not find|can ?not find|can't find|does not exist|doesn't exist|no longer exists|no longer available|page is missing|nothing (?:was )?found here)\b/i;
+
+/**
+ * Markers of a client-rendered single-page app: a mount-point element or a
+ * framework attribute. The served HTML of such pages is the same shell for
+ * every route, so similarity to a probe is expected and not evidence.
+ */
+const SPA_MARKERS = [
+  /\bid\s*=\s*["']?(?:root|app|__next|__nuxt|___gatsby|svelte|q-app|react-root|main-app)["'\s>]/i,
+  /<app-root[\s>]/i,
+  /\bng-version\s*=/i,
+  /\bdata-reactroot\b/i,
+  /\bdata-v-app\b/i,
+  /\bdata-server-rendered\b/i,
+];
+
+export interface Soft404Input {
+  /** Final URL of the page that answered 200 (after any redirects). */
+  url: string;
+  /** Buffered body of that page. */
+  body: string;
+  /** True when the linked URL was redirected to `url`. */
+  redirected?: boolean;
+}
+
+export interface Soft404Options {
+  /** Request headers for the probe (e.g. User-Agent). */
+  headers?: Record<string, string>;
+  /** Per-request timeout. Default 10 000 ms. */
+  timeoutMs?: number;
+  /** Caller abort signal, combined with the timeout. */
+  signal?: AbortSignal;
+  /** Override the random segment generator (tests). */
+  randomSegment?: () => string;
+}
+
+export interface Soft404Result {
+  candidate: VerdictCandidate | undefined;
+  evidence: Pick<Evidence, "softProbeStatus" | "softProbeSimilarity">;
+}
+
+/** A cryptographically random 20-character alphanumeric segment. */
+export function randomProbeSegment(): string {
+  let out = "";
+  for (let i = 0; i < PROBE_SEGMENT_LENGTH; i++) {
+    out += ALPHANUMERIC[randomInt(ALPHANUMERIC.length)];
+  }
+  return out;
+}
+
+/** `<scheme>//<host[:port]>/<segment>` for the page URL. */
+export function probeUrlFor(pageUrl: string, segment: string): string {
+  const u = new URL(pageUrl);
+  return `${u.protocol}//${u.host}/${segment}`;
+}
+
+/** Run the soft-404 probe for one 200 HTML page. Never throws. */
+export async function checkSoft404(
+  input: Soft404Input,
+  ports: Pick<Ports, "http" | "dns">,
+  scheduler: SchedulerLike,
+  options: Soft404Options = {},
+): Promise<Soft404Result> {
+  const none: Soft404Result = { candidate: undefined, evidence: {} };
+
+  let page: URL;
+  try {
+    page = new URL(input.url);
+  } catch {
+    return none;
+  }
+  if (isSiteRoot(page)) return none;
+
+  // Parse the page once: the wall check and the title read the document
+  // before Readability (which mutates it) extracts the main text.
+  let parsed: ParsedPage | undefined;
+  try {
+    parsed = parsePage(input.body);
+  } catch {
+    parsed = undefined;
+  }
+  if (detectWall(parsed?.doc, input.url) !== undefined) return none;
+
+  const probeUrl = probeUrlFor(input.url, (options.randomSegment ?? randomProbeSegment)());
+
+  // Record the last URL actually requested so we know where the probe landed.
+  let lastFetchedUrl = probeUrl;
+  const recordingHttp: HttpClient = {
+    fetch(url, opts) {
+      lastFetchedUrl = url;
+      return ports.http.fetch(url, opts);
+    },
+  };
+
+  let status: number;
+  let probeBody: string;
+  let probeRedirected: boolean;
+  try {
+    const requestOptions: Omit<HttpRequestOptions, "approvedIps"> = {
+      method: "GET",
+      redirect: "manual",
+      signal: timeoutSignal(options),
+      ...(options.headers ? { headers: options.headers } : {}),
+    };
+    const { response, redirectChain } = await guardedFetch(
+      probeUrl,
+      requestOptions,
+      { http: recordingHttp, dns: ports.dns },
+      scheduler,
+    );
+    status = response.status;
+    probeRedirected = redirectChain.length > 0;
+    probeBody = status === 200 ? await response.bodyText() : "";
+  } catch {
+    return none;
+  }
+
+  const evidence: Soft404Result["evidence"] = { softProbeStatus: status };
+  if (status !== 200) return { candidate: undefined, evidence };
+
+  // The probe was sent to the linked page itself: no information about it.
+  if (probeRedirected && !input.redirected && sameResource(lastFetchedUrl, input.url)) {
+    return { candidate: undefined, evidence };
+  }
+  // Unknown paths are sent to a sign-in, consent or challenge URL.
+  if (probeRedirected && wallUrlKind(lastFetchedUrl) !== undefined) {
+    return { candidate: undefined, evidence };
+  }
+
+  const title = parsed ? documentTitle(parsed.doc) : "";
+  const pageText = parsed ? pageMainText(parsed) : "";
+  const probeText = extractMainText(probeBody);
+  const similarity = shingleJaccard(pageText, probeText);
+  evidence.softProbeSimilarity = similarity;
+
+  if (similarity < SOFT_404_SIMILARITY_THRESHOLD) {
+    return { candidate: undefined, evidence };
+  }
+
+  const saysNotFound = NOT_FOUND_WORDING.test(`${title.slice(0, TITLE_CAP)} ${pageText}`);
+  const enoughText =
+    tokenize(pageText).length >= SOFT_404_MIN_WORDS &&
+    tokenize(probeText).length >= SOFT_404_MIN_WORDS;
+  const spaShell = isSpaShell(input.body);
+
+  if (!saysNotFound && (!enoughText || spaShell)) {
+    return { candidate: undefined, evidence };
+  }
+
+  return {
+    candidate: { verdict: "zombie", reasonCode: "soft-404", confidence: SOFT_404_CONFIDENCE },
+    evidence,
+  };
+}
+
+/** True when the HTML looks like a client-rendered single-page-app shell. */
+export function isSpaShell(html: string): boolean {
+  return SPA_MARKERS.some((re) => re.test(html));
+}
+
+function isSiteRoot(u: URL): boolean {
+  return (u.pathname === "/" || u.pathname === "") && u.search === "";
+}
+
+function sameResource(a: string, b: string): boolean {
+  try {
+    const ua = new URL(a);
+    const ub = new URL(b);
+    const path = (u: URL): string => trimTrailingSlashes(u.pathname) || "/";
+    return ua.origin === ub.origin && path(ua) === path(ub) && ua.search === ub.search;
+  } catch {
+    return false;
+  }
+}
+
+function trimTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
+
+// ── Walls ───────────────────────────────────────────────────────────────────
+//
+// Sites that answer every path with the same sign-in page, cookie consent
+// page or bot challenge would otherwise look like soft-404s: the probe gets
+// the same page as the link. Those pages say nothing about the link, so they
+// give no verdict.
+
+export type WallKind = "login" | "consent" | "challenge";
+
+/** Characters of title and heading text the wall patterns look at. */
+const TITLE_CAP = 500;
+
+const SIGN_IN_TEXT =
+  /\b(?:sign[\s_-]?in|log[\s_-]?in|log[\s_-]?on|sign[\s_-]?on|single sign-on|authentication required)\b/i;
+
+const CONSENT_TEXT =
+  /\b(?:cookies?|consent|gdpr)\b|\bbefore you continue\b|\bwe value your privacy\b|\bprivacy (?:choices|preferences|settings)\b/i;
+
+const CHALLENGE_TEXT =
+  /\bjust a moment\b|\battention required\b|\bchecking (?:your browser|if the site connection is secure)\b|\bverify(?:ing)? (?:that )?(?:you are|you're) (?:a )?human\b|\bare you a (?:robot|human)\b|\baccess to this page has been denied\b|\bpardon our interruption\b|\bsecurity check\b|\bddos protection\b|\bcaptcha\b|\b(?:bot|human) verification\b/i;
+
+/** Path segments and first host labels of sign-in endpoints. */
+const SIGN_IN_SEGMENTS = new Set([
+  "login", "log-in", "log_in", "logon", "signin", "sign-in", "sign_in", "signon",
+  "sign-on", "sso", "saml", "oauth", "oauth2", "authorize", "authenticate",
+  "servicelogin", "cas",
+]);
+const SIGN_IN_HOST_LABELS = new Set([...SIGN_IN_SEGMENTS, "auth", "accounts", "idp"]);
+
+const CONSENT_SEGMENTS = new Set([
+  "consent", "cookie-consent", "cookies-consent", "gdpr-consent", "cookiewall", "cookie-wall",
+]);
+
+/** Elements that only bot-challenge interstitials carry. */
+const CHALLENGE_SELECTOR =
+  "#challenge-form, #challenge-running, #challenge-stage, #cf-challenge-running, " +
+  "#cf-please-wait, .cf-browser-verification, #px-captcha, #sec-if-cpt-container";
+
+/** Script or frame sources that load a bot challenge. */
+const CHALLENGE_ASSETS = ["/cdn-cgi/challenge-platform/", "challenges.cloudflare.com", "captcha-delivery.com"];
+/** Inline script markers of a Cloudflare challenge. */
+const CHALLENGE_INLINE = ["_cf_chl_opt", "__cf_chl_"];
+
+/**
+ * Whether the page is a sign-in wall, a cookie consent page or a bot
+ * challenge, judged from the parsed document and the page URL.
+ */
+export function detectWall(doc: Document | undefined, pageUrl: string): WallKind | undefined {
+  const byUrl = wallUrlKind(pageUrl);
+  if (byUrl !== undefined) return byUrl;
+  if (!doc) return undefined;
+  try {
+    const title = documentTitle(doc).slice(0, TITLE_CAP);
+    const heading = collapseWhitespace(doc.querySelector("h1")?.textContent?.slice(0, TITLE_CAP) ?? "");
+
+    for (const input of Array.from(doc.querySelectorAll("input[type]"))) {
+      if ((input.getAttribute("type") ?? "").trim().toLowerCase() === "password") return "login";
+    }
+    if (SIGN_IN_TEXT.test(title)) return "login";
+
+    if (CHALLENGE_TEXT.test(title) || doc.querySelector(CHALLENGE_SELECTOR) !== null) return "challenge";
+    for (const el of Array.from(doc.querySelectorAll("script"))) {
+      const src = el.getAttribute("src");
+      if (src !== null) {
+        if (CHALLENGE_ASSETS.some((a) => src.includes(a))) return "challenge";
+      } else {
+        const code = el.textContent ?? "";
+        if (CHALLENGE_INLINE.some((m) => code.includes(m))) return "challenge";
+      }
+    }
+    for (const el of Array.from(doc.querySelectorAll("iframe[src]"))) {
+      const src = el.getAttribute("src") ?? "";
+      if (CHALLENGE_ASSETS.some((a) => src.includes(a))) return "challenge";
+    }
+
+    if (CONSENT_TEXT.test(title) || CONSENT_TEXT.test(heading)) return "consent";
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/** Wall kind implied by the URL alone (sign-in or consent endpoint). */
+export function wallUrlKind(url: string): WallKind | undefined {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return undefined;
+  }
+  const firstLabel = u.hostname.toLowerCase().split(".")[0] ?? "";
+  const segments = u.pathname.toLowerCase().split("/");
+  if (firstLabel === "consent" || segments.some((s) => CONSENT_SEGMENTS.has(s))) return "consent";
+  if (SIGN_IN_HOST_LABELS.has(firstLabel) && u.hostname.split(".").length > 2) return "login";
+  if (segments.some((s) => SIGN_IN_SEGMENTS.has(s))) return "login";
+  return undefined;
+}
+
+function timeoutSignal(options: Soft404Options): AbortSignal {
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+}
