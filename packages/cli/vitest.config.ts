@@ -17,6 +17,8 @@ export default defineProject({
     name: "cli",
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // Some suites load all of core on first run, which exceeds the 5 s default on slow machines.
     testTimeout: 30_000,
+    hookTimeout: 30000,
   },
 });

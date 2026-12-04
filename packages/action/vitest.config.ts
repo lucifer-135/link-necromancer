@@ -19,5 +19,7 @@ export default defineProject({
     include: ["tests/**/*.test.ts"],
     // Git integration tests spawn real git processes in temp repositories.
     testTimeout: 60_000,
+    // Some suites load all of core on first run, which exceeds the 5 s default on slow machines.
+    hookTimeout: 30000,
   },
 });

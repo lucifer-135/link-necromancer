@@ -18,5 +18,8 @@ export default defineProject({
     name: "web",
     environment: "node",
     include: ["tests/**/*.test.{ts,tsx}"],
+    // Some suites load all of core on first run, which exceeds the 5 s default on slow machines.
+    testTimeout: 30000,
+    hookTimeout: 30000,
   },
 });
