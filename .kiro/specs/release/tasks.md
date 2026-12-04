@@ -56,18 +56,19 @@ Tasks run in order unless marked parallel. "Depends on" names tasks in other spe
   - Depends on: unbreakable-links 13, 14, 15; release 9.
   - Requirements: 2.1–2.4
 
-- [ ] 11. README
+- [x] 11. README
   - Rewrite `README.md` in the outline order of design.md. Include the command only if the release exists and `npx --yes <tarball-url> check <showcase-url> --linked-at 2017-09-20` works in an empty folder on a machine with only Node 24. Run `pnpm check:docs`.
   - Depends on: cli-and-action 34; mcp-and-power 19–21; core-engine 20; release 1, 7, 8, 10.
   - Requirements: 1.1–1.7
 
-- [ ] 12. docs/AI_USAGE.md (after every task above)
+- [x] 12. docs/AI_USAGE.md (after every task above)
   - Write the table, Defects caught and Who did what from design.md. Each row and defect names an existing path or commit. Confirm no other file except the README line mentions AI use. Run `pnpm check:docs`.
   - Depends on: release 1–11.
   - Requirements: 3.1–3.6, 1.6
 
-- [ ] 13. Fresh clone (last)
+- [x] 13. Fresh clone (last)
   - In an empty folder: `git clone <this repository> .`, then follow only README.md, from "Try it" through "Setup for contributors". Stop at the first step that fails and fix the README or the code it describes.
   - Pass when a command from the README prints a finding with a verdict other than `alive` or `unknown`. Record date, operating system, Node and pnpm versions, commit and the finding line in the commit message of any fix, or in the task notes when none is needed.
   - Depends on: release 1–12.
   - Requirements: 6.1
+  - Done on 2026-12-04, Windows 11, Node 24.12.0, pnpm 12.23.0, commit fe13746: `VAMPIRE README.md:10:28 https://coolstuff.org/`.
