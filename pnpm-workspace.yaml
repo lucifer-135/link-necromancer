@@ -5,3 +5,5 @@ packages:
   - "tools/*"
 allowBuilds:
   esbuild: true
+# Same virtual store folder names on Windows and Linux, so esbuild path comments in dist/ match.
+virtualStoreDirMaxLength: 60
