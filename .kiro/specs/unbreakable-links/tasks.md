@@ -106,5 +106,5 @@ Prerequisites: core public API implemented as designed. `packages/cli`, `package
 
 ## Hand-off: web
 
-- [ ] 17. Send the "Then-and-now data" table in `design.md` to the web-graveyard spec owner. This task edits no file.
+- [x] 17. Send the "Then-and-now data" table in `design.md` to the web-graveyard spec owner. This task edits no file.
   - Requirements: 13.1, 13.2

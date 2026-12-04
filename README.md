@@ -4,7 +4,7 @@ Links die quietly. Link Necromancer shows what the page said when you linked it,
 
 ![The then-and-now comparison of the web app. On the left, the archived copy of the page from 11 August 2018: an article about preparing for system design interviews. On the right, the same address on 3 December 2026: the title of a page that advertises betting sites.](docs/images/then-and-now.png)
 
-*The landing page of the web app. A popular interview guide on GitHub linked to this article on 20 September 2017. The line in the guide never changed, and the same address now advertises betting sites.*
+*The landing page of the web app. A popular interview guide on GitHub linked to this article on 20 September 2017. The line in the guide never changed, and the same address now advertises betting sites. Taken on 4 December 2026 at commit aecc970.*
 
 ## Try it
 

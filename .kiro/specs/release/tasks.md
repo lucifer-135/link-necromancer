@@ -34,7 +34,7 @@ Tasks run in order unless marked parallel. "Depends on" names tasks in other spe
   - Depends on: mcp-and-power 17, 18.
   - Requirements: 4.1
 
-- [ ] 7. Picture
+- [x] 7. Picture
   - Capture `docs/images/then-and-now.png` as in design.md. Record the address or command, date and commit for the caption.
   - Depends on: web-graveyard 6.4, 8.1, 8.2.
   - Requirements: 1.2
@@ -51,7 +51,7 @@ Tasks run in order unless marked parallel. "Depends on" names tasks in other spe
   - Depends on: core-engine 18, 19.
   - Requirements: 2.1, 2.4
 
-- [ ] 10. Measured results
+- [x] 10. Measured results
   - Run the census and copy its Markdown snippet. Copy the accuracy figures from a real run of task 9. For any figure without a real run, write the `tech.md` value labelled "Target".
   - Depends on: unbreakable-links 13, 14, 15; release 9.
   - Requirements: 2.1–2.4
