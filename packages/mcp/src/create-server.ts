@@ -26,7 +26,7 @@ import { seanceTool } from "./tools/seance.js";
 import { createWorkspaceRoots } from "./workspace/roots.js";
 
 export const SERVER_NAME = "link-necromancer";
-export const SERVER_VERSION = "0.0.1";
+export const SERVER_VERSION = "1.0.0";
 export const PROGRESS_INTERVAL_MS = 10_000;
 
 type Env = Readonly<Record<string, string | undefined>>;

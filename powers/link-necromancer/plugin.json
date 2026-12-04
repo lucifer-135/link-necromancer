@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "link-necromancer",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Check a URL before citing or writing it. Finds dead, hijacked and drifted links and suggests a live or archived replacement, with evidence.",
   "author": { "name": "Link Necromancer contributors" },
   "keywords": [
