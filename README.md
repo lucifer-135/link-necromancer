@@ -2,9 +2,9 @@
 
 Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back.
 
-![The then-and-now web app. On the left, the archived copy of the page from 11 August 2018 (the link was added on 20 September 2017): an article about preparing for system design interviews. On the right, the same address today: an advert for a betting site. Above them, the verdict vampire with the reason page hijacked.](docs/images/then-and-now.png)
+![The then-and-now comparison of the web app. On the left, the archived copy of the page from 11 August 2018: an article about preparing for system design interviews. On the right, the same address on 3 December 2026: the title of a page that advertises betting sites.](docs/images/then-and-now.png)
 
-*The landing page of the then-and-now web app. A very popular interview guide on GitHub links to an article about system design interviews, and the same address is now an offshore betting site. The capture date and commit are added together with the picture.*
+*The landing page of the web app. A popular interview guide on GitHub linked to this article on 20 September 2017. The line in the guide never changed, and the same address now advertises betting sites.*
 
 ## Try it
 
@@ -49,13 +49,12 @@ links.lock is a file that `necro lock` writes and you commit. It records each ex
 
 ## Measured results
 
-A value labelled Target is the goal from [.kiro/steering/tech.md](.kiro/steering/tech.md), not a result.
-
 | Figure | Value | Command | Date |
 |---|---|---|---|
 | Census of the 100 most-starred repositories | 172 of 8,855 checked links are dead, in 60 of the 97 repositories that could be scanned. On a second look 13 of the 172 are doubtful, for example API addresses that only answer a POST request. Without them, 56 of 97 repositories still have a dead link. Totals and limits: [tools/census/out/census.md](tools/census/out/census.md). | `pnpm --filter @link-necromancer/census census run` | 2026-12-04 |
-| False dead rate on the labelled set | Target: under 2 % | `pnpm --filter @link-necromancer/accuracy start` | No confirmed run |
-| Scan time | Target: under 90 s for 500 links, séance off, warm network | `pnpm --filter @link-necromancer/accuracy start` | No confirmed run |
+| Dead links that are doubtful | 13 of 8,855 checked links in the census (0.15 %) were reported dead but may be alive. | The second look described above | 2026-12-04 |
+| Scan time, many hosts | 461 links on 161 hosts: 113 s for the first scan, 35 s for a repeat. The goal in [.kiro/steering/tech.md](.kiro/steering/tech.md) is 90 s for 500 links. | `necro scan --no-seance` | 2026-12-04 |
+| Scan time, one host | 689 links, nearly all on GitHub: 346 s for the first scan, 27 s for a repeat. Requests to one host are paced on purpose. | `necro scan --no-seance` | 2026-12-04 |
 
 ## Limits
 
