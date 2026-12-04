@@ -66,7 +66,7 @@ links.lock is a file that `necro lock` writes and you commit. It records each ex
 
 ## Setup for contributors
 
-You need Node 24 and git. pnpm comes through corepack.
+You need Node 24 and git. pnpm comes through corepack; on Windows, run `corepack enable` in an administrator terminal.
 
 ```sh
 git clone https://github.com/lucifer-135/link-necromancer.git
