@@ -50,7 +50,7 @@ const DEMO_HREF = `/scan/${encodeURIComponent(savedScan.plan.repo.owner)}/${enco
 /** The repository offered under the field as "Try it on". */
 const TRY_REPO = "kirodotdev/Kiro";
 
-const NAV_LINK = `${STANDALONE_LINK} text-lg font-normal text-ink underline decoration-rule underline-offset-4 hover:decoration-ink`;
+const NAV_LINK = `${STANDALONE_LINK} ground-text text-lg font-normal text-ink underline decoration-rule underline-offset-4 hover:decoration-ink`;
 const FOOT_LINK = `${STANDALONE_LINK} text-link-night underline decoration-link-night underline-offset-2 hover:decoration-2`;
 
 /** The verdicts in the row that ends the first screen, in the prototype's order. */
@@ -119,7 +119,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             <h1 className="mt-[60px] font-display text-px72 leading-[0.95] text-ink underline decoration-lamp decoration-[3px] underline-offset-[6px] [text-decoration-skip-ink:auto] short:mt-6 md:text-px120 md:decoration-[5px] md:underline-offset-[10px] hero:text-px168 hero:decoration-[7px] hero:underline-offset-[14px]">
               Links die<br />quietly.
             </h1>
-            <p className="mt-11 max-w-[32em] text-xl leading-[1.4] font-normal text-ink short:mt-6">{PITCH_REST}</p>
+            <p className="mt-11 max-w-[32em] text-xl leading-[1.4] font-normal text-ink ground-text short:mt-6">{PITCH_REST}</p>
             <div className="mt-[30px] short:mt-5">
               <RepoForm
                 scansEnabled={config.ok}
@@ -134,7 +134,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               className="mt-20 flex flex-wrap gap-x-[clamp(16px,2vw,44px)] gap-y-4 short:mt-8"
             >
               {VERDICT_ROW.map((v) => (
-                <li key={v} className="flex items-center gap-3 text-lg font-bold text-ink">
+                <li key={v} className="ground-text flex items-center gap-3 text-lg font-bold text-ink">
                   <VerdictIcon verdict={v} size={72} />
                   {VERDICT_WORDS[v]}
                 </li>

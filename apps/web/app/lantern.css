@@ -65,7 +65,17 @@
   opacity: 1;
 }
 
-.lantern-figure[data-gone] .figure-pos {
+.eye-pos {
+  position: absolute;
+  opacity: 0;
+}
+
+.eye-pos[data-current] {
+  opacity: 1;
+}
+
+.lantern-figure[data-gone] .figure-pos,
+.lantern-eyes[data-gone] .eye-pos {
   opacity: 0;
 }
 
@@ -73,8 +83,22 @@
   fill: #050302;
 }
 
+/*
+ * The eyes have a layer of their own, at -1 like the dark layer but after it in
+ * the document, so they lie above the dark layer and are always seen, and
+ * under every word and icon of the page, which paint above all negative layers.
+ */
+.lantern-eyes {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
 .figure-eye {
   fill: var(--color-lamp);
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 /*
@@ -118,11 +142,40 @@
 
 /*
  * The plates behind the page's text after the first screen: the ground,
- * with soft edges of the ground, so no rectangle is cut out of the wall.
+ * with soft edges of the ground, so no rectangle is cut out of the wall. The
+ * soft edge is a layer at -1 behind the plate, not a shadow of the plate: a
+ * shadow of the plate would paint over the blocks before it, and dim the icons
+ * that end the first screen. At -1 it darkens only the wall and the figure.
  */
 .plate {
+  position: relative;
   background-color: var(--color-ground);
+}
+
+.plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   box-shadow: 0 0 64px 40px var(--color-ground);
+}
+
+/*
+ * The ground of a text that can lie right in front of the light: the
+ * pitch, the header's links and the names beside the icons. Several soft
+ * shadows of the ground, from tight to wide, belong to the letters and have
+ * no edge; the wall stays visible between the words.
+ */
+.ground-text {
+  text-shadow:
+    0 0 2px var(--color-ground),
+    0 0 4px var(--color-ground),
+    0 0 8px var(--color-ground),
+    0 0 12px var(--color-ground),
+    0 0 18px var(--color-ground),
+    0 0 26px var(--color-ground),
+    0 0 36px var(--color-ground);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -133,6 +186,11 @@
   .lantern-flicker {
     animation: lantern-flicker 1.3s ease-in-out infinite;
   }
+
+  /* The eyes close for a moment every few seconds; with reduced motion they stay open. */
+  .figure-eye {
+    animation: eye-blink 5.3s ease-in-out infinite;
+  }
 }
 
 @keyframes lantern-flicker {
@@ -140,4 +198,9 @@
   28% { opacity: 0.9; }
   52% { opacity: 0.97; }
   76% { opacity: 0.86; }
+}
+
+@keyframes eye-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
 }

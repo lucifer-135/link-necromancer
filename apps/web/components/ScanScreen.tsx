@@ -220,9 +220,9 @@ export function ScanScreenView(props: ScanScreenViewProps) {
       <header className="plate border-b border-rule bg-ground">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 pb-3 md:px-8">
           {/* Below 640 px the name takes the whole line and the buttons go below it, at the right. */}
-          <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-4 gap-y-1 sm:basis-0 sm:flex-1 sm:flex-nowrap">
-            <a href="/" className="inline-flex min-h-11 shrink-0 items-baseline gap-3 font-display text-px24 text-ink hover:underline hover:decoration-lamp hover:underline-offset-4">
-              <LanternMark size={48} flicker={isRunning(state)} className="self-center" />
+          <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-1 sm:basis-0 sm:flex-1 sm:flex-nowrap">
+            <a href="/" className="inline-flex min-h-11 shrink-0 items-center gap-3 font-display text-px24 text-ink hover:underline hover:decoration-lamp hover:underline-offset-4">
+              <LanternMark size={48} flicker={isRunning(state)} />
               Link Necromancer
             </a>
             {/* Breaks after the slash and at hyphens; inside a word only when the word alone is wider than the line. */}
@@ -296,7 +296,7 @@ export function ScanScreenView(props: ScanScreenViewProps) {
           />
         </div>
 
-        <div id={COMPARISON_ID} tabIndex={-1} className={`${phoneOpen ? "block" : "hidden lg:block"} min-w-0 bg-ground focus:outline-none lg:self-start`}>
+        <div id={COMPARISON_ID} tabIndex={-1} className={`${phoneOpen ? "block" : "hidden lg:block"} min-w-0 bg-ground focus:outline-none ${selected === undefined ? "lg:self-stretch" : "lg:self-start"}`}>
           {phoneOpen ? (
             <div className="border-b border-rule px-4 py-3 lg:hidden">
               <button type="button" onClick={props.onBack} className={`${QUIET_BUTTON} lg:hidden`}>
@@ -312,9 +312,15 @@ export function ScanScreenView(props: ScanScreenViewProps) {
               onRetry={retry}
               fixState={entry?.fixes}
             />
+          ) : selected === undefined ? (
+            // Until the first result is selected the area holds only this sentence: the flickering lantern gives it a centre.
+            <div className="flex h-full min-h-72 flex-col items-center justify-center gap-6 px-4 py-6 text-center md:px-8">
+              <LanternMark size={96} flicker />
+              <p className="max-w-quote text-base text-muted">Select a link to see what the page said then and what it says now.</p>
+            </div>
           ) : (
             <p className="max-w-quote px-4 py-6 text-base text-muted md:px-8">
-              {selected !== undefined && rows.some((r) => r.key === selected && r.status !== "decided")
+              {rows.some((r) => r.key === selected && r.status !== "decided")
                 ? "This link has not been checked yet. Its comparison appears when it is."
                 : "Select a link to see what the page said then and what it says now."}
             </p>

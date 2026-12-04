@@ -110,16 +110,19 @@ describe("ScanScreenView", () => {
     expect(html).toContain('href="/"');
   });
 
-  it("sets the header on one baseline: the lantern and the name as on the landing page, the repository, the commit", () => {
+  it("centres the header on one line: the lantern, the name as on the landing page, the repository, the commit", () => {
     const html = render(props(withGhost()));
-    const line = /<div class="([^"]*)"><a href="\/" class="([^"]*)">([\s\S]*?)<\/a>/.exec(html);
+    const line = /<div class="([^"]*)"><a href="\/" class="([^"]*)">([\s\S]*?)<\/a>([\s\S]*?)<div class="ml-auto/.exec(html);
     expect(line).not.toBeNull();
-    expect(line?.[1].split(" ")).toEqual(expect.arrayContaining(["items-baseline", "sm:flex-nowrap"]));
-    expect(line?.[2].split(" ")).toEqual(expect.arrayContaining(["items-baseline", "font-display", "text-px24"]));
-    expect(line?.[3]).toMatch(/<svg[^>]*width="48"[^>]*height="48"[^>]*class="self-center"/);
+    expect(line?.[1].split(" ")).toEqual(expect.arrayContaining(["items-center", "sm:flex-nowrap"]));
+    expect(line?.[2].split(" ")).toEqual(expect.arrayContaining(["items-center", "font-display", "text-px24"]));
+    for (const c of [line?.[1] ?? "", line?.[2] ?? ""]) expect(c.split(" ")).not.toContain("items-baseline");
+    expect(line?.[3]).toMatch(/<svg[^>]*width="48"[^>]*height="48"/);
     expect(line?.[3]).toContain('data-icon="lantern"');
+    // The repository and the commit sit in the same row, after the name.
+    expect(line?.[4]).toMatch(/<h1[^>]*>octocat\/<wbr\/>haunted-docs<\/h1>/);
+    expect(line?.[4]).toContain(PLAN.repo.commitSha.slice(0, 7));
   });
-
   it("lists every planned target as pending before any verdict", () => {
     const html = render(props(planned()));
     expect(html.match(/Waiting to be checked/g)?.length).toBe(2);
@@ -426,6 +429,39 @@ describe("the scan page in the lantern's light", () => {
     expect(header(done)).not.toContain("lantern-flicker");
   });
 
+  describe("the right side before the first result is selected", () => {
+    const area = (html: string) => html.slice(html.indexOf('id="comparison"'));
+    const column = (html: string) => /<div id="comparison" [^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
+
+    it("centres the lantern icon at 96 px with its flickering flame above the sentence", () => {
+      const html = render(props(planned()));
+      expect(planned().selected).toBeUndefined();
+      const right = area(html);
+      const icon = /<svg[^>]*data-icon="lantern"[^>]*>/.exec(right)?.[0] ?? "";
+      expect(icon).toMatch(/width="96"[^>]*height="96"/);
+      expect(icon).toContain('aria-hidden="true"');
+      expect(right).toContain("lantern-flicker");
+      const sentence = right.indexOf("Select a link to see what the page said then and what it says now.");
+      expect(sentence).toBeGreaterThan(right.indexOf("lantern-flicker"));
+      // Both are centred in the whole area: the column fills the row, and its one child centres its two children.
+      expect(column(html).split(" ")).toContain("lg:self-stretch");
+      expect(column(html).split(" ")).not.toContain("lg:self-start");
+      const box = /<div class="([^"]*)"><svg[^>]*data-icon="lantern"/.exec(right)?.[1].split(" ") ?? [];
+      expect(box).toEqual(expect.arrayContaining(["flex", "h-full", "flex-col", "items-center", "justify-center", "text-center"]));
+    });
+
+    it("is gone once a result is selected, and for the link that has not been checked yet", () => {
+      const selected = scanReducer(withGhost(), { type: "recall-started", key: KEY_A, auto: true });
+      const html = render(props(selected));
+      expect(area(html)).not.toMatch(/data-icon="lantern"[^>]*width="96"|width="96"[^>]*data-icon="lantern"/);
+      expect(html).not.toContain("Select a link to see");
+      expect(column(html).split(" ")).toContain("lg:self-start");
+      const unchecked = scanReducer(planned(), { type: "selected", key: KEY_A });
+      const pending = render(props(unchecked));
+      expect(pending).toContain("This link has not been checked yet.");
+      expect(pending).not.toMatch(/width="96"/);
+    });
+  });
   it("keeps every panel with text solid", () => {
     const html = render(props(withGhost(), { query: { verdicts: [], link: KEY_A } }));
     expect(/<header class="([^"]*)"/.exec(html)?.[1]).toMatch(/\bbg-ground\b/);

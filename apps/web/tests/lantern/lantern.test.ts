@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { FIGURE_PLACES } from "../../components/lantern/Figure";
 import { FIGURE_POSITIONS, figureAfter, follow, type FigureState } from "../../lib/lantern/motion";
 import { WALL_HEIGHT, WALL_REACH, WALL_SEED, wallRows, type WallRow } from "../../lib/lantern/wall";
 import { WALL_LINES } from "../../lib/lantern/wall-lines";
@@ -108,8 +109,11 @@ describe("follow", () => {
 describe("figureAfter", () => {
   const start: FigureState = { index: 0, seen: false };
 
-  it("has four positions", () => {
-    expect(FIGURE_POSITIONS).toBe(4);
+  it("has three positions: the figure starts at the second place of the prototype, then comes closer, then stays", () => {
+    expect(FIGURE_POSITIONS).toBe(3);
+    expect(FIGURE_PLACES).toHaveLength(FIGURE_POSITIONS);
+    expect(FIGURE_PLACES[0]).toEqual({ x: 0.74, scale: 0.46 });
+    expect(FIGURE_PLACES.slice(1).map((p) => p.scale)).toEqual([0.7, 1.05]);
   });
 
   it("stays while it is unseen, however far the light is", () => {
@@ -124,11 +128,11 @@ describe("figureAfter", () => {
 
   it("comes one position closer only after it was seen and the light went away", () => {
     expect(figureAfter({ index: 0, seen: true }, 400, 200)).toEqual({ index: 1, seen: false });
-    expect(figureAfter({ index: 2, seen: true }, 400, 200)).toEqual({ index: 3, seen: false });
+    expect(figureAfter({ index: 1, seen: true }, 400, 200)).toEqual({ index: 2, seen: false });
   });
 
   it("stays at the last position", () => {
-    expect(figureAfter({ index: 3, seen: true }, 400, 200)).toEqual({ index: 3, seen: true });
+    expect(figureAfter({ index: 2, seen: true }, 400, 200)).toEqual({ index: 2, seen: true });
   });
 
   it("never skips a position", () => {

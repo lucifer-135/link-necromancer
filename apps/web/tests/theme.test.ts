@@ -358,10 +358,63 @@ describe("the lantern's light (app/lantern.css)", () => {
   it("gives every plate the ground and soft edges of the ground, so no rectangle is cut out of the wall", () => {
     const plate = body(".plate");
     expect(plate).toContain("background-color: var(--color-ground)");
-    const shadow = /box-shadow: 0 0 (\d+)px (\d+)px var\(--color-ground\);/.exec(plate);
+    const shadow = /box-shadow: 0 0 (\d+)px (\d+)px var\(--color-ground\);/.exec(body(".plate::before"));
     expect(shadow).not.toBeNull();
     expect(Number(shadow?.[1])).toBeGreaterThanOrEqual(40);
     expect(Number(shadow?.[2])).toBeGreaterThanOrEqual(24);
+  });
+
+  it("draws the soft edge of a plate under the page's content, so it darkens only the wall and the figure, never an icon or a word", () => {
+    // A shadow on the plate itself paints over the blocks before it (the icons ending the first screen).
+    expect(body(".plate")).not.toMatch(/shadow/);
+    expect(body(".plate")).toContain("position: relative");
+    const edge = body(".plate::before");
+    for (const d of ['content: ""', "position: absolute", "inset: 0", "z-index: -1", "pointer-events: none"]) expect(edge, d).toContain(d);
+    // The pseudo-element follows the dark layer (also -1) in the document, so it paints above the dark layer, the figure and the wall.
+    expect(body(".lantern-dark")).toContain("z-index: -1");
+    expect(body(".lantern-figure")).toContain("z-index: -2");
+    expect(body(".wall")).toContain("z-index: -3");
+  });
+
+  describe("the ground of text", () => {
+    const rule = body(".ground-text");
+    const shadows = rule
+      .replace(/^[\s\S]*?text-shadow:/, "")
+      .replace(/;[\s\S]*$/, "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s !== "");
+    const blurs = shadows.map((s) => Number(/^0 0 (\d+)px var\(--color-ground\)$/.exec(s)?.[1] ?? Number.NaN));
+
+    /** The share of the ground a stroke of this width sees from the shadows at its centre: each shadow is the glyph blurred by a Gaussian of sigma = blur / 2. */
+    const coverage = (stroke: number) => 1 - blurs.reduce((rest, b) => rest * (1 - Math.min(1, stroke / ((b / 2) * Math.sqrt(2 * Math.PI)))), 1);
+    /** The brightest the wall gets behind text: full strength under the light's centre, with its tint over it. */
+    const litWall = over("#FFB040", Math.max(...warm(body(".lantern-tint"))), over("#FFB040", Math.max(...warm(body(".lantern-dark"))), wall));
+
+    it("is several soft shadows in the ground colour with no offset, so the ground has no edge to see", () => {
+      expect(shadows.length).toBeGreaterThanOrEqual(6);
+      for (const [i, s] of shadows.entries()) expect(Number.isFinite(blurs[i]), s).toBe(true);
+      expect(Math.min(...blurs)).toBeGreaterThanOrEqual(2);
+      // Sorted from the tightest to the widest, the widest not much larger than the words, so the wall stays visible between them.
+      expect([...blurs].sort((a, b) => a - b)).toEqual(blurs);
+      expect(Math.max(...blurs)).toBeLessThanOrEqual(48);
+      expect(Math.max(...blurs)).toBeGreaterThanOrEqual(24);
+    });
+
+    it("holds the ink at 4.5 : 1 against the brightest lit wall, as the pitch, the header link and the names beside the icons need", () => {
+      // Without the ground the lit wall is too bright for text.
+      expect(contrast(tokens.get("ink") ?? "", litWall)).toBeLessThan(4.5);
+      // A 2 px stroke is the thinnest the three texts have.
+      for (const stroke of [2, 3]) {
+        const lit = over(ground, coverage(stroke), litWall);
+        expect(contrast(tokens.get("ink") ?? "", lit), `stroke ${stroke}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it("is declared once and does not blur, move or animate anything", () => {
+      expect(rule).not.toMatch(/animation|transition|filter|backdrop/);
+      expect(lantern.match(/text-shadow/g)).toHaveLength(1);
+    });
   });
 
   it("draws gradients only in the dark layer, its tint and the wall's mask", () => {
@@ -383,22 +436,37 @@ describe("the lantern's light (app/lantern.css)", () => {
     expect(Math.max(...alphas(reading))).toBeGreaterThan(Math.max(...alphas(dark)));
   });
 
-  it("flickers only with motion allowed, and only by opacity", () => {
+  it("flickers and blinks only with motion allowed: the flame by opacity, the eyes by transform", () => {
     const mediaStart = lantern.indexOf("@media (prefers-reduced-motion: no-preference)");
     expect(mediaStart).toBeGreaterThan(-1);
     const media = blockAt(lantern, mediaStart);
     expect(media.body).toMatch(/animation: lantern-flicker /);
+    expect(blockAt(media.body, media.body.indexOf(".figure-eye {")).body).toMatch(/animation: eye-blink [\d.]+s [^;]*infinite;/);
     const outside = lantern.slice(0, mediaStart) + lantern.slice(media.end);
-    expect(outside.replace(/@keyframes lantern-flicker/, "")).not.toMatch(/animation/);
-    const frames = blockAt(lantern, lantern.indexOf("@keyframes lantern-flicker")).body;
-    const properties = [...frames.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
-    expect(new Set(properties)).toEqual(new Set(["opacity"]));
-    // The plate's soft edge is the one shadow, in the ground colour; nothing blurs or moves.
-    const plateAt = lantern.indexOf(".plate {");
-    const rest = lantern.slice(0, plateAt) + lantern.slice(blockAt(lantern, plateAt).end);
+    expect(outside.replace(/@keyframes (?:lantern-flicker|eye-blink)/g, "")).not.toMatch(/animation/);
+    const properties = (name: string) => [...blockAt(lantern, lantern.indexOf(`@keyframes ${name}`)).body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+    expect(new Set(properties("lantern-flicker"))).toEqual(new Set(["opacity"]));
+    expect(new Set(properties("eye-blink"))).toEqual(new Set(["transform"]));
+    // The plate's soft edge and the ground of text are the only shadows, both in the ground colour; nothing blurs or moves.
+    const without = (css: string, selector: string) => {
+      const at = css.indexOf(`${selector} {`);
+      return css.slice(0, at) + css.slice(blockAt(css, at).end);
+    };
+    const rest = without(without(lantern, ".plate::before"), ".ground-text");
     expect(rest).not.toMatch(/transition|shadow|blur|filter:/);
   });
 
+  it("closes the eyes for a moment every few seconds: open for most of the cycle", () => {
+    const cycle = Number(/animation: eye-blink ([\d.]+)s /.exec(lantern)?.[1]);
+    expect(cycle).toBeGreaterThanOrEqual(3);
+    expect(cycle).toBeLessThanOrEqual(8);
+    const frames = blockAt(lantern, lantern.indexOf("@keyframes eye-blink")).body;
+    const steps = [...frames.matchAll(/([\d.%, ]+)\{([^{}]*)\}/g)].map((m) => ({ at: m[1].trim(), body: m[2] }));
+    const closed = steps.filter((s) => /scaleY\(0(?:\.\d+)?\)/.test(s.body));
+    expect(closed.length).toBeGreaterThan(0);
+    const open = steps.find((s) => /scaleY\(1\)/.test(s.body));
+    expect(open?.at).toMatch(/^0%/);
+  });
   it("keeps the wall and the figure out of the pointer's way and out of selection", () => {
     const w = body(".wall");
     expect(w).toContain("pointer-events: none");
@@ -414,6 +482,21 @@ describe("the lantern's light (app/lantern.css)", () => {
     expect(body(".figure-eye")).toContain("fill: var(--color-lamp)");
     expect(body(".figure-pos")).toContain("opacity: 0");
     expect(body(".figure-pos[data-current]")).toContain("opacity: 1");
+  });
+
+  it("draws the eyes in a layer of their own above the dark layer and below every word and icon, so they are always seen", () => {
+    const eyes = body(".lantern-eyes");
+    for (const d of ["position: absolute", "inset: 0", "z-index: -1", "pointer-events: none"]) expect(eyes, d).toContain(d);
+    // Not inside the figure's layer (-2, under the dark layer), and never above the page's own blocks (z-index 0 and up).
+    expect(body(".lantern-figure")).toContain("z-index: -2");
+    expect(body(".eye-pos")).toContain("opacity: 0");
+    expect(body(".eye-pos[data-current]")).toContain("opacity: 1");
+    expect(body(".figure-eye")).toContain("transform-box: fill-box");
+    expect(body(".figure-eye")).toContain("transform-origin: center");
+  });
+
+  it("takes the figure and its eyes away together when a scan starts", () => {
+    expect(lantern).toMatch(/\.lantern-figure\[data-gone\] \.figure-pos,\s*\.lantern-eyes\[data-gone\] \.eye-pos \{[^}]*opacity: 0/);
   });
 });
 

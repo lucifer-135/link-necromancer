@@ -37,6 +37,9 @@ function scansOn(): void {
   vi.stubEnv("GITHUB_TOKEN", "ghp_landingTestToken");
 }
 
+/** The figure's bodies, in order. */
+const bodies = (html: string): string[] => html.match(/<svg[^>]*class="figure-pos[\s\S]*?<\/svg>/g) ?? [];
+
 const escapeHtml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
@@ -168,23 +171,67 @@ describe("landing page /", () => {
     expect(wall).toContain('inert=""');
     expect(html.match(/class="lantern-dark/g)).toHaveLength(1);
     expect(html).toMatch(/<div[^>]*class="lantern-dark[^"]*"[^>]*data-mode="landing"/);
-    expect(html.match(/class="figure-pos/g)).toHaveLength(4);
+    expect(html.match(/class="figure-pos/g)).toHaveLength(3);
     const figure = /<div[^>]*class="lantern-figure[^"]*"[^>]*>/.exec(html)?.[0] ?? "";
     expect(figure).toContain('aria-hidden="true"');
     expect(figure).toMatch(/class="lantern-figure hidden lg:block"/);
-    // The figure of the prototype, with its two eyes, in each of its four places.
-    for (const svg of html.match(/<svg[^>]*class="figure-pos[\s\S]*?<\/svg>/g) ?? []) {
+    // The figure of the prototype in each of its three places, starting at 74% of the width and scale 0.46. Its eyes are not in it.
+    const bodies = html.match(/<svg[^>]*class="figure-pos[\s\S]*?<\/svg>/g) ?? [];
+    expect(bodies).toHaveLength(3);
+    for (const svg of bodies) {
       expect(svg).toContain('viewBox="0 0 360 900"');
-      expect(svg.match(/<ellipse[^>]*class="figure-eye"/g)).toHaveLength(2);
       expect(svg).toMatch(/<path class="figure-body"/);
+      expect(svg).not.toContain("figure-eye");
     }
-    // It stands in the page's own box, from the page's top, so it scrolls away with the first screen.
+    expect(bodies[0]).toContain("data-current");
+    expect(bodies[0]).toMatch(/width="166" height="414"/);
+    expect(bodies[0]).toMatch(/style="left:calc\(74% - 83px\)/);
+    expect(bodies.map((b) => /width="(\d+)"/.exec(b)?.[1])).toEqual(["166", "252", "378"]);    // It stands in the page's own box, from the page's top, so it scrolls away with the first screen.
     expect(html).toMatch(/<div class="relative [^"]*"><div class="lantern-figure/);
-    for (const style of html.match(/<svg[^>]*class="figure-pos[^>]*>/g) ?? []) expect(style).toMatch(/style="left:calc\(\d+% - [\d.]+px\);top:calc\(100svh \+ 40px - \d+px\)"/);
+    for (const style of html.match(/<svg[^>]*class="(?:figure|eye)-pos[^>]*>/g) ?? []) expect(style).toMatch(/style="left:calc\(\d+% - [\d.]+px\);top:calc\(100svh \+ 40px - \d+px\)"/);
     // The wall comes before the page's text and is outside the reading order: no link or button in it.
     const wallEnd = html.indexOf("</div>", html.indexOf('class="wall'));
     expect(html.slice(html.indexOf('class="wall'), wallEnd)).not.toMatch(/<a |<button/);
     expect(html.indexOf('class="wall')).toBeLessThan(html.indexOf("<header"));
+  });
+
+  it("draws the two eyes in their own layer after the dark layer and before the page's text, one pair for each place, small, in the lamp colour", async () => {
+    const html = await landing();
+    const layer = /<div class="lantern-eyes hidden lg:block" aria-hidden="true">([\s\S]*?)<\/div>/.exec(html);
+    expect(layer).not.toBeNull();
+    // The layer is a sibling of the figure, not inside it, and follows the dark layer in the document.
+    expect(html.indexOf('class="lantern-dark')).toBeLessThan(html.indexOf('class="lantern-eyes'));
+    expect(html.indexOf('class="lantern-eyes')).toBeLessThan(html.indexOf("<header"));
+    const figureEnd = html.indexOf('class="lantern-eyes');
+    expect(html.slice(html.indexOf('class="lantern-figure'), figureEnd)).not.toContain("figure-eye");
+    const pairs = layer?.[1].match(/<svg[^>]*class="eye-pos[\s\S]*?<\/svg>/g) ?? [];
+    expect(pairs).toHaveLength(3);
+    for (const [i, svg] of pairs.entries()) {
+      expect(svg).toContain(`data-index="${i}"`);
+      expect(svg).toContain('viewBox="0 0 360 900"');
+      expect(svg.match(/<ellipse[^>]*class="figure-eye"/g)).toHaveLength(2);
+      expect(svg).not.toContain("figure-body");
+    }
+    expect(pairs[0]).toContain("data-current");
+    expect(pairs[1]).not.toContain("data-current");
+    // Each pair has the size and place of its figure.
+    const geometry = (svg: string) => [/width="(\d+)"/.exec(svg)?.[1], /height="(\d+)"/.exec(svg)?.[1], /style="([^"]*)"/.exec(svg)?.[1]];
+    expect(pairs.map(geometry)).toEqual(bodies(html).map(geometry));
+    // Nothing the visitor reads is in the layer.
+    expect(layer?.[1]).not.toMatch(/<a |<button|<p|<h\d/);
+  });
+
+  it("gives the pitch, the links of the header and the names beside the icons a ground of their own", async () => {
+    const html = await landing();
+    expect(html).toMatch(/<p class="[^"]*\bground-text\b[^"]*">Link Necromancer shows/);
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(header).toMatch(/<a href="[^"]*" class="[^"]*\bground-text\b[^"]*">Open the demo scan<\/a>/);
+    const row = /<ul aria-label="Verdicts"[^>]*>([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "";
+    const items = row.match(/<li[^>]*>/g) ?? [];
+    expect(items).toHaveLength(6);
+    for (const li of items) expect(li).toMatch(/class="[^"]*\bground-text\b/);
+    // The headline and the form keep to the wall's mask.
+    expect(/<h1 class="([^"]*)"/.exec(html)?.[1]).not.toContain("ground-text");
   });
 
   it("puts a plate with soft edges behind the time wipe and every section after the first screen", async () => {

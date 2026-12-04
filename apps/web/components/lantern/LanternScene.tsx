@@ -4,7 +4,7 @@
  * The lantern's light: one dark layer with one hole of warm light, moved only
  * by transform (the `--light-x` and `--light-y` it reads). On the landing page
  * it rests beside the headline, follows a mouse or pen with a short delay and
- * moves to where a finger taps; it also moves the figure on. On the scan page
+ * moves to where a finger taps; it also moves the figure, and its eyes, on. On the scan page
  * (`reading`) it stays still. With reduced motion it rests and nothing moves.
  * Without script the CSS rest point holds.
  */
@@ -42,6 +42,15 @@ export function LanternScene({ mode }: { mode: "landing" | "reading" }) {
     // The figure: centres measured on load and on resize, never on pointer move.
     const figureBox = document.querySelector<HTMLElement>(".lantern-figure");
     const positions = figureBox === null ? [] : [...figureBox.querySelectorAll<SVGSVGElement>(".figure-pos")];
+    // The eyes are in a layer of their own and move with the body of the same place.
+    const eyeBox = document.querySelector<HTMLElement>(".lantern-eyes");
+    const eyes = eyeBox === null ? [] : [...eyeBox.querySelectorAll<SVGSVGElement>(".eye-pos")];
+    const setCurrent = (index: number, on: boolean) => {
+      for (const el of [positions[index], eyes[index]]) {
+        if (on) el?.setAttribute("data-current", "");
+        else el?.removeAttribute("data-current");
+      }
+    };
     let centres: Point[] = [];
     const measure = () => {
       centres = positions.map((p) => {
@@ -59,8 +68,8 @@ export function LanternScene({ mode }: { mode: "landing" | "reading" }) {
       const distance = Math.hypot(light.x - (c.x - window.scrollX), light.y - (c.y - window.scrollY));
       const next = figureAfter(figure, distance, REACH);
       if (next.index !== figure.index) {
-        positions[figure.index]?.removeAttribute("data-current");
-        positions[next.index]?.setAttribute("data-current", "");
+        setCurrent(figure.index, false);
+        setCurrent(next.index, true);
       }
       figure = next;
     };
@@ -87,6 +96,7 @@ export function LanternScene({ mode }: { mode: "landing" | "reading" }) {
     const onScan = () => {
       gone = true;
       figureBox?.setAttribute("data-gone", "");
+      eyeBox?.setAttribute("data-gone", "");
     };
 
     window.addEventListener("pointermove", onMove, { passive: true });

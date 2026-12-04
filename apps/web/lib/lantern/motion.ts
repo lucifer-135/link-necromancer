@@ -19,8 +19,8 @@ export function follow(current: Point, target: Point, share: number): { point: P
   return { point: { x: current.x + dx * share, y: current.y + dy * share }, done: false };
 }
 
-/** The figure stands at one of four positions, each closer than the last. */
-export const FIGURE_POSITIONS = 4;
+/** The figure stands at one of three positions, each closer than the last. */
+export const FIGURE_POSITIONS = 3;
 
 /** The light must go this many radii away before the figure moves. */
 const AWAY = 1.6;
