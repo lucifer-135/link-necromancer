@@ -57,7 +57,7 @@ Tasks run in order unless marked parallel. "Depends on" names tasks in other spe
   - Requirements: 2.1–2.4
 
 - [ ] 11. README
-  - Rewrite `README.md` in the outline order of design.md. Include the command only if the release exists and `npx --yes <tarball-url> check <demo-ghost-url>` works in an empty folder on a machine with only Node 24. Run `pnpm check:docs`.
+  - Rewrite `README.md` in the outline order of design.md. Include the command only if the release exists and `npx --yes <tarball-url> check <showcase-url> --linked-at 2017-09-20` works in an empty folder on a machine with only Node 24. Run `pnpm check:docs`.
   - Depends on: cli-and-action 34; mcp-and-power 19–21; core-engine 20; release 1, 7, 8, 10.
   - Requirements: 1.1–1.7
 

@@ -8,7 +8,15 @@ Links die quietly. Link Necromancer shows what the page said when you linked it,
 
 ## Try it
 
-There is no published release of the CLI yet, so there is no one-line command to run. Until there is, clone this repository and follow [Setup for contributors](#setup-for-contributors). Its last step scans the demo docs in `examples/haunted-docs` and prints what it found behind each planted link.
+This command needs only Node 24. It checks the link from the picture above, as if you had added it on 20 September 2017:
+
+```sh
+npx --yes https://github.com/lucifer-135/link-necromancer/releases/download/v1/link-necromancer-cli-1.0.0.tgz check http://blog.gainlo.co/index.php/2015/10/22/8-things-you-need-to-know-before-system-design-interviews/ --linked-at 2017-09-20
+```
+
+It reports a vampire, prints the text of the archived article beside the text that is there now, and gives the archived copy as the fix. It exits with code 1 because the link is dangerous. The text that is there now is an advertisement for betting sites.
+
+To check every link in a folder of your own, run the same command there with `scan` instead of `check` and its arguments. To see one link for each verdict, scan the [demo docs](https://github.com/lucifer-135/haunted-docs).
 
 ## Web app
 

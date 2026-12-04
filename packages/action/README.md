@@ -20,7 +20,7 @@ It has two modes:
 Add one of the workflows below. The Action runs from the committed bundle in `packages/action/dist/`, so there is no build or install step.
 
 ```
-uses: <owner>/<repo>/packages/action@v1
+uses: lucifer-135/link-necromancer/packages/action@v1
 ```
 
 ### Pull request check
@@ -44,7 +44,7 @@ jobs:
           # The merge commit and its parents, so the Action can find the base commit.
           fetch-depth: 2
       - id: necro
-        uses: <owner>/<repo>/packages/action@v1
+        uses: lucifer-135/link-necromancer/packages/action@v1
         with:
           mode: pr
           fail-on: ghost
@@ -83,7 +83,7 @@ jobs:
           # Full history, so git blame can date each link for the séance.
           fetch-depth: 0
       - id: necro
-        uses: <owner>/<repo>/packages/action@v1
+        uses: lucifer-135/link-necromancer/packages/action@v1
         with:
           mode: patrol
           token: ${{ secrets.NECROMANCER_TOKEN }}

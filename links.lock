@@ -34,6 +34,20 @@
       },
       "title": "GitHub - actions/setup-node: Set up your GitHub Actions workflow with a specific version of node.js · GitHub"
     },
+    "https://github.com/lucifer-135/haunted-docs": {
+      "finalUrl": "https://github.com/lucifer-135/haunted-docs",
+      "fingerprint": {
+        "algorithm": "minhash-v1",
+        "hashes": 128,
+        "shingleCount": 248,
+        "shingleSize": 5,
+        "sketch": "AYy21gCPiFAAH8Z/AMkItwBrTkUAB8ECACmPvQBzmgEAD4SjAOeKwwD3AVUBZ3t0AOD77AGoxH4AEHnsAKLUZgAj8WgD7oNkANDa9gCT33wANA11ATfcMgAjZJkBqxf8ABH9QgCbDJUAGdXyAIRliARJKhIAReMTAKZnZQD6jPMAfGBFAAkq6AAiFW0ANhjGAAnDYgEmGKwBCQ5ZAIglkwBXrtkBSB4yAVtq8AASBwICAtSgAP2YTwAppOsAM9s1AET7MwBusakFK645AUYvcALLbp8AG0h/Ah8C6gAohlIAPd+LAM7OfwD2NpYAviLZAIOUvABl+mACE+bRAIGrGAAwhkUAHzyhAQkNhwIKmWMBFQKoAJpljQHwfx0BWgtgArmNOAEgo3gBabtRABU7PQDz3qcAcQauAGiX3AAo3moCKJNxAK0PJABPR/YAeiViArmwYwXo9MwCse8EAL4T0gF7XRkAak8QAIbCBwAyO90A5btYABHe+gDHQGsBnMYMAVXsfgBREBwBVMcrABwphAFqaJMAVL79ACt2dQIOc+UBRWp1AeUeWgCRUrgAivW4AAf34AL140EBHM6rAH1rCwKQGrcAbzQhAFGqsgDe+NkEHHqZAUJwWQDPTsEAVxF+AQK12QQQSOQAQqXfAAqjpQINsvQCGzBBAU8YkABEmoI="
+      },
+      "linkedAt": null,
+      "recordedAt": "2026-12-04",
+      "snapshot": null,
+      "title": "GitHub - lucifer-135/haunted-docs: Demo documents with one planted link per Link Necromancer verdict. · GitHub"
+    },
     "https://github.com/lucifer-135/link-necromancer.git": {
       "finalUrl": "https://github.com/lucifer-135/link-necromancer",
       "fingerprint": {
