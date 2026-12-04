@@ -57,6 +57,14 @@ In PowerShell: `$env:NECRO_LIVE = "1"; node --experimental-transform-types scrip
 
 The script reads the committed files, the commit and the blame dates from local git at HEAD, so it needs no GitHub token. The link checks, fix searches and archive recalls run through the app's own handlers on the live network, which is why it refuses to run without `NECRO_LIVE=1`. Set `NEXT_PUBLIC_DEMO_REPO` first so the file names the public copy; without it the result is recorded under `octocat/haunted-docs`, a name GitHub holds. The file keeps no token or tag.
 
+Those commits exist only in this repository. To save the scan of the public repository itself, pass `--source <folder>`: the local clone of the public repository, whose root is the demo folder. Every git command then runs in that clone, paths have no `examples/haunted-docs/` prefix, and the commit, the branch and the blame dates come from the clone, so they exist in the public repository. Commit and push the clone first; the script reads what is committed at its `HEAD`. It stops if the folder is not the root of a git checkout.
+
+```sh
+NECRO_LIVE=1 NEXT_PUBLIC_DEMO_REPO=owner/haunted-docs node --experimental-transform-types scripts/save-demo.ts --source ../../../haunted-docs
+```
+
+In PowerShell: `$env:NECRO_LIVE = "1"; $env:NEXT_PUBLIC_DEMO_REPO = "owner/haunted-docs"; node --experimental-transform-types scripts/save-demo.ts --source ../../../haunted-docs`. Without `--source` nothing changes.
+
 ## The featured link
 
 `demo/featured.json` is the landing page's comparison: one real link of a public repository, checked with the hosted plan, check and séance handlers, blame date included. From `apps/web`:

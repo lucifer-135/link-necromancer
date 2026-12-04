@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CheckEvent, PlanResponse, RecallResponse } from "../../lib/api-types";
@@ -7,7 +7,7 @@ import { ApiError, type ScanApi } from "../../lib/scan/api-client";
 import { runScan } from "../../lib/scan/controller";
 import { createDemoHooks, isDemoRepo, loadFeatured, savedLine, toSavedData, validateSavedScan, type SavedScan } from "../../lib/scan/demo";
 import { initialScanState, scanReducer, type Entry, type ScanEvent, type ScanState } from "../../lib/scan/state";
-import { DEMO_SOURCE, main as saveDemo, parseBlame, parseLsTree, pickFeatured } from "../../scripts/save-demo";
+import { DEMO_SOURCE, demoPaths, main as saveDemo, parseBlame, parseLsTree, pickFeatured, type RunGit } from "../../scripts/save-demo";
 import { findingKey } from "../../lib/wire";
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -85,8 +85,9 @@ describe("featured comparison", () => {
   });
 
   it("names a repository that nobody can register", () => {
-    // octocat belongs to GitHub; any other owner must be set through NEXT_PUBLIC_DEMO_REPO when the file is made.
-    expect(saved().plan.repo.owner).toBe("octocat");
+    // lucifer-135 is the project author's own GitHub account, so nobody else can register it.
+    expect(saved().plan.repo.owner).toBe("lucifer-135");
+    expect(saved().plan.repo.repo).toBe("haunted-docs");
   });
 
   it("comes from a real scan of examples/haunted-docs", () => {
@@ -281,6 +282,78 @@ describe("scripts/save-demo.ts", () => {
     expect(lines.has(4)).toBe(false);
   });
 
+  describe("--source <folder>", () => {
+    const sha = "c".repeat(40);
+    /** A fake git that answers the three setup commands and records every call. */
+    function fakeGit(prefix = "", tree = "") {
+      const calls: string[][] = [];
+      const git: RunGit = async (args) => {
+        calls.push(args);
+        const out = args[0] === "rev-parse" && args.includes("--show-prefix") ? prefix : args[0] === "rev-parse" && args.includes("--abbrev-ref") ? "main" : args[0] === "rev-parse" ? sha : args[0] === "ls-tree" ? tree : "";
+        return { stdout: Buffer.from(out) };
+      };
+      return { git, calls };
+    }
+    const live = { NECRO_LIVE: "1" };
+
+    it("runs every git command in the checkout and uses paths without the examples/haunted-docs prefix", async () => {
+      const { git, calls } = fakeGit();
+      const cwds: string[] = [];
+      const log = vi.fn();
+      const code = await saveDemo(live, { git: undefined, gitIn: (cwd) => (cwds.push(cwd), git), writeFile: vi.fn(), log }, ["--source", "../haunted-docs"]);
+      expect(code).toBe(1); // the fake tree is empty, so the run stops before any network request
+      expect(cwds).toEqual([resolve("../haunted-docs")]);
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls.flat().some((a) => a.includes("examples/haunted-docs"))).toBe(false);
+      expect(calls.some((a) => a[0] === "rev-parse" && a.includes("HEAD"))).toBe(true);
+      expect(calls.find((a) => a[0] === "ls-tree")).toEqual(["ls-tree", "-r", "-l", "-z", sha]);
+      expect(log.mock.calls.flat().join("\n")).not.toContain("examples/haunted-docs");
+    });
+
+    it("refuses a folder that is not the root of a git checkout", async () => {
+      const { git, calls } = fakeGit("examples/haunted-docs/");
+      const log = vi.fn();
+      expect(await saveDemo(live, { gitIn: () => git, writeFile: vi.fn(), log }, ["--source", "examples/haunted-docs"])).toBe(1);
+      expect(log.mock.calls.flat().join("\n")).toContain("root of a git checkout");
+      expect(calls.some((a) => a[0] === "ls-tree")).toBe(false);
+    });
+
+    it("refuses a folder that is not a git checkout at all", async () => {
+      const log = vi.fn();
+      const git: RunGit = async () => {
+        throw new Error("fatal: not a git repository");
+      };
+      expect(await saveDemo(live, { gitIn: () => git, writeFile: vi.fn(), log }, ["--source", "nowhere"])).toBe(1);
+      expect(log.mock.calls.flat().join("\n")).toContain("root of a git checkout");
+    });
+
+    it("refuses --source without a folder and unknown options", async () => {
+      const gitIn = vi.fn();
+      const log = vi.fn();
+      expect(await saveDemo(live, { gitIn, writeFile: vi.fn(), log }, ["--source"])).toBe(1);
+      expect(await saveDemo(live, { gitIn, writeFile: vi.fn(), log }, ["--sorce", "x"])).toBe(1);
+      expect(gitIn).not.toHaveBeenCalled();
+    });
+
+    it("builds paths with the folder prefix only when there is no source", () => {
+      const here = demoPaths(undefined);
+      expect(here.folder).toBe(DEMO_SOURCE);
+      expect(here.file("docs/a.md")).toBe(`${DEMO_SOURCE}/docs/a.md`);
+      expect(here.lsTree).toEqual(["--full-tree", "SHA", "--", DEMO_SOURCE]);
+      const own = demoPaths("../haunted-docs");
+      expect(own.folder).toBe("");
+      expect(own.file("docs/a.md")).toBe("docs/a.md");
+      expect(own.lsTree).toEqual(["SHA"]);
+    });
+
+    it("reads a tree whose root is the demo folder", () => {
+      const out = ["100644 blob a1b2c3      516\tINSTALL.md", "100644 blob d4e5f6     1769\tdocs/a file.md", ""].join("\0");
+      expect(parseLsTree(out, "")).toEqual([
+        { path: "INSTALL.md", type: "blob", mode: "100644", size: 516 },
+        { path: "docs/a file.md", type: "blob", mode: "100644", size: 1769 },
+      ]);
+    });
+  });
   it("features a dead finding with archived text, preferring one that also has live text", () => {
     const s = toSavedData(saved());
     const base = s.findings[0].finding;

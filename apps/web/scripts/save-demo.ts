@@ -15,13 +15,23 @@
  * NEXT_PUBLIC_DEMO_REPO (owner/repo) names the public copy of the folder.
  * Without it the result is recorded under octocat/haunted-docs: the octocat
  * account belongs to GitHub, so nobody can register that name.
+ *
+ * --source <folder> names a git checkout whose root is the demo folder itself,
+ * the local clone of the public repository. Every git command then runs in
+ * that checkout, paths have no examples/haunted-docs/ prefix, and the commit,
+ * the branch and the blame dates come from it, so they exist in the public
+ * repository:
+ *
+ *   NECRO_LIVE=1 NEXT_PUBLIC_DEMO_REPO=owner/haunted-docs node --experimental-transform-types scripts/save-demo.ts --source ../../../haunted-docs
  */
 
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { writeFile as fsWriteFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
+import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import type { Verdict } from "@link-necromancer/core/pure";
 import type { RecallResponse } from "../lib/api-types";
 import type { PrefetchedBlame } from "../lib/ports/blame";
@@ -64,6 +74,8 @@ export interface SaveDemoDeps {
   log: (line: string) => void;
   /** Runs git in the repository root; replaceable in tests. */
   git?: RunGit;
+  /** Makes a git runner for a --source checkout; replaceable in tests. */
+  gitIn?: (cwd: string) => RunGit;
 }
 
 function thenText(e: Entry): string | undefined {
@@ -135,9 +147,19 @@ async function gitText(git: RunGit, args: string[]): Promise<string> {
   return (await git(args)).stdout.toString("utf8").trim();
 }
 
-/** `git ls-tree -r -l -z HEAD -- <folder>`: NUL-separated records with mode, type, size and an unquoted path. */
+/**
+ * Where the demo files are, for git. In this repository they sit under
+ * examples/haunted-docs; in a --source checkout the root is the folder itself.
+ * `lsTree` is the argument list after `-r -l -z`, with `SHA` for the commit.
+ */
+export function demoPaths(source: string | undefined): { folder: string; file: (path: string) => string; lsTree: string[] } {
+  if (source !== undefined) return { folder: "", file: (path) => path, lsTree: ["SHA"] };
+  return { folder: DEMO_SOURCE, file: (path) => `${DEMO_SOURCE}/${path}`, lsTree: ["--full-tree", "SHA", "--", DEMO_SOURCE] };
+}
+
+/** `git ls-tree -r -l -z <commit> [-- <folder>]`: NUL-separated records with mode, type, size and an unquoted path. An empty folder means the tree root. */
 export function parseLsTree(out: string, folder: string): PlanTreeEntry[] {
-  const prefix = `${folder}/`;
+  const prefix = folder === "" ? "" : `${folder}/`;
   const entries: PlanTreeEntry[] = [];
   for (const line of out.split("\0")) {
     const tab = line.indexOf("\t");
@@ -184,12 +206,12 @@ export function parseBlame(out: string): Map<number, BlameLine> {
   return lines;
 }
 
-async function localBlame(git: RunGit, sha: string, paths: string[]): Promise<PrefetchedBlame> {
+async function localBlame(git: RunGit, sha: string, paths: string[], file: (path: string) => string): Promise<PrefetchedBlame> {
   const byFile = new Map<string, Map<number, BlameLine>>();
   const failed = new Set<string>();
   for (const path of paths) {
     try {
-      const out = await git(["blame", "--porcelain", sha, "--", `${DEMO_SOURCE}/${path}`]);
+      const out = await git(["blame", "--porcelain", sha, "--", file(path)]);
       byFile.set(path, parseBlame(out.stdout.toString("utf8")));
     } catch {
       failed.add(path);
@@ -215,9 +237,20 @@ function demoRepo(env: Record<string, string | undefined>): { owner: string; rep
   return { owner, repo };
 }
 
-export async function main(env: Record<string, string | undefined>, deps: SaveDemoDeps): Promise<number> {
+export async function main(env: Record<string, string | undefined>, deps: SaveDemoDeps, argv: string[] = []): Promise<number> {
   if (env.NECRO_LIVE !== "1") {
     deps.log("save-demo makes live network requests; set NECRO_LIVE=1 to run it.");
+    return 1;
+  }
+  let source: string | undefined;
+  try {
+    source = parseArgs({ args: argv, options: { source: { type: "string" } }, strict: true, allowPositionals: false }).values.source;
+  } catch (err) {
+    deps.log(`${err instanceof Error ? err.message : String(err)} Usage: save-demo.ts [--source <folder>]`);
+    return 1;
+  }
+  if (source !== undefined && source.trim() === "") {
+    deps.log("--source needs a folder. Usage: save-demo.ts [--source <folder>]");
     return 1;
   }
   const repoName = demoRepo(env);
@@ -245,12 +278,27 @@ export async function main(env: Record<string, string | undefined>, deps: SaveDe
   const { validateSavedScan } = await import("../lib/scan/demo");
 
   const scriptDir = fileURLToPath(new URL(".", import.meta.url));
-  const git = deps.git ?? runGitIn(await gitText(runGitIn(scriptDir), ["rev-parse", "--show-toplevel"]));
+  const paths = demoPaths(source);
+  const where = source === undefined ? DEMO_SOURCE : resolve(source);
+  const git =
+    deps.git ??
+    (source === undefined
+      ? runGitIn(await gitText(runGitIn(scriptDir), ["rev-parse", "--show-toplevel"]))
+      : (deps.gitIn ?? runGitIn)(where));
+  if (source !== undefined) {
+    // The checkout root must be the demo folder, or the paths would not match the public repository.
+    const prefix = await gitText(git, ["rev-parse", "--show-prefix"]).catch(() => undefined);
+    if (prefix !== "") {
+      deps.log(`${where} is not the root of a git checkout.`);
+      return 1;
+    }
+  }
   const sha = await gitText(git, ["rev-parse", "HEAD"]);
   const branch = await gitText(git, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  const tree = parseLsTree(await gitText(git, ["ls-tree", "-r", "-l", "-z", "--full-tree", sha, "--", DEMO_SOURCE]), DEMO_SOURCE);
+  const lsTreeArgs = paths.lsTree.map((a) => (a === "SHA" ? sha : a));
+  const tree = parseLsTree(await gitText(git, ["ls-tree", "-r", "-l", "-z", ...lsTreeArgs]), paths.folder);
   if (tree.length === 0) {
-    deps.log(`${DEMO_SOURCE} has no committed files at ${sha.slice(0, 7)}.`);
+    deps.log(`${where} has no committed files at ${sha.slice(0, 7)}.`);
     return 1;
   }
 
@@ -276,11 +324,11 @@ export async function main(env: Record<string, string | undefined>, deps: SaveDe
       refreshRateLimit: async () => undefined,
     },
     readFile: async (_ref, path, maxBytes) => {
-      const bytes = (await git(["show", `${sha}:${DEMO_SOURCE}/${path}`])).stdout;
+      const bytes = (await git(["show", `${sha}:${paths.file(path)}`])).stdout;
       if (bytes.length > maxBytes) throw new Error(`${path} is over ${maxBytes} bytes`);
       return bytes;
     },
-    blame: (_ref, paths) => localBlame(git, sha, paths),
+    blame: (_ref, blamePaths) => localBlame(git, sha, blamePaths, paths.file),
   });
   const makePorts = (scheduler: Parameters<typeof createWebPorts>[0]["scheduler"]) =>
     createWebPorts({ githubToken: "", apiFetch, scheduler, http: createHttpClient() });
@@ -295,7 +343,7 @@ export async function main(env: Record<string, string | undefined>, deps: SaveDe
     if (e.type === "finding") deps.log(`${String(++decided).padStart(3)} ${e.finding.verdict.padEnd(8)} ${e.finding.reasonCode.padEnd(20)} ${e.key}`);
     if (e.type === "recall-done") deps.log(`    recall ${e.response.want} ${e.response.reason ?? "ok"} ${e.key}`);
   };
-  deps.log(`Scanning ${DEMO_SOURCE} at ${sha.slice(0, 7)} as ${repoName.owner}/${repoName.repo}.`);
+  deps.log(`Scanning ${where} at ${sha.slice(0, 7)} as ${repoName.owner}/${repoName.repo}.`);
   await controller.runScan({
     owner: repoName.owner,
     repo: repoName.repo,
@@ -359,10 +407,14 @@ export function registerTypeScriptResolution(): void {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   registerTypeScriptResolution();
-  void main(process.env, {
-    writeFile: (path, text) => fsWriteFile(path, text, "utf8"),
-    log: (line) => console.log(line),
-  }).then(
+  void main(
+    process.env,
+    {
+      writeFile: (path, text) => fsWriteFile(path, text, "utf8"),
+      log: (line) => console.log(line),
+    },
+    process.argv.slice(2),
+  ).then(
     (code) => {
       process.exitCode = code;
     },

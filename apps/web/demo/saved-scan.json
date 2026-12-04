@@ -1,14 +1,14 @@
 {
   "kind": "saved-scan",
   "v": 2,
-  "savedAt": "2026-12-03T14:26:40.482Z",
+  "savedAt": "2026-12-04T03:26:11.757Z",
   "featuredKey": "https://www.rfc-editor.org/rfc/rfc2606.html#section-9",
   "plan": {
     "repo": {
-      "owner": "octocat",
+      "owner": "lucifer-135",
       "repo": "haunted-docs",
       "ref": "main",
-      "commitSha": "43dc085dbbcd94c452bb2eb7a81ac6dda95e584f"
+      "commitSha": "d8a3bac7abbf456eb1d685b1a5988f2457a71dc4"
     },
     "files": [
       {
@@ -37,16 +37,16 @@
         "line": 9,
         "col": 60,
         "byteRange": {
-          "start": 498,
-          "end": 570
+          "start": 506,
+          "end": 578
         },
         "nodeRange": {
-          "start": 448,
-          "end": 571
+          "start": 456,
+          "end": 579
         },
         "kind": "inline-link",
         "linkText": "a page that was never in the Node.js repository",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "url": "https://coolstuff.org/",
@@ -56,16 +56,16 @@
         "line": 10,
         "col": 28,
         "byteRange": {
-          "start": 647,
-          "end": 669
+          "start": 656,
+          "end": 678
         },
         "nodeRange": {
-          "start": 631,
-          "end": 670
+          "start": 640,
+          "end": 679
         },
         "kind": "inline-link",
         "linkText": "coolstuff.org",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "url": "https://www.ibm.com/developerworks/library/gone-article/",
@@ -75,16 +75,16 @@
         "line": 11,
         "col": 64,
         "byteRange": {
-          "start": 907,
-          "end": 963
+          "start": 917,
+          "end": 973
         },
         "nodeRange": {
-          "start": 854,
-          "end": 964
+          "start": 864,
+          "end": 974
         },
         "kind": "inline-link",
         "linkText": "an address in IBM's retired developerWorks library",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "url": "https://docs.docker.com/engine/installation/",
@@ -94,16 +94,16 @@
         "line": 12,
         "col": 41,
         "byteRange": {
-          "start": 1073,
-          "end": 1117
+          "start": 1084,
+          "end": 1128
         },
         "nodeRange": {
-          "start": 1045,
-          "end": 1118
+          "start": 1056,
+          "end": 1129
         },
         "kind": "inline-link",
         "linkText": "Docker's old install page",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "url": "https://www.rfc-editor.org/rfc/rfc2606.html",
@@ -113,16 +113,16 @@
         "line": 13,
         "col": 51,
         "byteRange": {
-          "start": 1222,
-          "end": 1265
+          "start": 1234,
+          "end": 1277
         },
         "nodeRange": {
-          "start": 1181,
-          "end": 1266
+          "start": 1193,
+          "end": 1278
         },
         "kind": "inline-link",
         "linkText": "RFC 2606, Reserved Top Level DNS Names",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "url": "https://www.researchgate.net/",
@@ -132,16 +132,16 @@
         "line": 14,
         "col": 27,
         "byteRange": {
-          "start": 1320,
-          "end": 1349
+          "start": 1333,
+          "end": 1362
         },
         "nodeRange": {
-          "start": 1305,
-          "end": 1350
+          "start": 1318,
+          "end": 1363
         },
         "kind": "inline-link",
         "linkText": "ResearchGate",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "url": "https://sh.rustup.rs",
@@ -151,16 +151,16 @@
         "line": 8,
         "col": 38,
         "byteRange": {
-          "start": 382,
-          "end": 402
+          "start": 389,
+          "end": 409
         },
         "nodeRange": {
-          "start": 339,
-          "end": 411
+          "start": 345,
+          "end": 419
         },
         "kind": "code-command",
         "linkText": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z",
+        "linkedAt": "2026-12-03T23:19:15.000Z",
         "execution": "pipe-to-shell"
       },
       {
@@ -171,16 +171,16 @@
         "line": 14,
         "col": 11,
         "byteRange": {
-          "start": 477,
-          "end": 511
+          "start": 490,
+          "end": 524
         },
         "nodeRange": {
-          "start": 461,
-          "end": 515
+          "start": 473,
+          "end": 529
         },
         "kind": "code-command",
         "linkText": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z",
+        "linkedAt": "2026-12-03T23:19:15.000Z",
         "execution": "git-clone"
       },
       {
@@ -191,16 +191,16 @@
         "line": 6,
         "col": 18,
         "byteRange": {
-          "start": 128,
-          "end": 189
+          "start": 133,
+          "end": 194
         },
         "nodeRange": {
-          "start": 115,
-          "end": 200
+          "start": 120,
+          "end": 205
         },
         "kind": "html-src",
         "linkText": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z",
+        "linkedAt": "2026-12-03T23:19:15.000Z",
         "execution": "script-src"
       },
       {
@@ -212,17 +212,17 @@
         "line": 10,
         "col": 25,
         "byteRange": {
-          "start": 267,
-          "end": 320
+          "start": 276,
+          "end": 329
         },
         "nodeRange": {
-          "start": 258,
-          "end": 347
+          "start": 267,
+          "end": 356
         },
         "kind": "html-href",
         "linkText": "section 9 of RFC 2606",
-        "linkedAt": "2026-12-03T12:47:51.000Z",
-        "openTagEnd": 321
+        "linkedAt": "2026-12-03T23:19:15.000Z",
+        "openTagEnd": 330
       },
       {
         "url": "https://www.rfc-editor.org/",
@@ -232,30 +232,30 @@
         "line": 6,
         "col": 16,
         "byteRange": {
-          "start": 171,
-          "end": 198
+          "start": 176,
+          "end": 203
         },
         "nodeRange": {
-          "start": 170,
-          "end": 199
+          "start": 175,
+          "end": 204
         },
         "kind": "pkg-field",
         "linkText": "homepage",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       }
     ],
     "commits": {
-      "README.md:9": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "README.md:10": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "README.md:11": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "README.md:12": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "README.md:13": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "README.md:14": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "INSTALL.md:8": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "INSTALL.md:14": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "docs/reference.html:6": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "docs/reference.html:10": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc",
-      "package.json:6": "8cce01fd6efce9ff639a35f51c50b6a48e4bbbbc"
+      "README.md:9": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "README.md:10": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "README.md:11": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "README.md:12": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "README.md:13": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "README.md:14": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "INSTALL.md:8": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "INSTALL.md:14": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "docs/reference.html:6": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "docs/reference.html:10": "35ad875e170637ae5364e2826ccf8f26680a03ca",
+      "package.json:6": "35ad875e170637ae5364e2826ccf8f26680a03ca"
     },
     "targets": [
       {
@@ -263,77 +263,77 @@
         "url": "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md",
         "hostKey": "github.com",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://coolstuff.org/#",
         "url": "https://coolstuff.org/",
         "hostKey": "coolstuff.org",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://www.ibm.com/developerworks/library/gone-article/#",
         "url": "https://www.ibm.com/developerworks/library/gone-article/",
         "hostKey": "ibm.com",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://docs.docker.com/engine/installation/#",
         "url": "https://docs.docker.com/engine/installation/",
         "hostKey": "docker.com",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://www.rfc-editor.org/rfc/rfc2606.html#",
         "url": "https://www.rfc-editor.org/rfc/rfc2606.html",
         "hostKey": "rfc-editor.org",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://www.researchgate.net/#",
         "url": "https://www.researchgate.net/",
         "hostKey": "researchgate.net",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://sh.rustup.rs/#",
         "url": "https://sh.rustup.rs",
         "hostKey": "rustup.rs",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://github.com/nodejs/node.git#",
         "url": "https://github.com/nodejs/node.git",
         "hostKey": "github.com",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js#",
         "url": "https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js",
         "hostKey": "jsdelivr.net",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://www.rfc-editor.org/rfc/rfc2606.html#section-9",
         "url": "https://www.rfc-editor.org/rfc/rfc2606.html#section-9",
         "hostKey": "rfc-editor.org",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       },
       {
         "key": "https://www.rfc-editor.org/#",
         "url": "https://www.rfc-editor.org/",
         "hostKey": "rfc-editor.org",
         "tag": "",
-        "linkedAt": "2026-12-03T12:47:51.000Z"
+        "linkedAt": "2026-12-03T23:19:15.000Z"
       }
     ],
     "lock": "absent",
@@ -363,7 +363,7 @@
         "candidates": [],
         "reRegistrationSignal": false
       },
-      "checkedAt": "2026-12-03T14:25:19.114Z"
+      "checkedAt": "2026-12-04T03:25:01.618Z"
     },
     {
       "finding": {
@@ -382,137 +382,7 @@
         "candidates": [],
         "reRegistrationSignal": false
       },
-      "checkedAt": "2026-12-03T14:25:19.846Z"
-    },
-    {
-      "finding": {
-        "canonicalUrl": "https://coolstuff.org/",
-        "occurrences": [],
-        "verdict": "vampire",
-        "reasonCode": "parked",
-        "confidence": 0.9,
-        "unverified": false,
-        "evidence": {
-          "dnsResult": "resolved",
-          "httpStatus": 200,
-          "parkingNs": true,
-          "pageSignatureMatch": false,
-          "rdapRegistrationDate": "2003-07-23T14:40:07.495Z"
-        },
-        "fixes": [
-          {
-            "url": "",
-            "confidence": 0.9,
-            "source": "unlink",
-            "autoApply": true
-          }
-        ],
-        "candidates": [
-          {
-            "verdict": "vampire",
-            "reasonCode": "parked",
-            "confidence": 0.9
-          }
-        ],
-        "reRegistrationSignal": false
-      },
-      "checkedAt": "2026-12-03T14:25:20.254Z"
-    },
-    {
-      "finding": {
-        "canonicalUrl": "https://www.rfc-editor.org/rfc/rfc2606.html",
-        "occurrences": [],
-        "verdict": "alive",
-        "reasonCode": "ok",
-        "confidence": 1,
-        "unverified": false,
-        "evidence": {
-          "dnsResult": "resolved",
-          "httpStatus": 200,
-          "softProbeStatus": 404,
-          "parkingNs": false,
-          "pageSignatureMatch": false,
-          "seance": {
-            "snapshotTimestamp": "20261112032321",
-            "snapshotUrl": "https://web.archive.org/web/20261112032321id_/https://www.rfc-editor.org/rfc/rfc2606.html",
-            "drift": 0,
-            "liveText": "Network Working Group D. Eastlake Request for Comments: 2606 A. Panitz BCP: 32 June 1999 Category: Best Current Practice Reserved Top Level DNS Names Status of this Memo This document specifies an Internet Best Current Practices for the Internet Community, and requests discussion and suggestions for improvements. Distribution of this memo is unlimited. Copyright Notice Copyright (C) The Internet Society (1999). All Rights Reserved. Abstract To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like. In addition, a few second level domain names reserved for use as examples are documented. Table of Contents 1. Introduction............................................1 2. TLDs for Testing, & Documentation Examples..............2 3. Reserved Example Second Level Domain Names..............2 4. IANA Considerations.....................................3 5. Security Considerations.................................3 References.................................................3 Authors' Addresses.........................................4 Full Copyright Statement...................................5 1. Introduction The global Internet Domain Name System is documented in [RFC 1034, 1035, 1591] and numerous additional Requests for Comment. It defines a tree of names starting with root, \".\", immediately below which are top level domain names such as \".com\" and \".us\". Below top level domain names there are normally additional levels of names. Eastlake & Panitz Best Current Practice [Page 1] RFC 2606 Reserved Top Level DNS Names June 1999 2. TLDs for Testing, & Documentation Examples There is a need for top level domain (TLD) names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code, examples in documentation, DNS related experimentation, invalid DNS names, or other similar uses. For example, without guidance, a site might set up some local additional unused top level domains for testing of its local DNS code and configuration. Later, these TLDs might come into actual use on the global Internet. As a result, local attempts to reference the real data in these zones could be thwarted by the local test versions. Or test or example code might be written that accesses a TLD that is in use with the thought that the test code would only be run in a restricted testbed net or the example never actually run. Later, the test code could escape from the testbed or the example be actually coded and run on the Internet. Depending on the nature of the test or example, it might be best for it to be referencing a TLD permanently reserved for such purposes. To safely satisfy these needs, four domain names are reserved as listed and described below. .test .example .invalid .localhost \".test\" is recommended for use in testing of current or new DNS related code. \".example\" is recommended for use in documentation or as examples. \".invalid\" is intended for use in online construction of domain names that are sure to be invalid and which it is obvious at a glance are invalid. The \".localhost\" TLD has traditionally been statically defined in host DNS implementations as having an A record pointing to the loop back IP address and is reserved for such use. Any other use would conflict with widely deployed code which assumes this use. 3. Reserved Example Second Level Domain Names The Internet Assigned Numbers Authority (IANA) also currently has the following second level domain names reserved which can be used as examples. Eastlake & Panitz Best Current Practice [Page 2] RFC 2606 Reserved Top Level DNS Names June 1999 example.com example.net example.org 4. IANA Considerations IANA has agreed to the four top level domain name reservations specified in this document and will reserve them for the uses indicated. 5. Security Considerations Confusion and conflict can be caused by the use of a current or future top level domain name in experimentation or testing, as an example in documentation, to indicate invalid names, or as a synonym for the loop back address. Test and experimental software can escape and end up being run against the global operational DNS. Even examples used \"only\" in documentation can end up being coded and released or cause conflicts due to later real use and the possible acquisition of intellectual property rights in such \"example\" names. The reservation of several top level domain names for these purposes will minimize such confusion and conflict. References [RFC 1034] Mockapetris, P., \"Domain names - concepts and facilities\", STD 13, RFC 1034, November 1987. [RFC 1035] Mockapetris, P., \"Domain names - implementation and specification\", STD 13, RFC 1035, November 1987. [RFC 1591] Postel, J., \"Domain Name System Structure and Delegation\", RFC 1591, March 1994. Eastlake & Panitz Best Current Practice [Page 3] RFC 2606 Reserved Top Level DNS Names June 1999 Authors' Addresses Donald E. Eastlake 3rd IBM 65 Shindegan Hill Road, RR #1 Carmel, NY 10512 Phone: +1 914-276-1668(h) +1 914-784-7913(w) FAX: +1 914-784-3833(3) EMail: dee3@us.ibm.com Aliza R. Panitz 500 Stamford Dr. No. 310 Newark, DE 19711 USA Phone: +1 302-738-1554 EMail: buglady@fuschia.net Eastlake & Panitz Best Current Practice [Page 4] RFC 2606 Reserved Top Level DNS Names June 1999 Full Copyright Statement Copyright (C) The Internet Society (1999). All Rights Reserved. This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this paragraph are included on all such copies and derivative works. However, this document itself may not be modified in any way, such as by removing the copyright notice or references to the Internet Society or other Internet organizations, except as needed for the purpose of developing Internet standards in which case the procedures for copyrights defined in the Internet Standards process must be followed, or as required to translate it into languages other than English. The limited permissions granted above are perpetual and will not be revoked by the Internet Society or its successors or assigns. This document and the information contained herein is provided on an \"AS IS\" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. Acknowledgement Funding for the RFC Editor function is currently provided by the Internet Society. Eastlake & Panitz Best Current Practice [Page 5]",
-            "archiveText": "Network Working Group D. Eastlake Request for Comments: 2606 A. Panitz BCP: 32 June 1999 Category: Best Current Practice Reserved Top Level DNS Names Status of this Memo This document specifies an Internet Best Current Practices for the Internet Community, and requests discussion and suggestions for improvements. Distribution of this memo is unlimited. Copyright Notice Copyright (C) The Internet Society (1999). All Rights Reserved. Abstract To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like. In addition, a few second level domain names reserved for use as examples are documented. Table of Contents 1. Introduction............................................1 2. TLDs for Testing, & Documentation Examples..............2 3. Reserved Example Second Level Domain Names..............2 4. IANA Considerations.....................................3 5. Security Considerations.................................3 References.................................................3 Authors' Addresses.........................................4 Full Copyright Statement...................................5 1. Introduction The global Internet Domain Name System is documented in [RFC 1034, 1035, 1591] and numerous additional Requests for Comment. It defines a tree of names starting with root, \".\", immediately below which are top level domain names such as \".com\" and \".us\". Below top level domain names there are normally additional levels of names. Eastlake & Panitz Best Current Practice [Page 1] RFC 2606 Reserved Top Level DNS Names June 1999 2. TLDs for Testing, & Documentation Examples There is a need for top level domain (TLD) names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code, examples in documentation, DNS related experimentation, invalid DNS names, or other similar uses. For example, without guidance, a site might set up some local additional unused top level domains for testing of its local DNS code and configuration. Later, these TLDs might come into actual use on the global Internet. As a result, local attempts to reference the real data in these zones could be thwarted by the local test versions. Or test or example code might be written that accesses a TLD that is in use with the thought that the test code would only be run in a restricted testbed net or the example never actually run. Later, the test code could escape from the testbed or the example be actually coded and run on the Internet. Depending on the nature of the test or example, it might be best for it to be referencing a TLD permanently reserved for such purposes. To safely satisfy these needs, four domain names are reserved as listed and described below. .test .example .invalid .localhost \".test\" is recommended for use in testing of current or new DNS related code. \".example\" is recommended for use in documentation or as examples. \".invalid\" is intended for use in online construction of domain names that are sure to be invalid and which it is obvious at a glance are invalid. The \".localhost\" TLD has traditionally been statically defined in host DNS implementations as having an A record pointing to the loop back IP address and is reserved for such use. Any other use would conflict with widely deployed code which assumes this use. 3. Reserved Example Second Level Domain Names The Internet Assigned Numbers Authority (IANA) also currently has the following second level domain names reserved which can be used as examples. Eastlake & Panitz Best Current Practice [Page 2] RFC 2606 Reserved Top Level DNS Names June 1999 example.com example.net example.org 4. IANA Considerations IANA has agreed to the four top level domain name reservations specified in this document and will reserve them for the uses indicated. 5. Security Considerations Confusion and conflict can be caused by the use of a current or future top level domain name in experimentation or testing, as an example in documentation, to indicate invalid names, or as a synonym for the loop back address. Test and experimental software can escape and end up being run against the global operational DNS. Even examples used \"only\" in documentation can end up being coded and released or cause conflicts due to later real use and the possible acquisition of intellectual property rights in such \"example\" names. The reservation of several top level domain names for these purposes will minimize such confusion and conflict. References [RFC 1034] Mockapetris, P., \"Domain names - concepts and facilities\", STD 13, RFC 1034, November 1987. [RFC 1035] Mockapetris, P., \"Domain names - implementation and specification\", STD 13, RFC 1035, November 1987. [RFC 1591] Postel, J., \"Domain Name System Structure and Delegation\", RFC 1591, March 1994. Eastlake & Panitz Best Current Practice [Page 3] RFC 2606 Reserved Top Level DNS Names June 1999 Authors' Addresses Donald E. Eastlake 3rd IBM 65 Shindegan Hill Road, RR #1 Carmel, NY 10512 Phone: +1 914-276-1668(h) +1 914-784-7913(w) FAX: +1 914-784-3833(3) EMail: dee3@us.ibm.com Aliza R. Panitz 500 Stamford Dr. No. 310 Newark, DE 19711 USA Phone: +1 302-738-1554 EMail: buglady@fuschia.net Eastlake & Panitz Best Current Practice [Page 4] RFC 2606 Reserved Top Level DNS Names June 1999 Full Copyright Statement Copyright (C) The Internet Society (1999). All Rights Reserved. This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this paragraph are included on all such copies and derivative works. However, this document itself may not be modified in any way, such as by removing the copyright notice or references to the Internet Society or other Internet organizations, except as needed for the purpose of developing Internet standards in which case the procedures for copyrights defined in the Internet Standards process must be followed, or as required to translate it into languages other than English. The limited permissions granted above are perpetual and will not be revoked by the Internet Society or its successors or assigns. This document and the information contained herein is provided on an \"AS IS\" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. Acknowledgement Funding for the RFC Editor function is currently provided by the Internet Society. Eastlake & Panitz Best Current Practice [Page 5]",
-            "wordDiff": "===================================================================\n--- archive\n+++ live\n",
-            "liveTitle": null,
-            "archiveTitle": null
-          },
-          "rdapRegistrationDate": "1998-05-15T04:00:00.603Z"
-        },
-        "fixes": [],
-        "candidates": [],
-        "reRegistrationSignal": false
-      },
-      "checkedAt": "2026-12-03T14:25:20.263Z"
-    },
-    {
-      "finding": {
-        "canonicalUrl": "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md",
-        "occurrences": [],
-        "verdict": "ghost",
-        "reasonCode": "http-404",
-        "confidence": 1,
-        "unverified": false,
-        "evidence": {
-          "dnsResult": "resolved",
-          "httpStatus": 404,
-          "rdapRegistrationDate": "2007-10-09T18:20:50.000Z"
-        },
-        "fixes": [],
-        "candidates": [
-          {
-            "verdict": "ghost",
-            "reasonCode": "http-404",
-            "confidence": 1
-          }
-        ],
-        "reRegistrationSignal": false
-      },
-      "checkedAt": "2026-12-03T14:25:20.458Z"
-    },
-    {
-      "finding": {
-        "canonicalUrl": "https://www.ibm.com/developerworks/library/gone-article/",
-        "occurrences": [],
-        "verdict": "zombie",
-        "reasonCode": "redirect-to-root",
-        "confidence": 0.75,
-        "unverified": false,
-        "evidence": {
-          "dnsResult": "resolved",
-          "redirectChain": [
-            {
-              "url": "https://www.ibm.com/developerworks/library/gone-article/",
-              "status": 301
-            }
-          ],
-          "finalUrl": "https://developer.ibm.com/",
-          "httpStatus": 200,
-          "parkingNs": false,
-          "pageSignatureMatch": false,
-          "rdapRegistrationDate": "1986-03-19T05:00:00.000Z"
-        },
-        "fixes": [],
-        "candidates": [
-          {
-            "verdict": "zombie",
-            "reasonCode": "redirect-to-root",
-            "confidence": 0.75
-          },
-          {
-            "verdict": "wanderer",
-            "reasonCode": "permanent-redirect",
-            "confidence": 0.9
-          }
-        ],
-        "reRegistrationSignal": false
-      },
-      "checkedAt": "2026-12-03T14:25:20.461Z"
+      "checkedAt": "2026-12-04T03:25:01.892Z"
     },
     {
       "finding": {
@@ -533,7 +403,7 @@
         "candidates": [],
         "reRegistrationSignal": false
       },
-      "checkedAt": "2026-12-03T14:25:20.623Z"
+      "checkedAt": "2026-12-04T03:25:02.162Z"
     },
     {
       "finding": {
@@ -579,7 +449,105 @@
         ],
         "reRegistrationSignal": false
       },
-      "checkedAt": "2026-12-03T14:25:20.630Z"
+      "checkedAt": "2026-12-04T03:25:02.200Z"
+    },
+    {
+      "finding": {
+        "canonicalUrl": "https://coolstuff.org/",
+        "occurrences": [],
+        "verdict": "vampire",
+        "reasonCode": "parked",
+        "confidence": 0.9,
+        "unverified": false,
+        "evidence": {
+          "dnsResult": "resolved",
+          "httpStatus": 200,
+          "parkingNs": true,
+          "pageSignatureMatch": true,
+          "rdapRegistrationDate": "2003-07-23T14:40:07.495Z"
+        },
+        "fixes": [
+          {
+            "url": "",
+            "confidence": 0.9,
+            "source": "unlink",
+            "autoApply": true
+          }
+        ],
+        "candidates": [
+          {
+            "verdict": "vampire",
+            "reasonCode": "parked",
+            "confidence": 0.9
+          }
+        ],
+        "reRegistrationSignal": false
+      },
+      "checkedAt": "2026-12-04T03:25:02.527Z"
+    },
+    {
+      "finding": {
+        "canonicalUrl": "https://www.ibm.com/developerworks/library/gone-article/",
+        "occurrences": [],
+        "verdict": "zombie",
+        "reasonCode": "redirect-to-root",
+        "confidence": 0.75,
+        "unverified": false,
+        "evidence": {
+          "dnsResult": "resolved",
+          "redirectChain": [
+            {
+              "url": "https://www.ibm.com/developerworks/library/gone-article/",
+              "status": 301
+            }
+          ],
+          "finalUrl": "https://developer.ibm.com/",
+          "httpStatus": 200,
+          "parkingNs": false,
+          "pageSignatureMatch": false,
+          "rdapRegistrationDate": "1986-03-19T05:00:00.000Z"
+        },
+        "fixes": [],
+        "candidates": [
+          {
+            "verdict": "zombie",
+            "reasonCode": "redirect-to-root",
+            "confidence": 0.75
+          },
+          {
+            "verdict": "wanderer",
+            "reasonCode": "permanent-redirect",
+            "confidence": 0.9
+          }
+        ],
+        "reRegistrationSignal": false
+      },
+      "checkedAt": "2026-12-04T03:25:02.535Z"
+    },
+    {
+      "finding": {
+        "canonicalUrl": "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md",
+        "occurrences": [],
+        "verdict": "ghost",
+        "reasonCode": "http-404",
+        "confidence": 1,
+        "unverified": false,
+        "evidence": {
+          "dnsResult": "resolved",
+          "httpStatus": 404,
+          "rdapRegistrationDate": "2007-10-09T18:20:50.000Z"
+        },
+        "fixes": [],
+        "candidates": [
+          {
+            "verdict": "ghost",
+            "reasonCode": "http-404",
+            "confidence": 1
+          }
+        ],
+        "reRegistrationSignal": false
+      },
+      "checkedAt": "2026-12-04T03:25:02.612Z"
     },
     {
       "finding": {
@@ -621,7 +589,39 @@
         ],
         "reRegistrationSignal": false
       },
-      "checkedAt": "2026-12-03T14:25:20.690Z"
+      "checkedAt": "2026-12-04T03:25:02.886Z"
+    },
+    {
+      "finding": {
+        "canonicalUrl": "https://www.rfc-editor.org/rfc/rfc2606.html",
+        "occurrences": [],
+        "verdict": "alive",
+        "reasonCode": "ok",
+        "confidence": 1,
+        "unverified": false,
+        "evidence": {
+          "dnsResult": "resolved",
+          "httpStatus": 200,
+          "softProbeStatus": 404,
+          "parkingNs": false,
+          "pageSignatureMatch": false,
+          "seance": {
+            "snapshotTimestamp": "20261112032321",
+            "snapshotUrl": "https://web.archive.org/web/20261112032321id_/https://www.rfc-editor.org/rfc/rfc2606.html",
+            "drift": 0,
+            "liveText": "Network Working Group D. Eastlake Request for Comments: 2606 A. Panitz BCP: 32 June 1999 Category: Best Current Practice Reserved Top Level DNS Names Status of this Memo This document specifies an Internet Best Current Practices for the Internet Community, and requests discussion and suggestions for improvements. Distribution of this memo is unlimited. Copyright Notice Copyright (C) The Internet Society (1999). All Rights Reserved. Abstract To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like. In addition, a few second level domain names reserved for use as examples are documented. Table of Contents 1. Introduction............................................1 2. TLDs for Testing, & Documentation Examples..............2 3. Reserved Example Second Level Domain Names..............2 4. IANA Considerations.....................................3 5. Security Considerations.................................3 References.................................................3 Authors' Addresses.........................................4 Full Copyright Statement...................................5 1. Introduction The global Internet Domain Name System is documented in [RFC 1034, 1035, 1591] and numerous additional Requests for Comment. It defines a tree of names starting with root, \".\", immediately below which are top level domain names such as \".com\" and \".us\". Below top level domain names there are normally additional levels of names. Eastlake & Panitz Best Current Practice [Page 1] RFC 2606 Reserved Top Level DNS Names June 1999 2. TLDs for Testing, & Documentation Examples There is a need for top level domain (TLD) names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code, examples in documentation, DNS related experimentation, invalid DNS names, or other similar uses. For example, without guidance, a site might set up some local additional unused top level domains for testing of its local DNS code and configuration. Later, these TLDs might come into actual use on the global Internet. As a result, local attempts to reference the real data in these zones could be thwarted by the local test versions. Or test or example code might be written that accesses a TLD that is in use with the thought that the test code would only be run in a restricted testbed net or the example never actually run. Later, the test code could escape from the testbed or the example be actually coded and run on the Internet. Depending on the nature of the test or example, it might be best for it to be referencing a TLD permanently reserved for such purposes. To safely satisfy these needs, four domain names are reserved as listed and described below. .test .example .invalid .localhost \".test\" is recommended for use in testing of current or new DNS related code. \".example\" is recommended for use in documentation or as examples. \".invalid\" is intended for use in online construction of domain names that are sure to be invalid and which it is obvious at a glance are invalid. The \".localhost\" TLD has traditionally been statically defined in host DNS implementations as having an A record pointing to the loop back IP address and is reserved for such use. Any other use would conflict with widely deployed code which assumes this use. 3. Reserved Example Second Level Domain Names The Internet Assigned Numbers Authority (IANA) also currently has the following second level domain names reserved which can be used as examples. Eastlake & Panitz Best Current Practice [Page 2] RFC 2606 Reserved Top Level DNS Names June 1999 example.com example.net example.org 4. IANA Considerations IANA has agreed to the four top level domain name reservations specified in this document and will reserve them for the uses indicated. 5. Security Considerations Confusion and conflict can be caused by the use of a current or future top level domain name in experimentation or testing, as an example in documentation, to indicate invalid names, or as a synonym for the loop back address. Test and experimental software can escape and end up being run against the global operational DNS. Even examples used \"only\" in documentation can end up being coded and released or cause conflicts due to later real use and the possible acquisition of intellectual property rights in such \"example\" names. The reservation of several top level domain names for these purposes will minimize such confusion and conflict. References [RFC 1034] Mockapetris, P., \"Domain names - concepts and facilities\", STD 13, RFC 1034, November 1987. [RFC 1035] Mockapetris, P., \"Domain names - implementation and specification\", STD 13, RFC 1035, November 1987. [RFC 1591] Postel, J., \"Domain Name System Structure and Delegation\", RFC 1591, March 1994. Eastlake & Panitz Best Current Practice [Page 3] RFC 2606 Reserved Top Level DNS Names June 1999 Authors' Addresses Donald E. Eastlake 3rd IBM 65 Shindegan Hill Road, RR #1 Carmel, NY 10512 Phone: +1 914-276-1668(h) +1 914-784-7913(w) FAX: +1 914-784-3833(3) EMail: dee3@us.ibm.com Aliza R. Panitz 500 Stamford Dr. No. 310 Newark, DE 19711 USA Phone: +1 302-738-1554 EMail: buglady@fuschia.net Eastlake & Panitz Best Current Practice [Page 4] RFC 2606 Reserved Top Level DNS Names June 1999 Full Copyright Statement Copyright (C) The Internet Society (1999). All Rights Reserved. This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this paragraph are included on all such copies and derivative works. However, this document itself may not be modified in any way, such as by removing the copyright notice or references to the Internet Society or other Internet organizations, except as needed for the purpose of developing Internet standards in which case the procedures for copyrights defined in the Internet Standards process must be followed, or as required to translate it into languages other than English. The limited permissions granted above are perpetual and will not be revoked by the Internet Society or its successors or assigns. This document and the information contained herein is provided on an \"AS IS\" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. Acknowledgement Funding for the RFC Editor function is currently provided by the Internet Society. Eastlake & Panitz Best Current Practice [Page 5]",
+            "archiveText": "Network Working Group D. Eastlake Request for Comments: 2606 A. Panitz BCP: 32 June 1999 Category: Best Current Practice Reserved Top Level DNS Names Status of this Memo This document specifies an Internet Best Current Practices for the Internet Community, and requests discussion and suggestions for improvements. Distribution of this memo is unlimited. Copyright Notice Copyright (C) The Internet Society (1999). All Rights Reserved. Abstract To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like. In addition, a few second level domain names reserved for use as examples are documented. Table of Contents 1. Introduction............................................1 2. TLDs for Testing, & Documentation Examples..............2 3. Reserved Example Second Level Domain Names..............2 4. IANA Considerations.....................................3 5. Security Considerations.................................3 References.................................................3 Authors' Addresses.........................................4 Full Copyright Statement...................................5 1. Introduction The global Internet Domain Name System is documented in [RFC 1034, 1035, 1591] and numerous additional Requests for Comment. It defines a tree of names starting with root, \".\", immediately below which are top level domain names such as \".com\" and \".us\". Below top level domain names there are normally additional levels of names. Eastlake & Panitz Best Current Practice [Page 1] RFC 2606 Reserved Top Level DNS Names June 1999 2. TLDs for Testing, & Documentation Examples There is a need for top level domain (TLD) names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code, examples in documentation, DNS related experimentation, invalid DNS names, or other similar uses. For example, without guidance, a site might set up some local additional unused top level domains for testing of its local DNS code and configuration. Later, these TLDs might come into actual use on the global Internet. As a result, local attempts to reference the real data in these zones could be thwarted by the local test versions. Or test or example code might be written that accesses a TLD that is in use with the thought that the test code would only be run in a restricted testbed net or the example never actually run. Later, the test code could escape from the testbed or the example be actually coded and run on the Internet. Depending on the nature of the test or example, it might be best for it to be referencing a TLD permanently reserved for such purposes. To safely satisfy these needs, four domain names are reserved as listed and described below. .test .example .invalid .localhost \".test\" is recommended for use in testing of current or new DNS related code. \".example\" is recommended for use in documentation or as examples. \".invalid\" is intended for use in online construction of domain names that are sure to be invalid and which it is obvious at a glance are invalid. The \".localhost\" TLD has traditionally been statically defined in host DNS implementations as having an A record pointing to the loop back IP address and is reserved for such use. Any other use would conflict with widely deployed code which assumes this use. 3. Reserved Example Second Level Domain Names The Internet Assigned Numbers Authority (IANA) also currently has the following second level domain names reserved which can be used as examples. Eastlake & Panitz Best Current Practice [Page 2] RFC 2606 Reserved Top Level DNS Names June 1999 example.com example.net example.org 4. IANA Considerations IANA has agreed to the four top level domain name reservations specified in this document and will reserve them for the uses indicated. 5. Security Considerations Confusion and conflict can be caused by the use of a current or future top level domain name in experimentation or testing, as an example in documentation, to indicate invalid names, or as a synonym for the loop back address. Test and experimental software can escape and end up being run against the global operational DNS. Even examples used \"only\" in documentation can end up being coded and released or cause conflicts due to later real use and the possible acquisition of intellectual property rights in such \"example\" names. The reservation of several top level domain names for these purposes will minimize such confusion and conflict. References [RFC 1034] Mockapetris, P., \"Domain names - concepts and facilities\", STD 13, RFC 1034, November 1987. [RFC 1035] Mockapetris, P., \"Domain names - implementation and specification\", STD 13, RFC 1035, November 1987. [RFC 1591] Postel, J., \"Domain Name System Structure and Delegation\", RFC 1591, March 1994. Eastlake & Panitz Best Current Practice [Page 3] RFC 2606 Reserved Top Level DNS Names June 1999 Authors' Addresses Donald E. Eastlake 3rd IBM 65 Shindegan Hill Road, RR #1 Carmel, NY 10512 Phone: +1 914-276-1668(h) +1 914-784-7913(w) FAX: +1 914-784-3833(3) EMail: dee3@us.ibm.com Aliza R. Panitz 500 Stamford Dr. No. 310 Newark, DE 19711 USA Phone: +1 302-738-1554 EMail: buglady@fuschia.net Eastlake & Panitz Best Current Practice [Page 4] RFC 2606 Reserved Top Level DNS Names June 1999 Full Copyright Statement Copyright (C) The Internet Society (1999). All Rights Reserved. This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this paragraph are included on all such copies and derivative works. However, this document itself may not be modified in any way, such as by removing the copyright notice or references to the Internet Society or other Internet organizations, except as needed for the purpose of developing Internet standards in which case the procedures for copyrights defined in the Internet Standards process must be followed, or as required to translate it into languages other than English. The limited permissions granted above are perpetual and will not be revoked by the Internet Society or its successors or assigns. This document and the information contained herein is provided on an \"AS IS\" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. Acknowledgement Funding for the RFC Editor function is currently provided by the Internet Society. Eastlake & Panitz Best Current Practice [Page 5]",
+            "wordDiff": "===================================================================\n--- archive\n+++ live\n",
+            "liveTitle": null,
+            "archiveTitle": null
+          },
+          "rdapRegistrationDate": "1998-05-15T04:00:00.603Z"
+        },
+        "fixes": [],
+        "candidates": [],
+        "reRegistrationSignal": false
+      },
+      "checkedAt": "2026-12-04T03:25:03.190Z"
     },
     {
       "finding": {
@@ -650,7 +650,7 @@
         "candidates": [],
         "reRegistrationSignal": false
       },
-      "checkedAt": "2026-12-03T14:25:21.967Z"
+      "checkedAt": "2026-12-04T03:25:03.419Z"
     },
     {
       "finding": {
@@ -674,7 +674,7 @@
         ],
         "reRegistrationSignal": false
       },
-      "checkedAt": "2026-12-03T14:25:22.166Z"
+      "checkedAt": "2026-12-04T03:25:04.665Z"
     }
   ],
   "recalls": {
@@ -682,11 +682,7 @@
       "key": "https://sh.rustup.rs/#",
       "want": "both",
       "archive": {
-        "status": "ok",
-        "newest": {
-          "timestamp": "20261202051137",
-          "status": 200
-        }
+        "status": "unavailable"
       },
       "seance": {
         "ran": false
@@ -696,10 +692,44 @@
       "key": "https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js#",
       "want": "both",
       "archive": {
-        "status": "ok"
+        "status": "unavailable"
       },
       "seance": {
         "ran": false
+      }
+    },
+    "https://www.rfc-editor.org/#": {
+      "key": "https://www.rfc-editor.org/#",
+      "want": "both",
+      "archive": {
+        "status": "ok",
+        "newest": {
+          "timestamp": "20261203101503",
+          "status": 200
+        }
+      },
+      "seance": {
+        "ran": false
+      }
+    },
+    "https://www.rfc-editor.org/rfc/rfc2606.html#section-9": {
+      "key": "https://www.rfc-editor.org/rfc/rfc2606.html#section-9",
+      "want": "both",
+      "archive": {
+        "status": "ok"
+      },
+      "seance": {
+        "ran": true,
+        "evidence": {
+          "snapshotTimestamp": "20261112032321",
+          "snapshotUrl": "https://web.archive.org/web/20261112032321id_/https://www.rfc-editor.org/rfc/rfc2606.html",
+          "drift": 0,
+          "liveText": "Network Working Group D. Eastlake Request for Comments: 2606 A. Panitz BCP: 32 June 1999 Category: Best Current Practice Reserved Top Level DNS Names Status of this Memo This document specifies an Internet Best Current Practices for the Internet Community, and requests discussion and suggestions for improvements. Distribution of this memo is unlimited. Copyright Notice Copyright (C) The Internet Society (1999). All Rights Reserved. Abstract To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like. In addition, a few second level domain names reserved for use as examples are documented. Table of Contents 1. Introduction............................................1 2. TLDs for Testing, & Documentation Examples..............2 3. Reserved Example Second Level Domain Names..............2 4. IANA Considerations.....................................3 5. Security Considerations.................................3 References.................................................3 Authors' Addresses.........................................4 Full Copyright Statement...................................5 1. Introduction The global Internet Domain Name System is documented in [RFC 1034, 1035, 1591] and numerous additional Requests for Comment. It defines a tree of names starting with root, \".\", immediately below which are top level domain names such as \".com\" and \".us\". Below top level domain names there are normally additional levels of names. Eastlake & Panitz Best Current Practice [Page 1] RFC 2606 Reserved Top Level DNS Names June 1999 2. TLDs for Testing, & Documentation Examples There is a need for top level domain (TLD) names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code, examples in documentation, DNS related experimentation, invalid DNS names, or other similar uses. For example, without guidance, a site might set up some local additional unused top level domains for testing of its local DNS code and configuration. Later, these TLDs might come into actual use on the global Internet. As a result, local attempts to reference the real data in these zones could be thwarted by the local test versions. Or test or example code might be written that accesses a TLD that is in use with the thought that the test code would only be run in a restricted testbed net or the example never actually run. Later, the test code could escape from the testbed or the example be actually coded and run on the Internet. Depending on the nature of the test or example, it might be best for it to be referencing a TLD permanently reserved for such purposes. To safely satisfy these needs, four domain names are reserved as listed and described below. .test .example .invalid .localhost \".test\" is recommended for use in testing of current or new DNS related code. \".example\" is recommended for use in documentation or as examples. \".invalid\" is intended for use in online construction of domain names that are sure to be invalid and which it is obvious at a glance are invalid. The \".localhost\" TLD has traditionally been statically defined in host DNS implementations as having an A record pointing to the loop back IP address and is reserved for such use. Any other use would conflict with widely deployed code which assumes this use. 3. Reserved Example Second Level Domain Names The Internet Assigned Numbers Authority (IANA) also currently has the following second level domain names reserved which can be used as examples. Eastlake & Panitz Best Current Practice [Page 2] RFC 2606 Reserved Top Level DNS Names June 1999 example.com example.net example.org 4. IANA Considerations IANA has agreed to the four top level domain name reservations specified in this document and will reserve them for the uses indicated. 5. Security Considerations Confusion and conflict can be caused by the use of a current or future top level domain name in experimentation or testing, as an example in documentation, to indicate invalid names, or as a synonym for the loop back address. Test and experimental software can escape and end up being run against the global operational DNS. Even examples used \"only\" in documentation can end up being coded and released or cause conflicts due to later real use and the possible acquisition of intellectual property rights in such \"example\" names. The reservation of several top level domain names for these purposes will minimize such confusion and conflict. References [RFC 1034] Mockapetris, P., \"Domain names - concepts and facilities\", STD 13, RFC 1034, November 1987. [RFC 1035] Mockapetris, P., \"Domain names - implementation and specification\", STD 13, RFC 1035, November 1987. [RFC 1591] Postel, J., \"Domain Name System Structure and Delegation\", RFC 1591, March 1994. Eastlake & Panitz Best Current Practice [Page 3] RFC 2606 Reserved Top Level DNS Names June 1999 Authors' Addresses Donald E. Eastlake 3rd IBM 65 Shindegan Hill Road, RR #1 Carmel, NY 10512 Phone: +1 914-276-1668(h) +1 914-784-7913(w) FAX: +1 914-784-3833(3) EMail: dee3@us.ibm.com Aliza R. Panitz 500 Stamford Dr. No. 310 Newark, DE 19711 USA Phone: +1 302-738-1554 EMail: buglady@fuschia.net Eastlake & Panitz Best Current Practice [Page 4] RFC 2606 Reserved Top Level DNS Names June 1999 Full Copyright Statement Copyright (C) The Internet Society (1999). All Rights Reserved. This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this paragraph are included on all such copies and derivative works. However, this document itself may not be modified in any way, such as by removing the copyright notice or references to the Internet Society or other Internet organizations, except as needed for the purpose of developing Internet standards in which case the procedures for copyrights defined in the Internet Standards process must be followed, or as required to translate it into languages other than English. The limited permissions granted above are perpetual and will not be revoked by the Internet Society or its successors or assigns. This document and the information contained herein is provided on an \"AS IS\" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. Acknowledgement Funding for the RFC Editor function is currently provided by the Internet Society. Eastlake & Panitz Best Current Practice [Page 5]",
+          "archiveText": "Network Working Group D. Eastlake Request for Comments: 2606 A. Panitz BCP: 32 June 1999 Category: Best Current Practice Reserved Top Level DNS Names Status of this Memo This document specifies an Internet Best Current Practices for the Internet Community, and requests discussion and suggestions for improvements. Distribution of this memo is unlimited. Copyright Notice Copyright (C) The Internet Society (1999). All Rights Reserved. Abstract To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like. In addition, a few second level domain names reserved for use as examples are documented. Table of Contents 1. Introduction............................................1 2. TLDs for Testing, & Documentation Examples..............2 3. Reserved Example Second Level Domain Names..............2 4. IANA Considerations.....................................3 5. Security Considerations.................................3 References.................................................3 Authors' Addresses.........................................4 Full Copyright Statement...................................5 1. Introduction The global Internet Domain Name System is documented in [RFC 1034, 1035, 1591] and numerous additional Requests for Comment. It defines a tree of names starting with root, \".\", immediately below which are top level domain names such as \".com\" and \".us\". Below top level domain names there are normally additional levels of names. Eastlake & Panitz Best Current Practice [Page 1] RFC 2606 Reserved Top Level DNS Names June 1999 2. TLDs for Testing, & Documentation Examples There is a need for top level domain (TLD) names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code, examples in documentation, DNS related experimentation, invalid DNS names, or other similar uses. For example, without guidance, a site might set up some local additional unused top level domains for testing of its local DNS code and configuration. Later, these TLDs might come into actual use on the global Internet. As a result, local attempts to reference the real data in these zones could be thwarted by the local test versions. Or test or example code might be written that accesses a TLD that is in use with the thought that the test code would only be run in a restricted testbed net or the example never actually run. Later, the test code could escape from the testbed or the example be actually coded and run on the Internet. Depending on the nature of the test or example, it might be best for it to be referencing a TLD permanently reserved for such purposes. To safely satisfy these needs, four domain names are reserved as listed and described below. .test .example .invalid .localhost \".test\" is recommended for use in testing of current or new DNS related code. \".example\" is recommended for use in documentation or as examples. \".invalid\" is intended for use in online construction of domain names that are sure to be invalid and which it is obvious at a glance are invalid. The \".localhost\" TLD has traditionally been statically defined in host DNS implementations as having an A record pointing to the loop back IP address and is reserved for such use. Any other use would conflict with widely deployed code which assumes this use. 3. Reserved Example Second Level Domain Names The Internet Assigned Numbers Authority (IANA) also currently has the following second level domain names reserved which can be used as examples. Eastlake & Panitz Best Current Practice [Page 2] RFC 2606 Reserved Top Level DNS Names June 1999 example.com example.net example.org 4. IANA Considerations IANA has agreed to the four top level domain name reservations specified in this document and will reserve them for the uses indicated. 5. Security Considerations Confusion and conflict can be caused by the use of a current or future top level domain name in experimentation or testing, as an example in documentation, to indicate invalid names, or as a synonym for the loop back address. Test and experimental software can escape and end up being run against the global operational DNS. Even examples used \"only\" in documentation can end up being coded and released or cause conflicts due to later real use and the possible acquisition of intellectual property rights in such \"example\" names. The reservation of several top level domain names for these purposes will minimize such confusion and conflict. References [RFC 1034] Mockapetris, P., \"Domain names - concepts and facilities\", STD 13, RFC 1034, November 1987. [RFC 1035] Mockapetris, P., \"Domain names - implementation and specification\", STD 13, RFC 1035, November 1987. [RFC 1591] Postel, J., \"Domain Name System Structure and Delegation\", RFC 1591, March 1994. Eastlake & Panitz Best Current Practice [Page 3] RFC 2606 Reserved Top Level DNS Names June 1999 Authors' Addresses Donald E. Eastlake 3rd IBM 65 Shindegan Hill Road, RR #1 Carmel, NY 10512 Phone: +1 914-276-1668(h) +1 914-784-7913(w) FAX: +1 914-784-3833(3) EMail: dee3@us.ibm.com Aliza R. Panitz 500 Stamford Dr. No. 310 Newark, DE 19711 USA Phone: +1 302-738-1554 EMail: buglady@fuschia.net Eastlake & Panitz Best Current Practice [Page 4] RFC 2606 Reserved Top Level DNS Names June 1999 Full Copyright Statement Copyright (C) The Internet Society (1999). All Rights Reserved. This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this paragraph are included on all such copies and derivative works. However, this document itself may not be modified in any way, such as by removing the copyright notice or references to the Internet Society or other Internet organizations, except as needed for the purpose of developing Internet standards in which case the procedures for copyrights defined in the Internet Standards process must be followed, or as required to translate it into languages other than English. The limited permissions granted above are perpetual and will not be revoked by the Internet Society or its successors or assigns. This document and the information contained herein is provided on an \"AS IS\" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. Acknowledgement Funding for the RFC Editor function is currently provided by the Internet Society. Eastlake & Panitz Best Current Practice [Page 5]",
+          "wordDiff": "===================================================================\n--- archive\n+++ live\n",
+          "liveTitle": null,
+          "archiveTitle": null
+        }
       }
     },
     "https://coolstuff.org/#": {
@@ -710,6 +740,40 @@
         "newest": {
           "timestamp": "20251127080203",
           "status": 200
+        }
+      },
+      "seance": {
+        "ran": false
+      }
+    },
+    "https://www.ibm.com/developerworks/library/gone-article/#": {
+      "key": "https://www.ibm.com/developerworks/library/gone-article/#",
+      "want": "both",
+      "archive": {
+        "status": "ok"
+      },
+      "seance": {
+        "ran": false
+      }
+    },
+    "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md#": {
+      "key": "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md#",
+      "want": "then",
+      "archive": {
+        "status": "ok"
+      },
+      "then": {
+        "ran": false
+      }
+    },
+    "https://docs.docker.com/engine/installation/#": {
+      "key": "https://docs.docker.com/engine/installation/#",
+      "want": "both",
+      "archive": {
+        "status": "ok",
+        "newest": {
+          "timestamp": "20261122000347",
+          "status": 301
         }
       },
       "seance": {
@@ -736,75 +800,11 @@
         }
       }
     },
-    "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md#": {
-      "key": "https://github.com/nodejs/node/blob/main/doc/this-page-was-never-here.md#",
-      "want": "then",
-      "archive": {
-        "status": "ok"
-      },
-      "then": {
-        "ran": false
-      }
-    },
-    "https://www.ibm.com/developerworks/library/gone-article/#": {
-      "key": "https://www.ibm.com/developerworks/library/gone-article/#",
-      "want": "both",
-      "archive": {
-        "status": "ok"
-      },
-      "seance": {
-        "ran": false
-      }
-    },
-    "https://www.rfc-editor.org/#": {
-      "key": "https://www.rfc-editor.org/#",
-      "want": "both",
-      "archive": {
-        "status": "unavailable"
-      },
-      "seance": {
-        "ran": false
-      }
-    },
-    "https://www.rfc-editor.org/rfc/rfc2606.html#section-9": {
-      "key": "https://www.rfc-editor.org/rfc/rfc2606.html#section-9",
-      "want": "both",
-      "archive": {
-        "status": "ok"
-      },
-      "seance": {
-        "ran": true,
-        "evidence": {
-          "snapshotTimestamp": "20261112032321",
-          "snapshotUrl": "https://web.archive.org/web/20261112032321id_/https://www.rfc-editor.org/rfc/rfc2606.html",
-          "drift": 0,
-          "liveText": "Network Working Group D. Eastlake Request for Comments: 2606 A. Panitz BCP: 32 June 1999 Category: Best Current Practice Reserved Top Level DNS Names Status of this Memo This document specifies an Internet Best Current Practices for the Internet Community, and requests discussion and suggestions for improvements. Distribution of this memo is unlimited. Copyright Notice Copyright (C) The Internet Society (1999). All Rights Reserved. Abstract To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like. In addition, a few second level domain names reserved for use as examples are documented. Table of Contents 1. Introduction............................................1 2. TLDs for Testing, & Documentation Examples..............2 3. Reserved Example Second Level Domain Names..............2 4. IANA Considerations.....................................3 5. Security Considerations.................................3 References.................................................3 Authors' Addresses.........................................4 Full Copyright Statement...................................5 1. Introduction The global Internet Domain Name System is documented in [RFC 1034, 1035, 1591] and numerous additional Requests for Comment. It defines a tree of names starting with root, \".\", immediately below which are top level domain names such as \".com\" and \".us\". Below top level domain names there are normally additional levels of names. Eastlake & Panitz Best Current Practice [Page 1] RFC 2606 Reserved Top Level DNS Names June 1999 2. TLDs for Testing, & Documentation Examples There is a need for top level domain (TLD) names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code, examples in documentation, DNS related experimentation, invalid DNS names, or other similar uses. For example, without guidance, a site might set up some local additional unused top level domains for testing of its local DNS code and configuration. Later, these TLDs might come into actual use on the global Internet. As a result, local attempts to reference the real data in these zones could be thwarted by the local test versions. Or test or example code might be written that accesses a TLD that is in use with the thought that the test code would only be run in a restricted testbed net or the example never actually run. Later, the test code could escape from the testbed or the example be actually coded and run on the Internet. Depending on the nature of the test or example, it might be best for it to be referencing a TLD permanently reserved for such purposes. To safely satisfy these needs, four domain names are reserved as listed and described below. .test .example .invalid .localhost \".test\" is recommended for use in testing of current or new DNS related code. \".example\" is recommended for use in documentation or as examples. \".invalid\" is intended for use in online construction of domain names that are sure to be invalid and which it is obvious at a glance are invalid. The \".localhost\" TLD has traditionally been statically defined in host DNS implementations as having an A record pointing to the loop back IP address and is reserved for such use. Any other use would conflict with widely deployed code which assumes this use. 3. Reserved Example Second Level Domain Names The Internet Assigned Numbers Authority (IANA) also currently has the following second level domain names reserved which can be used as examples. Eastlake & Panitz Best Current Practice [Page 2] RFC 2606 Reserved Top Level DNS Names June 1999 example.com example.net example.org 4. IANA Considerations IANA has agreed to the four top level domain name reservations specified in this document and will reserve them for the uses indicated. 5. Security Considerations Confusion and conflict can be caused by the use of a current or future top level domain name in experimentation or testing, as an example in documentation, to indicate invalid names, or as a synonym for the loop back address. Test and experimental software can escape and end up being run against the global operational DNS. Even examples used \"only\" in documentation can end up being coded and released or cause conflicts due to later real use and the possible acquisition of intellectual property rights in such \"example\" names. The reservation of several top level domain names for these purposes will minimize such confusion and conflict. References [RFC 1034] Mockapetris, P., \"Domain names - concepts and facilities\", STD 13, RFC 1034, November 1987. [RFC 1035] Mockapetris, P., \"Domain names - implementation and specification\", STD 13, RFC 1035, November 1987. [RFC 1591] Postel, J., \"Domain Name System Structure and Delegation\", RFC 1591, March 1994. Eastlake & Panitz Best Current Practice [Page 3] RFC 2606 Reserved Top Level DNS Names June 1999 Authors' Addresses Donald E. Eastlake 3rd IBM 65 Shindegan Hill Road, RR #1 Carmel, NY 10512 Phone: +1 914-276-1668(h) +1 914-784-7913(w) FAX: +1 914-784-3833(3) EMail: dee3@us.ibm.com Aliza R. Panitz 500 Stamford Dr. No. 310 Newark, DE 19711 USA Phone: +1 302-738-1554 EMail: buglady@fuschia.net Eastlake & Panitz Best Current Practice [Page 4] RFC 2606 Reserved Top Level DNS Names June 1999 Full Copyright Statement Copyright (C) The Internet Society (1999). All Rights Reserved. This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this paragraph are included on all such copies and derivative works. However, this document itself may not be modified in any way, such as by removing the copyright notice or references to the Internet Society or other Internet organizations, except as needed for the purpose of developing Internet standards in which case the procedures for copyrights defined in the Internet Standards process must be followed, or as required to translate it into languages other than English. The limited permissions granted above are perpetual and will not be revoked by the Internet Society or its successors or assigns. This document and the information contained herein is provided on an \"AS IS\" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. Acknowledgement Funding for the RFC Editor function is currently provided by the Internet Society. Eastlake & Panitz Best Current Practice [Page 5]",
-          "archiveText": "Network Working Group D. Eastlake Request for Comments: 2606 A. Panitz BCP: 32 June 1999 Category: Best Current Practice Reserved Top Level DNS Names Status of this Memo This document specifies an Internet Best Current Practices for the Internet Community, and requests discussion and suggestions for improvements. Distribution of this memo is unlimited. Copyright Notice Copyright (C) The Internet Society (1999). All Rights Reserved. Abstract To reduce the likelihood of conflict and confusion, a few top level domain names are reserved for use in private testing, as examples in documentation, and the like. In addition, a few second level domain names reserved for use as examples are documented. Table of Contents 1. Introduction............................................1 2. TLDs for Testing, & Documentation Examples..............2 3. Reserved Example Second Level Domain Names..............2 4. IANA Considerations.....................................3 5. Security Considerations.................................3 References.................................................3 Authors' Addresses.........................................4 Full Copyright Statement...................................5 1. Introduction The global Internet Domain Name System is documented in [RFC 1034, 1035, 1591] and numerous additional Requests for Comment. It defines a tree of names starting with root, \".\", immediately below which are top level domain names such as \".com\" and \".us\". Below top level domain names there are normally additional levels of names. Eastlake & Panitz Best Current Practice [Page 1] RFC 2606 Reserved Top Level DNS Names June 1999 2. TLDs for Testing, & Documentation Examples There is a need for top level domain (TLD) names that can be used for creating names which, without fear of conflicts with current or future actual TLD names in the global DNS, can be used for private testing of existing DNS related code, examples in documentation, DNS related experimentation, invalid DNS names, or other similar uses. For example, without guidance, a site might set up some local additional unused top level domains for testing of its local DNS code and configuration. Later, these TLDs might come into actual use on the global Internet. As a result, local attempts to reference the real data in these zones could be thwarted by the local test versions. Or test or example code might be written that accesses a TLD that is in use with the thought that the test code would only be run in a restricted testbed net or the example never actually run. Later, the test code could escape from the testbed or the example be actually coded and run on the Internet. Depending on the nature of the test or example, it might be best for it to be referencing a TLD permanently reserved for such purposes. To safely satisfy these needs, four domain names are reserved as listed and described below. .test .example .invalid .localhost \".test\" is recommended for use in testing of current or new DNS related code. \".example\" is recommended for use in documentation or as examples. \".invalid\" is intended for use in online construction of domain names that are sure to be invalid and which it is obvious at a glance are invalid. The \".localhost\" TLD has traditionally been statically defined in host DNS implementations as having an A record pointing to the loop back IP address and is reserved for such use. Any other use would conflict with widely deployed code which assumes this use. 3. Reserved Example Second Level Domain Names The Internet Assigned Numbers Authority (IANA) also currently has the following second level domain names reserved which can be used as examples. Eastlake & Panitz Best Current Practice [Page 2] RFC 2606 Reserved Top Level DNS Names June 1999 example.com example.net example.org 4. IANA Considerations IANA has agreed to the four top level domain name reservations specified in this document and will reserve them for the uses indicated. 5. Security Considerations Confusion and conflict can be caused by the use of a current or future top level domain name in experimentation or testing, as an example in documentation, to indicate invalid names, or as a synonym for the loop back address. Test and experimental software can escape and end up being run against the global operational DNS. Even examples used \"only\" in documentation can end up being coded and released or cause conflicts due to later real use and the possible acquisition of intellectual property rights in such \"example\" names. The reservation of several top level domain names for these purposes will minimize such confusion and conflict. References [RFC 1034] Mockapetris, P., \"Domain names - concepts and facilities\", STD 13, RFC 1034, November 1987. [RFC 1035] Mockapetris, P., \"Domain names - implementation and specification\", STD 13, RFC 1035, November 1987. [RFC 1591] Postel, J., \"Domain Name System Structure and Delegation\", RFC 1591, March 1994. Eastlake & Panitz Best Current Practice [Page 3] RFC 2606 Reserved Top Level DNS Names June 1999 Authors' Addresses Donald E. Eastlake 3rd IBM 65 Shindegan Hill Road, RR #1 Carmel, NY 10512 Phone: +1 914-276-1668(h) +1 914-784-7913(w) FAX: +1 914-784-3833(3) EMail: dee3@us.ibm.com Aliza R. Panitz 500 Stamford Dr. No. 310 Newark, DE 19711 USA Phone: +1 302-738-1554 EMail: buglady@fuschia.net Eastlake & Panitz Best Current Practice [Page 4] RFC 2606 Reserved Top Level DNS Names June 1999 Full Copyright Statement Copyright (C) The Internet Society (1999). All Rights Reserved. This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this paragraph are included on all such copies and derivative works. However, this document itself may not be modified in any way, such as by removing the copyright notice or references to the Internet Society or other Internet organizations, except as needed for the purpose of developing Internet standards in which case the procedures for copyrights defined in the Internet Standards process must be followed, or as required to translate it into languages other than English. The limited permissions granted above are perpetual and will not be revoked by the Internet Society or its successors or assigns. This document and the information contained herein is provided on an \"AS IS\" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. Acknowledgement Funding for the RFC Editor function is currently provided by the Internet Society. Eastlake & Panitz Best Current Practice [Page 5]",
-          "wordDiff": "===================================================================\n--- archive\n+++ live\n",
-          "liveTitle": null,
-          "archiveTitle": null
-        }
-      }
-    },
-    "https://docs.docker.com/engine/installation/#": {
-      "key": "https://docs.docker.com/engine/installation/#",
-      "want": "both",
-      "archive": {
-        "status": "ok",
-        "newest": {
-          "timestamp": "20261122000347",
-          "status": 301
-        }
-      },
-      "seance": {
-        "ran": false
-      }
-    },
     "https://github.com/nodejs/node.git#": {
       "key": "https://github.com/nodejs/node.git#",
       "want": "both",
       "archive": {
-        "status": "ok"
+        "status": "unavailable"
       },
       "seance": {
         "ran": false
@@ -814,12 +814,18 @@
       "key": "https://www.researchgate.net/#",
       "want": "then",
       "archive": {
-        "status": "unavailable"
+        "status": "ok",
+        "newest": {
+          "timestamp": "20261203125956",
+          "status": 200
+        }
       },
       "then": {
-        "ran": false
-      },
-      "reason": "archive-unavailable"
+        "ran": true,
+        "snapshotTimestamp": "20261203125956",
+        "snapshotUrl": "https://web.archive.org/web/20261203125956id_/https://www.researchgate.net/",
+        "archiveText": "(�/�X�$zA 'k�<�c��k*� �Ff�Ҡ^{���M���<,T���������$�b*a�E�FQ�!������\\k�K�Ơ���R�}1������v�b�MHֶ[3r�I Ţ{W�d��ّ0�gD�Z�I C}���v� ��e%�\\��ֵ����S��jH�}_,!�����C�|��d*A��ٯ��$��o ���~� !��0�k/$�ú�_m�n;!WcW�Ʈ���(B���-:�<���P���j�a�mU ��d�E�~����:��y+����:?�gŁ�uhw��/ x��� G�5� C1 � F�(�d|aɁ×���p���@ �c;/ [�e���¸VVlV���(,@l���WKB���x0� |1�����ڸ�=�v�����F�p�q� s-����8�WX���gFt�F!g-��Xs ʆ��dt�E�B���<Ͻ�4�|�㼨��Z�u����(sǚ7�? �ҹl��C���k�E��7!�D��ƙ���zQS�ϭ� M�s�1[l���QG�|��#�5�!u����k��f4�wk�����f��-\"o���/��bt�ŽI��R�rj���h�OF�ljs���'�B:#��sJ�BF�&�Y��S{������ ���ϋmR'[�`��aI��s)+�ǩMD�*+��p-\"��6�ilV�^� |��TBҡ7�y�\"�=:� oE��J/��Yd�V��^���pF}��)[�{�����C!�i,z\"(����D��D�HA�� �!�:@y � ���UP \"l�:�9� �d ��)�#Rr���d \"��a'�0\\&.�Z M�b��t20�#NJ����0�L�+ !� qo��hK�'R��,4<���\"U�[!�`㣁�mZ-��`h-�� F �TD%��&��0��!,r���C�w>*c��1J�4�A^ �P�XĔߑ/!v��Kε$ ��� �.��[������\"x 3��A����ǜ�\"x 3�Յ�*�\\�c4s���Da�%��k���Bb���PaY�d4/������S����q�>Y{>�s�x\"`��C_./m��'���M\\�0�5����|��h}EO�[%k�&�P�W��f�|�;�.+e�Q� �7��KbUd0f6c4d9(�!V�~ @M��u4'l@K��'i�f�|M[�0헐g^zyr2�0~±��( \\F�з�@�%�T8<����C A��� d�;�w*�w�e=w���QF��wT*�EaK%�m�F|� � '�b�`��X����j� RЂ��n��~ƱF�=�0� �����W�;(�����x��5T����k�����H� �����e�û(�WI��˒û�ëBI;줝�]�$�MUC�ӥ�zR�1�(� ��G!$� �L8Q>��+�Q�5J�C.Z �V��ڕ�vV�3�_�rF�Y'W(!�ce�q!;�� �v��{�Q�a�,i��٤�kS()i�o�l�F�� _���'���v[߽��^��{hqӷ ƳHeķh����_Z�з�U�s'����G>�8�_�5�s�B�:w2:�𢄜;W�;�;މ�s';w���v t�s'�.>w���G����5M�z�^�P/�r� �)튵3kg�� ��-BL�H���i �P��� 0i !F!���H ��5�\\��>�g�bC���)�v��M�Q�dk���2�Yи�T�7T�(�08�2\\�@���3V;���zT1�m��ᄈ:ҍH� Q�! �nb ���e��F*�I�Jp3�{����O�&`����,�zRxX�t��ߟ����v�W> ���6���$�Z��R�r���O��mM��� ԓ�҃lG*:*�-s��st�1s��39?ϣ�h��\"��q�EF��0CZp~e�gJ~e��/l ���\\cF�q���.^/�( ����t�̠�ԥ�5e$��,A���Qk[k\\�B.�F�����z�݁@J��� .C]�μ�T��j�Eޜ� �c� ����^��)�8��l(�)�+�0�p��\"��~L�\"���(� ���d9�����{Eo���cJ��q���gu�a���C�I q�Us[&z5bJ=�'��I�''�P�4��ctGA�dɧ��C �J����ߜ��$d�`�l';\\ria��yd� ����%iz����X�mÑP��0H(@xX�7�i--���^Br�2U����,�B�X�EE��k�t)j<ەa ���ō?�v�e'?�)���ʲ]ߞ�k��ۣڤ=��I�,:y�!��e{����#i#�0����gn�����r�49A��6��C������@�?�ߠqQ��JҦ�fA��M����qa'�́!��9a�H�x��-{0��`;�/߱��S�����o�bW�>7�~��]�+���d�W �R�V´�u0-�i��$�C��*c�Z�J��q�K�����\\��٭��= _��ǋ��J/�Fw͵���sk˒,sI����2���c��~�Q� �Sѩ�T�$�F9�H�C��.�G����,�Y���+������{�p�tBa��,yy$m��[�$wۭ:���Hg-p��b؎�B�D����Y��ipn߬l��ߌr�\"�=:+c9ɓVa#�� �����G�lv�~SU�r��_��\"u)}��������0����0��q �ĩ8�ԡ��%Q`�$� ��Q�x:!j]@p �Hܜ�}���gd^���P��������Ʉ�4H�Ҹ~H���w�P ��SG%���F^�Z���n�>��0L;Ά z�uiî+��n�*��A��+O�3M:Ȝ]��E x�?���������Q����(((H�� B� ��@���A:�� ��hAJ *�m\"��=Y��N�h m�U����<�� MY[ȣ �.����) uP��ۻZ�N�M����x^=_Uƕz���g�������ll��������&�=�D��� !�%��QF��߼�9_c � cz�Ɂ�p������`�/b9�l/� ���v�*N� ���@ِ5R��62خ&K��������$&��b��(�����񟔄Ӭ� ����`1._a��=�o�*�=���l�{��bƂJ�0��}�TԹ�3Nu���E6@�y��p+�Hg�b�j��0ClL��K��\"���-���!6�Z��$A�x'@���V�ʓZ�>g��[�S��v�@����� i�y� `~X^�[X�m��$ZZ��:��=st�鄷8?1�.�?�x���.~^�3 �B�v��k�x�Z��Aw/�$�����@����<#��/=���,Fƪ��X��W��;�y�T(8z���&��=yp~�àP|��]���e��?|*,���a�w��٫�����2�ڮ� �.$����gR�x�K��| |0translN�� �� #`g�W1)���Ҭ��A/FA����:�B�����Ӎ)����Y��-m?iA],�ȟ�� Ieւ�+��M����%Y��ΰ��:$kG��'mo'~�c�Nz�-��[���TR�I2-��|jQ0r0�Z����Rͤ$)5 B�*�8@�p r�q1��1$ (�`F�y�Tix����F�`��g�� -!z���{r��Ji0�9*�~��.T � �l�r��� �ZȑP+UCy�߀�����km 5�ƭ[��@?���x�^3����4����A����c]�V�Z����� Iֽ�?�+�,;(f�4_�� �Z��A�7��` wB�Ba�t��)�U� �%�?��hU���t~��s���لH'H2�3�U��en�1T\"ۨj��/< ��eM���`҂�/�#?3Iۣu�\"���ึ�%�:�-��R5�xi3ߘ۟�ӥ��4!o�KE#$obT�,�_C ^/D��s����2��,����Q��D�x��;�nOq���ƅ�f$�0�Q�<s5, T}totop0 calc(top-distance, ) * -1left[��%)� �D ��-�0 !@H\"@P A(��@ ���!\"�9>uzmƉ��2�]�8f�o(�ر��R���6�Hq�z(���9K�ɋS�����%q�):���\\[A�Ki�Ë�-�.n���a����mY �O$�ܑd�����,�l�1{���+���2�ԧ�ּ�Nlu5�M����������mjȖ ���I�zB�T���Q��������%F&D�g�P��9M�6�&jH?�R�ME�QoTL{�}����tcal:0.95marqueeXfoX���5 ��tv�:�� �9��$0�2F�� �Zz�# -��5������F�̯s����A\\3{�r�� J +��A�f��x���>H���i[��ژk&�^�̣�]펃G�»�%5�$�8W{g��W �=i�:�Pԡ��?Z)��V���9@���� ��)'�C��˟Fa�s��n{*k��C�]�S�n�>G4�i��S���w �߻�a�H�X(0^��*��@�j8���@t �p�`(�奤\"�b譀� � ��q�\\����n�0̲(�n� �q$#� �3g� 9�P��c�=|�Y��\\�= ��t��o�@U���)� e�v�ru 03333����Z� �o�B1$4R�(� 2 �a B�B�C�b�%E�n� G��ӎ�n���1�!'�0��DE�� ����S����C���g��\\��{}�C6[����B ����U^6�Lp��f�3`�Y��FL���=cwGZw���.�.���.�����8���̒�,?ଗ�\\��Uޗ�\\�Ӱ�ot��=�S���n�鄌�x�)�Q����/Z�#t��[���8n��B�3:��0=Os�O�Fw��%7���x��G|b7Z6�?� Ƚ���� >�[�x�u��e������eS������W]���R�8u `�� p� �x���)�FFG�-oС d�!F��s~��9�oy`m X1ʿ����|��qh�q�Q�W��#�����4��Nw��&�6�#?.w �%�p��� @�$���`�X��($l9t)g��IN�(ȑhh�q|¿8��ZM�l���� G9�C��:����o����F����No��]i�]�· ��&/���]a7LX���ߕ@9�� E ���\\�$5� ~E��Ԯ���ЌJ��n��cqr`�:�z`ݍ�����L0@-,T 0.6 ��� !�� � ̼�ٔ&�woڴ;�C�4�Pu��&�lk��ğ�FW�Sf�P'�&�@=el�E鏁h��¶�]��D�!#!#SJ�1p-�����}5�g����U�<��X� �AI�\\�l��@P�(��A �'��Z*Lc�eD& �����a!�i�f�%�dCr�� vMHR�$^��R��5z��E4�#�K��8�v�22֑k �6�ΑC+!��\"��0t@#�.��{ek~�d�q�FcO��z���ߤ�9/O��Qڝ�:\"|�=4iH ��U�YDE��l��֒�&sQı��H:�z\"V� ~N��R���DT�������_�y�������g��K�lprA;�J�)v��Q�?H�J��t��༅��>Vk�{�*�Q����Ȩ�= ��`�CVCdڃ�5��A�8��@ ��H��0W���,�L��q���v�$R�5+TAPU^�\"�+��J~�z �_X��� ��_���c4O}�q{xm��ao� E�>�/{8�~OO�5�FC�ѮQ'�5ʅcx�j�@N ���C<���в)9G9F��b�D�8h�ಯ0[�}_�V��w�¾}���H�����{���m��rwW(�\\�%<�Uw���2���NK�twF��&�:�A��L�Ç�@T�H�'y+4p[K��V�%E2i�SUqV�@X'��@��� �F����xV�+��ībn5����y�铏��� ,�]�o{���9s�9 ���9�oķ����2IsQIB��`�H�( �9� ɜ)2I�J [��oe������z?��5���O!��o��u���ֱ��w�2���K��9�?��X�T����,|�R���:p�@�V�&XZ૭�\"�X�_��(�JK/� <�o{�����[�)u��Un�}��-d��41��9bH��ǌ�P��-�Dn�o !�㬶tC&�By>�X�a�j�ÔY���H-L@����\\�R�|�=>!-`C^����̓�>V�� ��>�; ���Y�c�f� �L �,0B�ǽ �<��F��$�+ !���e\\C�?ŝT�%R+i�z\\���<��������ܬp�D+ �`%�� # ��\"��X���H�� Y�}����wc��������OtW�@�'����ǈ-.SZ.R���A֬����I݊�a��+�1 Q��96����wO�L��H@uP �C�WeJEP�� `�� �|��7A23�q�<ˋ`�R�q,��O��)I8���g�)O ��3�(�Ƌ���w��$q�|gL����H��ĕ����Ü�o��\"�U$ޮ��b*O�Wt}ɜ��>/��mEB���H #��9+�HH�@achakra-��ap�+\\�)p%v�=�Kh� p[��?U���y2@cq�[ D�☤!|o�8ko��c�YGc��A�hCi���0F��� N�g!�J���M���9 {/F���w�,�R�ɉW�k�O�>5zn���5�ѧ�^VB=�OF�I��g���C���>�+��U������&��$IR�11D�B��0 E�1 I�PIis��Y� ���q8�LD�ǃr�:(S��]�ǕY�s����Ő�2��erb�eXCH���I �+ä��,�F��H5B��K�ᢟ��Lz��`�4�99�C��R�̙b~�L�-��q]�w�]�`鼮���k[x��G��!3��X�嶎 �~V�S�'���P{�4<��IQm΢l��|��� +�U�;\\���t��tk�&���.w�)�uH�����`�= �>�������.k(8�g���%�[��uEɌ���f�@{���|����Z��?T�SD A��%�8E�lŀMQKX��O d������IBFT)ZOph&J�& J�4)*SPh&IѦ �{���J�R��%����T%�%z���y���K����?����K�1�H�|��\\MR��*��79v�P���>!ɖ A�I���$��!z{D��I�A ��It� �Y�й��fQ��� E����@\"�O��Jkk⻀�},��H�+��6l0breakpe�����:� n��d��˜hb�P��w��_�~�����F!wg\"l�َ ���H�@��e��� �٨�)P�QF�$�� R�0BAK9��3� 5��^Du�Æ� �3��àc16 ���)!���|����b���y ba���ᄠ}W:Z�삮i�CD�V��׃�u����o�¤�e���5�iP�>W���p���sWX��}RƓ�t��^<�=�[�|�ڎ�g6��6��UF�J��2 0'���d`�m��F�Ћy8y�w�n�ڽޕ��W{Ǵ��m��8�R<����-e� �#��s�0&�H�r��(}��*4�݁�?�3t�H� L.���P:� S1�8�����r3�e9��藛S�m����c�=U&�[9��l��R���H(K �*;��-1zI5����0N�CS��Z���3Wg&Q(�G�-�VM9����*F�\\��O����E��ſ ����r��,�2*�|�v.Ӓ\"�؁������R�-�I��&,Ԧ�u!���Z� �bs�{��<6 �0��ȩ(y-��|0acontrٴf0��4ast:335inkinkink2px 1,2sm3md4pxlg6xl246 5}.dark,98����'�`\"!5S�D�3,�`B� � !�A#� I�݁�� ������� I�Dq���n\\:��� �Qa*RzB�XE˴�� `�v��!�L1���ݗ�/��H�r�/ە�X���&���,w��JG7P�0�hd�dw��NF�K6��{vR�ՠ���nOi����js��[�d�񾈘9�)��oLK�Q2�|���n�u,���t�ܲ���������U'JmL�{d$��DĐ*��iN����f�\"���~HB� 2���ؒ�I�:�XO��lb3�P�� %�鸔E�.I쁮S`�NCIvO6���NaH5�<�XO��b �5�y>�J2��d�$�� �H���):�N���4´��������c ~� � L@\\;7��\\<a �VBPEUy���m��1AA���͞��13B987����������LDD�xU^�/��T���d#ڗ�ż����l�V��{k���g���rb?b���7*t��QL�|�n>�MF�Eo��Xؿ2����{#|�5h����}U���kiM���F��2�� �$)��:�Ƕh���(d����@��2B�z����^}�3�`>�r��0��H@����Qѡɀ���c$� i����ބ1�)�TU��\"xd�L�m�t�>�OD�Q�-f���`DD�`����c�a��!x��qF��R�^�-�}e8$�? ��7( �H�e;]������m���`&���ĶW$v8��ػ���܆jR\\rS�>R�׽ .V��H��md�v�\"���MB������U�8��ZLn���¨�'�2b�_&䘵�2�cs���ԉ��ClS�1����D����D�-��P�ZH,�������a)i��\"�`�8�ڀB��N��v�.� D�17�zH����-v��. �\"$%�Ou �+0T8��D��� �����3�|�ʁe# (�@������#P��9�nI����p�����t=�Q �� ���b CdH�ch@���H{Azud�B�2c��7kgiX$�8����8-start;=�v�]\\bP���q��p�\\?����Cml� Î��������,�G��s:Ua�\"&�jl� [���I��Ts�-� dku>��E�4���J�:�o��� ջ�#�����N�8s��!�&�1F)��!�Q�'A�)E��@�@$I'H�2��= k%If�����\\�N��,�~(8+!S���)T A@9���\\�Fwg,W,L0W'1����y��Aصw���Τ�\"m���W� ����ߡ b*PD[B:�Yh� ��=���{@���<�b�Z�;�%9 ������F�g�H�����!H7����R���sд���-c�P�� ���r>/t�Y��8�dN�2�y�v�U.��ڴ��3�Uw]��N؛n�霝V��kMYv��P@$'�;3Q�Ĕ��,ht�'ro��NsF4�j����@�ud�`����A��Zs_ڸ�P��̍����qN;�� Y�u i`=V�p`jы�wy�&Z���8\\�`>S!F6��;�gl���R%Jr�7��Vq��О,�3��#~�݀ x�v�ϫ�l\"��Yk�۝�c�i5~����# ��=^���'�JS�?��\"�>��v~X8J���_N��3�v�*CK�Lx Ҭ�;`윺e��*�r��Ge�T�Ln�6�6�L�a;I�D�m���W� ï2Z�|�߈�_h1:%,��3���ƿ��2���E�C�rB��P5s夦�d��X�Dg�����l��x�\\�Pradius:var��f0�\\��`���>IZ\\F� �Lm��o�[�*T�YX yL!�B��$m���Q�h�S ����i��%}�.�I ����������%e�gnB�1���a7T�K�s0v�o�c-��a�4�A �!��P�@�h(Q�L1�R��H �� )((�����x�������j �bP�{Rv��L'�>P��^8)p_-��TlK�Q�N�m<�u������I8vtE��e�{� Y�6��d a���\\fH�v��h��M�+�g��裣c+H0lEU���纲#[J.=��X�>M�+�y4�sW> �s?�H佰@����r�v68o@a' ޝ| �tYp?ɷ�?�'��mO�L��%64 ���Ǔ1������0R���%8\"E#�a�����T�,W�݈?5M��6=ܙ�c�������n<ؼ<���-ⱗB�F�Y;>H�p}>6h̹�`�dtiN��H�'O�X�!L���YraN�?_s�F'B*�N&oO8��9�6�C_�M,UI�0#�~��>�e���(�ʄrQ��o8n��p��)ȕa�K�J~&XG����Xi�*M���8XL�v��Ϊ�N�Ɵ�&��nt�����5�YR��:�a�)[+�>��V�u`+gp5O��v �Oǀ�a!���r��!�F�Od�(��ŕ�yQex���D|{ �y���l�����B��@NR�g(��+�,Z�\\C��jQه�)�*-Њi-�� �h�*!!�Gr�eb5H ֨��K�3�g��k'c�gr����V}�/ u�����A{��U�� x���V�w=%t�[:indeterminatemix1;smlef,)2223344556677889955�ը��� �BRA�r��P(\"�Q�b !JdB ����1P��<��|H���LnǣMA��u���x��hӶ�$��(� =�[���9�*2����Ls���M�c������\\�dll�A��q��$Twe��� ����St��͡�t�˲��u���L>\"��p��I���2����X�rlr�)�|m���wOR��=e-�U���'��5�����]���Pk���:����ha�`!fK���aL����eZw@G�`�s՘��8�����'���S�mHo�?��zP����D��x4<a5 pf55.xl6betweenj���Q1�)�Ĥ;`��(�q,#0F@�B�����&��>�' Fq�B�^��j ��kx<��K�f�u<���@�BY��s̀�T��68��� ?H�v� ܿ�m,Mva�fJc˘^i#��bI���Ŀ,��e�]/�~� ,E<����$��H� �un���k� Y��c|0����'r{t�cLI�@�-�����ڰ�jj�R_ b��sg�)p�v@�� ��C<��V�̑Tm$�ao ��� �-5���D�,eQ����Z{���A��3�`� ��'�d�����9��SR}�YIwgх�7\\�ǽ�g�u�xww~����;��ߘ�M�^j��T�f���2�{?[���Uz����9��=���]��Z83���әeS{�D� f��#&��͟�k\"��1*<��&0�\\�|�����)�,�YjA$IZ�Q��ED��>p�ܰk�=�\"ո�r�7���g�a9��\"+D���%�gy�)��S87��اpf ��o��p�]��)�L��}��M��(��g���F#�֖w[�j���m�t]�U.֮��WX�5�B��P~Yޖ䙞JO�/ �L��n��ϋ��T��3Yq��3v�p��UzU߸q��U�7�y�����-7\\�H%�H��KzZ2��dI*��j� Dë�\\qlxZ)��9 �`��]�D��c�_� C�}�� �ĉ������pd�H�؎�j�glc\"�������r$H�q�\\�Gz���p�Y]3��n�\\�}�y�ZQ�<�+Ŋ�I�L\" EA��RQ�\\���p]:��U��x7����QhfDDI �$1��F�L@`y� H�b���D� d$�1ë��)��8v����!8G��k��M�J>���i'�i81�u B�5}3>�J`��)h �U���a������AN(�19N�&,-;�M8�c@�i���1��Kvb$c ��ҵ�V�$�q�{G{��5%�aH�<�|e R�({{֛��\\��&���=��%��˞�CBr78��HΚ��4�\"�Xd�ZǕv���4�\"���0ۙl��I)���������]Vz���=y�����*u��5���<0�:R����xc�G�����+� �J%�7A�W���YY[�j��(<�U:7�d�, d�\"���\"��M@t��跰?:��ʑ�e֤b$��S�V�)Y��ġK�*=C��t��KݯȦ�i�A#~p����������� ��4��#0����Ds+2�w�beŁ��� q�G��Ŋg P��a�<����0��K%�Y_`�|#��&���≨ _��}��%gg�*�m���8%�D6��{s�_}��|N�@Y����W^r�}�{f�^��H�V�iӟ��a�;�ߥ���ﰟ��R�ԣ�,����fC��׺�ެ,�\\�u�8 �����\\b���j�H�z4�s���3{'��$v!�� �;��2-�H�SL�r�9u�=�?�L��*�*V�,�m����zI��2eA�M}�Hߵ�IM^��Lݒ�#K�_]I1��ӳ�ھM~W�f�+�%/��o��a�i[���3[�ϙ��TM�HEI&�Ĵ@��Hh΁3M���$���q*�8�߭��e� n�1���G�K���ֿ�Yc�ٻ�����kV�_��+����Z�z�ˡ����=s�ڞ��-u�=%�ێ��-�a*-��-u����������|�-6�7m��X{6-��(r�9�s� � �H\"��Am@�4�f���6l�k�Ć�ד@���l����i׽2MM��ij�Ԣ����ڥ-'l�ʄEŔ�@a�D���F��XA^E�=� ���Q�A�hfH �dXq��2]I�H�( �� #��H(�H$H ��)���f���R��Z;ό4hgo!B�l��yC5�ܝۃ��Jl���q��c��c��cֳ;�n��΃���؆�vڈ��'�1��Ǹ�w����x lrSυ�?�'���S9�2 ��� �~do>e���� �<�e���W �!��>��!���K5��Md�F���5��E3����Sάic4��:�i����� D̸B$غ^����|$�����1\\�oL4yX8F�?�|Z�]G���O�L�ˢ/$��U���%�4t+����F���L���S� ?��΢�����3ڑU��|X�%�kcv �lH]�e���Fh���9�6�p<�C�T��,��$�\"_ �����w� ��:�pX�\"iwMb)t�M(�� �4,�E��5V`�~^�H��j��b��3�ɮ�%�}�ف����Ѩ���-� �w�O� X�;�IS���0L*�:�t��v�y��v����8j}��$�b3TWd�F��}��w/i��R�(�)��L T\"(page:\\\"HOME:C00PBoolean\",\",\"isEd11223344MultiVveV556677889911111133r�05(��p\" fl��@` 31@D2�BDa�LaJս΢J���0:'9MD^���f,�Uu�/iN]9�U�������zX3'�_���d��a;;%���ށ1�Ž���/~ sD��6͋�1�q�c�!�~7��Aȣ���)7��s�� Y������X�)��L��!��O��#@X| ��b�$��LJ�, �h�F�Ǐ �@A� �kE6S����6D�D��� �?n�\"��VN@ ���j�`e_lh����]'���>��� Tt�yd��|po44556677socia��P���!$+۫�4H(D�N�H��'��8�8Y����y4x1/���F5>p< f�:$@�`��Ζ],�R�_h`�&}�o�\\�eVQ�030;��.e[. >1�\\BioS���Zk��Z+4N��03q8���8�xw9�t����kK�,5QI�\"�x�s�����3(��K�Y�$BA��A�<&�[�X�\\�*fVz�ud�k: ��X�\"a$6t�I���ë��I��Y�]� ��k���u���~ ��1ht+�A�� ����nm����{f����m���>I�dg ��0K�\"�:hq1 �A�pŀ�1d����3L%����+�?�\\#C�s�� ��$�p'�e��6U�!4~7d�����O<�B�B���f�s4����|w� D��ͤ82��]`���Q��?��,�|�8���nb�kz���:�q�����-P?�gV�8 ��`G_�b�M����~1[���OcT?'�A�O̿I�PbE/#�9�^z[�O����Cs$LEd�\",̾��d�:A�yx'��&̕D��H�I� b�n�x����+0C���*(�+ �]��P ���EN�$�!+��J��ʗ3.��U��ݿOHx)o%�չ:Q�O���BWn���0& r4̓�ʆ)rC�'SΌ8�^3+}�j�y|8g-solutS � �U(�и$���$���V*~���Q$k�{]�Bv�Md �OEKN4����� �N�K黛˙� ��R����|��jk��|Em�����n/��j��%�os �]������ ���[�a�K .G�C�]� � ���YCo� �%���\"��C{��TF�Df�d:1�R�����5MQf�rDH\"!�H).H��}C �:D�T �����H!��8��eZ¿�d(cT��'���7qF9f'�I%���Q�Q�7!g,Ea�֙�ڲv�'6.r#\\Ȇ���-�bO^A2!\\Ah�u6�� ^�GcYsN�'�tqc�����ͩ]7��8�6����@H6�۠��^�� c��o5`��ũ2�X��YR�@LZlp��~�.�wM�C�]�Q��vJ*����W����v?�S����� �v(G�@R�Ǖ=SHvgVP� ]Wf*��a�nml~3p)$P�j��ϥMvX��f|�\\9���D�Oٯ��3��xǅ+�����Q�Y�C�$�#,<�[&mJ�Au�]xN��� ���S���!��#� �QUUU� ���w:R˳B����7혞�m�t]�yx�ӧ; ���� ��4o��Gx{��N��[�m��M��l�5~�qZ��gJ�o^������U�X���g�ch�#d� �(\\�S?xg��.�Y^Y����x�~���>��k��I��ǉ�l�����tVk��)���I�hL�kz���c���;M����z+�*豏��D<���F��i��5�y_��^�Q[�AS �#��|\";��c笼Z~��tz���_n8�ѧ��A��ΪaPޞ��9)�ӡ�̃ueu��#����!ShFdD�$�2Ab��i`�\"d�Ȉ\"\"���H�t��K�- �� .<��ٻP;�s�.tN��/��U�G. <�4AEib�=�,}��F��|�����QG��6*o�(�\\��j`�{8צ-͵�rU��.��i0� 1R ��@Ș-�4�0m[^� ���\"��Y}�܎��(ԕ y���Lf���p� ��^>�-Q��G9 ���������C�m����(��c���Y,z�ƨ 5��M���q�G�$Mt���+�5?Q�u&�T�ڌ �Ք��S�)J���U ��I�FN��P��p���M�s�U[ W��LF�InN��O�I�.1�O�S#����1�t����9z���~Ζ+���sg �1gg(��x��̴�9M��Cr��3J���BZ=\\Sr� �s��N�@ %�¬�1��&���*M� L1Q|V��\"��f(fB����I�)�K�Q��@Q<��� ��,� [x . �j)8���BB��<�V�P�&�auq(������R� `�B�����ty�0'�ދo���v���N`_�g��p9'��R��'�ǫ.�l��9`�T-��?1�x5�CAM��\\tp�h���=�6� k�� c�<���ҦD��3�1lY���oh��q��G.�Y<���3��L�f��3(�Fݨ􈿵���S�ϑ��X�DE;HKu���N^�@U��P�g���� U�y �,۹�S&�e�u]a�JC�@;�v8F�b�n����گ_��7�ų�]��7�%�W�>��]�o�����s��[Y{[�|�V�u؏M�}5������7��5�m���\"'{����d�c�N���b;K�����n�����r9�бƱM� b&l����dBE �@.U�4���T(T(�p��TI�<�DR��aBr(��� 5-�e���&���ʚ�!��R2�0E�����y�>+�QO���\"*��j�S� �[��w Jq:RT&9glt �f�6�~h�� ܛ��O/���'����&pL�`lgz�va��d��G `>�?�_%��}(?�P�̾W.����}��D�#4��/T�}v�5 #��A�$eբ_�8�$%R�I9=!"
+      }
     }
   }
 }
