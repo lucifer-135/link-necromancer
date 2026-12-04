@@ -12,7 +12,7 @@ Tasks run in order unless marked parallel. "Depends on" names tasks in other spe
   - Depends on: cli-and-action 7, 13, 17.
   - Requirements: 4.4
 
-- [ ] 3. `links.lock` for this repository
+- [x] 3. `links.lock` for this repository
   - Add root script `"necro": "node packages/cli/dist/bin.js"`. Run `pnpm necro lock`, review every entry, commit `links.lock`. Run `pnpm necro lock --check` and expect exit 0.
   - Depends on: unbreakable-links 10; release 2.
   - Requirements: 4.3
