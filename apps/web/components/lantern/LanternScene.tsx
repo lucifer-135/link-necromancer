@@ -14,8 +14,8 @@ import { figureAfter, follow, type FigureState, type Point } from "../../lib/lan
 
 /** Share of the way the light moves each frame: a short, soft delay. */
 const SHARE = 0.16;
-/** The light's reach for the figure, in px: about the clear middle of the hole. */
-const REACH = 150;
+/** The light's reach for the figure, in px: the prototype's. */
+const REACH = 330;
 /** The event the landing form sends when a scan starts. */
 export const SCAN_START_EVENT = "lantern:scan";
 
@@ -32,32 +32,23 @@ export function LanternScene({ mode }: { mode: "landing" | "reading" }) {
       el.style.setProperty("--light-y", `${p.y}px`);
     };
 
-    // Rest beside the headline, measured once.
-    const headline = document.querySelector("[data-lantern-rest]");
-    let rest: Point = { x: window.innerWidth * 0.74, y: window.innerHeight * 0.26 };
-    if (headline !== null) {
-      const r = headline.getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(headline);
-      const lines = [...range.getClientRects()];
-      const end = lines.length > 0 ? Math.max(...lines.map((l) => l.right)) : r.right;
-      rest = { x: Math.min(end + 150, window.innerWidth - 60), y: r.top + r.height / 2 };
-    }
+    // Rest where the prototype rests: right of the headline, a little above the middle.
+    const rest: Point = { x: window.innerWidth * 0.72, y: window.innerHeight * 0.42 };
     let light = rest;
     let target = rest;
     place(light);
     if (reduce) return;
 
     // The figure: centres measured on load and on resize, never on pointer move.
-    const svg = document.querySelector<SVGSVGElement>("svg.lantern-figure");
-    const positions = svg === null ? [] : [...svg.querySelectorAll<SVGPathElement>(".figure-pos")];
+    const figureBox = document.querySelector<HTMLElement>(".lantern-figure");
+    const positions = figureBox === null ? [] : [...figureBox.querySelectorAll<SVGSVGElement>(".figure-pos")];
     let centres: Point[] = [];
     const measure = () => {
       centres = positions.map((p) => {
         const r = p.getBoundingClientRect();
         return { x: r.left + r.width / 2 + window.scrollX, y: r.top + r.height / 2 + window.scrollY };
       });
-      if (svg !== null && svg.getBoundingClientRect().width === 0) centres = [];
+      if (figureBox !== null && figureBox.getBoundingClientRect().width === 0) centres = [];
     };
     measure();
     let figure: FigureState = { index: 0, seen: false };
@@ -95,7 +86,7 @@ export function LanternScene({ mode }: { mode: "landing" | "reading" }) {
     const onScroll = () => watchFigure();
     const onScan = () => {
       gone = true;
-      svg?.setAttribute("data-gone", "");
+      figureBox?.setAttribute("data-gone", "");
     };
 
     window.addEventListener("pointermove", onMove, { passive: true });

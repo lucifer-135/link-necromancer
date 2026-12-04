@@ -74,7 +74,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <Wall />
+      <Wall mode="reading" />
       <LanternScene mode="reading" />
       <ScanScreen
       owner={ref.owner}

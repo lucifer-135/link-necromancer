@@ -7,7 +7,7 @@ import type { Verdict } from "@link-necromancer/core/pure";
 import { VERDICT_PRECEDENCE } from "@link-necromancer/core/pure";
 import { LanternMark, lanternSvg } from "../../components/icons/LanternMark";
 import { RunsCodeIcon, VERDICT_WORDS, VerdictIcon } from "../../components/icons/VerdictIcon";
-import { FLAME_TONES, GRID, ICON_PATHS, ICON_SIZES, LIGHT, MAPS, SHADE, TONES, shade, toPaths } from "../../lib/ui/pixel-icons";
+import { FLAME_TONES, GRID, ICON_PATHS, ICON_SIZES, MAPS, TONES, run, shade, toPaths } from "../../lib/ui/pixel-icons";
 
 const VERDICTS = [...VERDICT_PRECEDENCE] as Verdict[];
 const webDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -29,6 +29,26 @@ function expectPixelSvg(html: string): void {
 }
 
 describe("pixel maps", () => {
+  const drawings = JSON.parse(readFileSync(join(webDir, "lib/ui/pixel-icons.json"), "utf8")) as {
+    tones: Record<string, string[]>;
+    icons: Record<string, string[]>;
+  };
+
+  it("are the approved drawings, read from lib/ui/pixel-icons.json", () => {
+    expect(Object.keys(drawings).sort()).toEqual(["icons", "tones"]);
+    expect(Object.keys(drawings.icons).sort()).toEqual(["alive", "ghost", "lantern", "skull", "unknown", "vampire", "wanderer", "zombie"]);
+    expect(MAPS).toEqual(drawings.icons);
+    expect(TONES).toEqual(drawings.tones);
+  });
+
+  it("gives every material four colours, dark to light", () => {
+    for (const [letter, tones] of Object.entries(TONES)) {
+      expect(letter).toMatch(/^[a-z]$/);
+      expect(tones).toHaveLength(4);
+      for (const t of tones) expect(t).toMatch(/^#[0-9A-F]{6}$/);
+    }
+  });
+
   it.each(Object.keys(MAPS))("%s is 24 rows of 24 known letters", (name) => {
     const map = MAPS[name as keyof typeof MAPS];
     expect(map).toHaveLength(GRID);
@@ -38,20 +58,43 @@ describe("pixel maps", () => {
     }
   });
 
-  it("lights edges facing up and left and shades edges facing down and right", () => {
-    const px = shade(["....", ".ww.", ".ww.", "...."]);
-    expect(px[1][1]).toBe(LIGHT(TONES.w));
-    expect(px[2][2]).toBe(SHADE(TONES.w));
-    // Lit from above but shaded from the right: both, so the base tone.
-    expect(px[1][2]).toBe(TONES.w);
-    expect(px[0][0]).toBeUndefined();
+  it("counts a run from 1 up to 5 steps while the letter stays the same", () => {
+    const map = ["gggggggg", "g.gggggg"];
+    expect(run(map, 0, 0, -1, 0)).toBe(1);
+    expect(run(map, 0, 0, 1, 0)).toBe(5);
+    expect(run(map, 2, 0, -1, 0)).toBe(3);
+    expect(run(map, 1, 0, 0, 1)).toBe(1);
+    expect(run(map, 0, 0, 0, 1)).toBe(2);
+    expect(run(map, 0, 1, 0, 1)).toBe(1);
   });
 
-  it("treats holes as outside, so a carved eye has a lit lower wall", () => {
-    const px = shade(["wwww", "wwww", "weww", "wwww", "wwww"]);
-    expect(px[2][1]).toBe(TONES.e);
-    expect(px[3][1]).toBe(LIGHT(TONES.w));
-    expect(px[1][1]).toBe(SHADE(TONES.w));
+  it("shades a pixel from its runs towards the light (upper left) and away from it", () => {
+    const g = TONES.g;
+    const three = shade(["ggg", "ggg", "ggg"]);
+    // lit 1, shade 3: the lit edge.
+    expect(three[0][0]).toBe(g[3]);
+    // lit 2, shade 2: the base tone.
+    expect(three[1][1]).toBe(g[2]);
+    // lit 3, shade 1: deep shade.
+    expect(three[2][2]).toBe(g[0]);
+    // lit 1 and shade 1: shade 1 with lit not over 2.
+    expect(three[0][2]).toBe(g[1]);
+    const five = shade(["ggggg", "ggggg", "ggggg", "ggggg", "ggggg"]);
+    // shade 2 with lit over 2.
+    expect(five[3][3]).toBe(g[1]);
+    expect(five[2][2]).toBe(g[2]);
+    expect(five[4][4]).toBe(g[0]);
+    // A single pixel: lit 1, shade 1.
+    expect(shade(["...", ".g.", "..."])[1][1]).toBe(g[1]);
+    expect(three.length).toBe(3);
+    expect(shade(["g."])[0][1]).toBeUndefined();
+  });
+
+  it("stops a run at another letter, not only at an empty pixel", () => {
+    const px = shade(["kkk", "kgg", "kgg"]);
+    // g at (1,1): lit 1 (k to the left and above), shade 2 (grid ends after one more): the lit edge.
+    expect(px[1][1]).toBe(TONES.g[3]);
+    expect(px[0][0]).toBe(TONES.k[3]);
   });
 
   it("merges a row of one colour into one rectangle and groups each colour into one path", () => {

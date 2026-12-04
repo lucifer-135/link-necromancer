@@ -74,7 +74,7 @@ describe("landing page /", () => {
       ">Link Necromancer<",
       ">Open the demo scan</a>",
       "</header>",
-      ">Links die quietly.</h1>",
+      ">Links die<br/>quietly.</h1>",
       ">Link Necromancer shows what the page said when you linked it, and brings it back.</p>",
       "<form",
       escapeHtml(featuredHeading(link)),
@@ -89,20 +89,76 @@ describe("landing page /", () => {
 
   it("states the pitch once, word for word, as the headline and the line after it", async () => {
     const html = await landing();
-    expect(html.match(/<h1[^>]*>([^<]*)<\/h1>\s*<p[^>]*>([^<]*)<\/p>/)?.slice(1).join(" ")).toBe(PITCH);
+    expect(html.match(/<h1[^>]*>(.*?)<\/h1>\s*<p[^>]*>([^<]*)<\/p>/)?.slice(1).map(text).join(" ")).toBe(PITCH);
     expect(text(html).split("Links die quietly.").length - 1).toBe(1);
     expect(html.match(/<h1/g)?.length).toBe(1);
   });
 
-  it("sets the headline in Jacquard 24 on one line where it fits, else two close lines, each underlined in the lamp colour", async () => {
+  it("sets the headline in Jacquard 24 on two lines, 168, 120 or 72 px, underlined in the lamp colour past the letters", async () => {
     const html = await landing();
     const h1 = /<h1 class="([^"]*)"/.exec(html)?.[1] ?? "";
     const classes = h1.split(" ");
-    for (const c of ["underline", "decoration-lamp", "font-display", "text-px72", "max-md:text-px48", "text-balance", "leading-none"]) expect(classes).toContain(c);
-    expect(h1).toMatch(/decoration-\[?\d/);
+    for (const c of [
+      "underline",
+      "decoration-lamp",
+      "font-display",
+      "text-px72",
+      "md:text-px120",
+      "hero:text-px168",
+      "leading-[0.95]",
+      "decoration-[3px]",
+      "md:decoration-[5px]",
+      "hero:decoration-[7px]",
+      "[text-decoration-skip-ink:auto]",
+    ])
+      expect(classes, c).toContain(c);
     expect(h1).not.toMatch(/font-(?:semibold|bold)|tracking-/);
-    // An underline drawn by text-decoration follows each line box, so a wrapped headline gets one line under each line.
+    // An underline drawn by text-decoration follows each line box, so each of the two lines gets its own line.
     expect(h1).not.toMatch(/\bblock\b|border-b/);
+    expect(html).toMatch(/<h1[^>]*>Links die<br\/>quietly\.<\/h1>/);
+  });
+
+  it("builds the first screen like the picture: wide padding, at least 100svh minus 72 px, no plates", async () => {
+    const html = await landing();
+    const page = /<div class="([^"]*)"><div class="lantern-figure/.exec(html)?.[1]?.split(" ") ?? [];
+    for (const c of ["relative", "w-full", "px-[clamp(20px,7vw,110px)]"]) expect(page, c).toContain(c);
+    expect(html).not.toContain("max-w-6xl");
+    const header = /<header class="([^"]*)"/.exec(html)?.[1]?.split(" ") ?? [];
+    expect(header).toContain("pt-10");
+    const first = /<div class="([^"]*)" data-first-screen="">/.exec(html);
+    expect(first).not.toBeNull();
+    // With the 88 px header (40 px padding and the 48 px lantern) the first screen is 100svh minus 72 px.
+    expect((first?.[1] ?? "").split(" ")).toContain("min-h-[calc(100svh-160px)]");
+    const screen = html.slice(html.indexOf("<header"), html.indexOf("<section"));
+    expect(screen).toContain("<h1");
+    expect(screen).toContain("<form");
+    // No dark rectangle behind the text: the wall's mask makes it faint instead.
+    expect(screen).not.toMatch(/\bplate\b/);
+    expect(html).toMatch(/<div class="wall" data-mode="landing"/);
+  });
+
+  it("sets the pitch at 25 px, then the 540 × 60 field with its 60 px Scan button", async () => {
+    scansOn();
+    const html = await landing();
+    expect(html).toMatch(/<p class="[^"]*\btext-xl\b[^"]*\bfont-normal\b[^"]*">Link Necromancer shows/);
+    const input = /<input[^>]*name="repoUrl"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(input).toMatch(/class="[^"]*\bsm:w-\[540px\][^"]*"/);
+    expect(input).toMatch(/class="[^"]*\bsm:h-15\b/);
+    const scan = /<button type="submit"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(scan).toMatch(/\bbg-lamp\b/);
+    expect(scan).toMatch(/\bsm:h-15\b/);
+  });
+
+  it("ends the first screen with one row of the six verdict icons at 72 px and their names", async () => {
+    const html = await landing();
+    const row = /<ul aria-label="Verdicts"[^>]*>([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "";
+    const items = [...row.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+    expect(items.map((i) => text(i).trim())).toEqual(["Vampire", "Ghost", "Zombie", "Wanderer", "Alive", "Unknown"]);
+    for (const i of items) {
+      expect(i).toMatch(/<svg[^>]*width="72"[^>]*height="72"/);
+      expect(i).toContain('aria-hidden="true"');
+    }
+    order(html, ["<form", '<ul aria-label="Verdicts"', "<section"]);
   });
 
   it("stands the page in front of the wall, with one light and the figure", async () => {
@@ -113,21 +169,30 @@ describe("landing page /", () => {
     expect(html.match(/class="lantern-dark/g)).toHaveLength(1);
     expect(html).toMatch(/<div[^>]*class="lantern-dark[^"]*"[^>]*data-mode="landing"/);
     expect(html.match(/class="figure-pos/g)).toHaveLength(4);
-    const figure = /<svg[^>]*class="lantern-figure[^"]*"[^>]*>/.exec(html)?.[0] ?? "";
+    const figure = /<div[^>]*class="lantern-figure[^"]*"[^>]*>/.exec(html)?.[0] ?? "";
     expect(figure).toContain('aria-hidden="true"');
+    expect(figure).toMatch(/class="lantern-figure hidden lg:block"/);
+    // The figure of the prototype, with its two eyes, in each of its four places.
+    for (const svg of html.match(/<svg[^>]*class="figure-pos[\s\S]*?<\/svg>/g) ?? []) {
+      expect(svg).toContain('viewBox="0 0 360 900"');
+      expect(svg.match(/<ellipse[^>]*class="figure-eye"/g)).toHaveLength(2);
+      expect(svg).toMatch(/<path class="figure-body"/);
+    }
+    // It stands in the page's own box, from the page's top, so it scrolls away with the first screen.
+    expect(html).toMatch(/<div class="relative [^"]*"><div class="lantern-figure/);
+    for (const style of html.match(/<svg[^>]*class="figure-pos[^>]*>/g) ?? []) expect(style).toMatch(/style="left:calc\(\d+% - [\d.]+px\);top:calc\(100svh \+ 40px - \d+px\)"/);
     // The wall comes before the page's text and is outside the reading order: no link or button in it.
     const wallEnd = html.indexOf("</div>", html.indexOf('class="wall'));
     expect(html.slice(html.indexOf('class="wall'), wallEnd)).not.toMatch(/<a |<button/);
     expect(html.indexOf('class="wall')).toBeLessThan(html.indexOf("<header"));
   });
 
-  it("puts a solid plate behind the headline, the form and every section", async () => {
+  it("puts a plate with soft edges behind the time wipe and every section after the first screen", async () => {
     const html = await landing();
-    const h1Wrap = html.slice(0, html.indexOf("<h1"));
-    expect(h1Wrap.slice(h1Wrap.lastIndexOf("<div"))).toMatch(/\bplate\b/);
     for (const id of ["verdicts-heading", "repair-heading", "surfaces-heading"]) {
       expect(html, id).toMatch(new RegExp(`<section aria-labelledby="${id}" class="[^"]*\\bplate\\b`));
     }
+    expect(html).toMatch(/<section aria-labelledby="[^"]*" class="plate [^"]*max-w-\[1400px\]/);
   });
 
   it("shows the product name in Jacquard 24 beside the lantern in the header", async () => {

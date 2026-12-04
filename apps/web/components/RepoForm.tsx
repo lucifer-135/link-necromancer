@@ -64,10 +64,10 @@ export function RepoFormView({ value, error, scansEnabled, message, tryRepo, dem
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-2">
-      <label htmlFor={inputId} className="text-sm text-muted">
+      <label htmlFor={inputId} className="sr-only">
         GitHub repository URL
       </label>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2.5 sm:flex-row">
         <input
           id={inputId}
           name="repoUrl"
@@ -76,19 +76,19 @@ export function RepoFormView({ value, error, scansEnabled, message, tryRepo, dem
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder="https://github.com/octocat/Hello-World"
+          placeholder="https://github.com/owner/repository"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy === "" ? undefined : describedBy}
-          className="min-h-11 min-w-0 flex-1 rounded-control border border-rule bg-panel px-3 font-mono text-sm text-ink placeholder:text-muted aria-invalid:border-ink"
+          className="min-h-11 min-w-0 rounded-control border-2 border-rule bg-panel px-4 text-base text-ink placeholder:text-muted aria-invalid:border-ink sm:h-15 sm:w-[540px] sm:text-lg sm:font-normal"
         />
         <button
           type="submit"
           disabled={!scansEnabled}
           aria-describedby={scansEnabled ? undefined : offId}
-          className={`min-h-11 rounded-control px-6 font-semibold ${
-            scansEnabled ? "bg-lamp text-ground hover:bg-then" : "cursor-not-allowed border border-rule bg-panel text-muted"
+          className={`min-h-11 rounded-control px-9 text-lg sm:h-15 ${
+            scansEnabled ? "bg-lamp text-ground hover:bg-then" : "cursor-not-allowed border-2 border-rule bg-panel font-normal text-muted"
           }`}
         >
           Scan
@@ -100,12 +100,12 @@ export function RepoFormView({ value, error, scansEnabled, message, tryRepo, dem
         </p>
       ) : null}
       {scansEnabled ? null : (
-        <p id={offId} className="text-sm text-muted">
+        <p id={offId} className="text-sm text-ink">
           {message}
         </p>
       )}
       {demoHref !== undefined ? (
-        <p className="flex flex-wrap items-center gap-x-3 text-base text-ink">
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink">
           Try it on
           {scansEnabled && tryRepo !== undefined ? (
             <>
@@ -115,7 +115,7 @@ export function RepoFormView({ value, error, scansEnabled, message, tryRepo, dem
               or
             </>
           ) : null}
-          <a href={demoHref} className={`${STANDALONE_LINK} text-link-night underline decoration-link-night underline-offset-4 hover:decoration-2`}>
+          <a href={demoHref} className={`${STANDALONE_LINK} text-ink underline decoration-rule underline-offset-4 hover:decoration-ink`}>
             the demo scan
           </a>
         </p>

@@ -88,16 +88,16 @@ export function TimeWipe({ story }: { story: WipeStory }) {
   const style = inline ? ({ "--cut": `${value}%` } as CSSProperties) : undefined;
 
   return (
-    <section aria-labelledby={headingId} className="plate -mx-4 flex min-w-0 flex-col gap-4 px-4 py-4">
+    <section aria-labelledby={headingId} className="plate flex w-full max-w-[1400px] min-w-0 flex-col gap-4 py-4">
       <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-lg text-ink">
+        <h2 id={headingId} className="text-lg text-ink 2xl:text-xl">
           {story.heading}
         </h2>
         <p className="font-mono text-sm text-muted [overflow-wrap:anywhere]">{story.url}</p>
       </div>
 
       <div className="time-wipe relative" data-intro={intro} style={style}>
-        <div className="relative h-[34rem] overflow-hidden border border-rule bg-ground md:h-[27rem]">
+        <div className="relative h-[34rem] overflow-hidden border border-rule bg-ground md:h-[27rem] 2xl:h-[34rem]">
           <div
             role="group"
             aria-label={`Then: the page as archived on ${story.then.archivedOn}`}
@@ -106,15 +106,15 @@ export function TimeWipe({ story }: { story: WipeStory }) {
             <div className="flex h-full flex-col md:flex-row">
               <article className="flex h-1/2 flex-col gap-3 px-5 py-5 md:h-full md:w-1/2 md:gap-4 md:px-10 md:py-9">
                 {story.then.title !== undefined ? (
-                  <h3 className="font-serif text-lg font-semibold text-paper-ink md:text-title">{story.then.title}</h3>
+                  <h3 className="font-serif text-lg font-semibold text-paper-ink md:text-title 2xl:text-2xl">{story.then.title}</h3>
                 ) : null}
-                <p className="font-serif text-sm text-paper-ink max-md:line-clamp-5 md:text-quote">{story.then.text}</p>
+                <p className="font-serif text-sm text-paper-ink max-md:line-clamp-5 md:text-quote 2xl:text-xl 2xl:font-normal">{story.then.text}</p>
                 <p className="mt-auto text-xs text-paper-muted">Archived by the Wayback Machine on {story.then.archivedOn}</p>
               </article>
               <span
                 data-decor
                 aria-hidden="true"
-                className="hidden w-1/2 items-start justify-end px-10 py-9 text-right font-display text-px48 text-paper-muted md:flex"
+                className="hidden w-1/2 items-start justify-end px-10 py-9 text-right font-display text-px48 text-paper-muted md:flex 2xl:text-px72"
               >
                 {story.then.archivedOn}
               </span>
@@ -130,14 +130,14 @@ export function TimeWipe({ story }: { story: WipeStory }) {
               <span
                 data-decor
                 aria-hidden="true"
-                className="hidden w-1/2 items-start px-10 py-9 font-display text-px48 text-muted md:flex"
+                className="hidden w-1/2 items-start px-10 py-9 font-display text-px48 text-muted md:flex 2xl:text-px72"
               >
                 {story.now.checkedOn}
               </span>
               <div className="mt-auto flex h-1/2 flex-col justify-center gap-3 px-5 py-5 md:mt-0 md:h-full md:w-1/2 md:gap-5 md:px-10 md:py-9">
-                <p className="text-sm text-cold md:text-base">{story.now.headline}</p>
+                <p className="text-sm text-cold md:text-base 2xl:text-xl 2xl:font-normal">{story.now.headline}</p>
                 {story.now.quote !== undefined ? (
-                  <p className="text-xl font-semibold text-ink [overflow-wrap:anywhere] md:text-2xl">{`“${story.now.quote}”`}</p>
+                  <p className="text-xl font-semibold text-ink [overflow-wrap:anywhere] md:text-2xl 2xl:text-display-sm">{`“${story.now.quote}”`}</p>
                 ) : null}
               </div>
             </div>
@@ -180,10 +180,10 @@ export function TimeWipe({ story }: { story: WipeStory }) {
             setInline(true);
             setIntro("done");
           }}
-          className="peer absolute inset-x-0 top-[34rem] z-20 h-14 w-full cursor-ew-resize touch-pan-y opacity-0 md:top-0 md:h-[29.5rem]"
+          className="peer absolute inset-x-0 top-[34rem] z-20 h-14 w-full cursor-ew-resize touch-pan-y opacity-0 md:top-0 md:h-[29.5rem] 2xl:h-[36.5rem]"
         />
 
-        <Grip className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 max-md:top-[calc(34rem+1.75rem)] max-md:left-[var(--cut)] md:top-[13.5rem] md:left-[var(--cut)]" />
+        <Grip className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 max-md:top-[calc(34rem+1.75rem)] max-md:left-[var(--cut)] md:top-[13.5rem] md:left-[var(--cut)] 2xl:top-[17rem]" />
       </div>
     </section>
   );

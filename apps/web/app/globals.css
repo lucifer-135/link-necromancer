@@ -33,6 +33,14 @@
 }
 
 /*
+ * The landing's first screen: `hero` is a screen wide and high enough for
+ * the 168 px headline; `short` is a screen up to 940 px high, where the gaps
+ * close up so the row of verdict icons stays in view.
+ */
+@custom-variant hero (@media (min-width: 1280px) and (min-height: 780px));
+@custom-variant short (@media (max-height: 940px));
+
+/*
  * The landing wipe (components/landing/TimeWipe.tsx). --cut is the share of
  * the frame that shows the page then. Without script, or with reduced
  * motion, the cut stands in the middle; with script it starts in the dark

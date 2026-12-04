@@ -37,7 +37,7 @@ import { canQueue, initialScanState, scanReducer, type ScanEvent, type ScanState
 import { restoreTarget, rowAfterFilter } from "../lib/ui/focus";
 import { isTextField, shortcutFor } from "../lib/ui/shortcuts";
 import { ActionInstall } from "./ActionInstall";
-import { QUIET_BUTTON, STANDALONE_LINK } from "./buttons";
+import { QUIET_BUTTON } from "./buttons";
 import { ComparisonView } from "./Comparison";
 import { CounterBar } from "./CounterBar";
 import { ExportMenu } from "./ExportMenu";
@@ -49,7 +49,7 @@ import { savedLabel } from "./LedgerRow";
 import { LiveRegion, ProgressBar, progressAnnouncement } from "./Progress";
 import { scanSteps } from "./ScanSteps";
 import { ShortcutHelp } from "./ShortcutHelp";
-import { StateNotice, type Notice, type NoticeAction, type NoticeHandlers } from "./StateNotice";
+import { NoticeLine, StateNotice, isSlim, type Notice, type NoticeAction, type NoticeHandlers } from "./StateNotice";
 
 export const FILE_FILTER_ID = "file-filter";
 const COMPARISON_ID = "comparison";
@@ -205,7 +205,7 @@ export function ScanScreenView(props: ScanScreenViewProps) {
       : undefined;
   const saved = state.savedBanner ? savedLabel({ source: "saved", savedAt: state.savedBanner.savedAt }) : undefined;
   const counterBar = (
-    <CounterBar counts={counts} active={query.verdicts} onToggle={props.onToggleCounter} />
+    <CounterBar counts={counts} active={query.verdicts} onToggle={props.onToggleCounter} running={isRunning(state)} />
   );
 
   return (
@@ -220,9 +220,9 @@ export function ScanScreenView(props: ScanScreenViewProps) {
       <header className="plate border-b border-rule bg-ground">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 pb-3 md:px-8">
           {/* Below 640 px the name takes the whole line and the buttons go below it, at the right. */}
-          <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 gap-y-1 sm:basis-0 sm:flex-1">
-            <a href="/" className={`${STANDALONE_LINK} gap-2 self-center font-display text-px24 text-ink underline decoration-lamp underline-offset-4 hover:decoration-2`}>
-              <LanternMark flicker={isRunning(state)} />
+          <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-4 gap-y-1 sm:basis-0 sm:flex-1 sm:flex-nowrap">
+            <a href="/" className="inline-flex min-h-11 shrink-0 items-baseline gap-3 font-display text-px24 text-ink hover:underline hover:decoration-lamp hover:underline-offset-4">
+              <LanternMark size={48} flicker={isRunning(state)} className="self-center" />
               Link Necromancer
             </a>
             {/* Breaks after the slash and at hyphens; inside a word only when the word alone is wider than the line. */}
@@ -231,7 +231,7 @@ export function ScanScreenView(props: ScanScreenViewProps) {
               {props.repo}
             </h1>
             {plan ? (
-              <span className="font-mono text-sm text-muted">
+              <span className="shrink-0 font-mono text-sm text-muted">
                 <span className="sr-only">at commit </span>
                 <span aria-hidden="true">@ </span>
                 {plan.repo.commitSha.slice(0, 7)}
@@ -273,10 +273,13 @@ export function ScanScreenView(props: ScanScreenViewProps) {
       </noscript>
 
       {props.notices.length > 0 ? (
-        <div className="flex flex-col gap-3 bg-ground px-4 py-4 md:px-8">
-          {props.notices.map((n) => (
-            <StateNotice key={n.kind} notice={n} {...props} />
-          ))}
+        <div className="flex flex-col gap-3 bg-ground px-4 py-3 md:px-8">
+          {props.notices.some(isSlim) ? <NoticeLine {...props} notices={props.notices.filter(isSlim)} /> : null}
+          {props.notices
+            .filter((n) => !isSlim(n))
+            .map((n) => (
+              <StateNotice key={n.kind} notice={n} {...props} />
+            ))}
         </div>
       ) : null}
 

@@ -75,8 +75,8 @@ const DESIGN: Record<string, { hex: string; ratios?: number[]; floor?: number }>
   rule: { hex: "#7F6A4C", ratios: [3.79, 3.55, 3.14, 3.12, 3.17], floor: 3 },
   lamp: { hex: "#F6B948", ratios: [11.13, 10.43, 9.22, 9.17, 9.31], floor: 4.5 },
   "link-night": { hex: "#B3BEFF", ratios: [10.92, 10.23, 9.05, 9, 9.13], floor: 4.5 },
-  // The wall's lines: decoration behind the page, never text to read.
-  wall: { hex: "#6A5640" },
+  // The wall's lines: decoration behind the page, never text to read; bright, and faint under text through the wall's mask.
+  wall: { hex: "#D9A75F" },
   vampire: { hex: "#FF6B4E", ratios: [6.95, 6.51, 5.76, 5.73, 5.81], floor: 4.5 },
   ghost: { hex: "#EDE3D0", ratios: [15.36, 14.4, 12.73, 12.67, 12.85], floor: 4.5 },
   zombie: { hex: "#A8CC5A", ratios: [10.66, 9.99, 8.84, 8.79, 8.92], floor: 4.5 },
@@ -287,9 +287,16 @@ describe("the lantern's light (app/lantern.css)", () => {
   /** `top` at `alpha` over `bottom`, in sRGB as a browser blends it. */
   const over = (top: string, alpha: number, bottom: string) => hex(rgb(bottom).map((b, i) => b * (1 - alpha) + rgb(top)[i] * alpha));
 
-  /** Every colour stop of the warm tint: rgb(246 185 72 / a), the lamp colour. */
-  const tintAlphas = [...lantern.matchAll(/rgb\(246 185 72 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
-  const brightestWall = over(tokens.get("lamp") ?? "", Math.max(...tintAlphas), tokens.get("wall") ?? "");
+  const ground = tokens.get("ground") ?? "";
+  const wall = tokens.get("wall") ?? "";
+  const body = (selector: string) => blockAt(lantern, lantern.indexOf(`${selector} {`)).body;
+  /** The light's colour stops of the prototype, in the order they are drawn. */
+  const LIGHT_STOPS =
+    "radial-gradient(circle closest-side, rgb(255 176 64 / 0.2) 0, rgb(150 84 24 / 0.16) 4.2%, rgb(40 22 12 / 0.6) 9.5%, rgb(16 11 9 / 0.93) 15%, rgb(16 11 9 / 0.965) 22%, rgb(16 11 9 / 0.97) 100%)";
+  const warm = (css: string) => [...css.matchAll(/rgb\(255 176 64 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+  /** Under the text of the first screen the wall stands at 28%; the brightest spot has the light's centre and its tint over it. */
+  const faintWall = over(wall, 0.28, ground);
+  const brightestUnderText = over("#FFB040", Math.max(...warm(body(".lantern-tint"))), over("#FFB040", Math.max(...warm(body(".lantern-dark"))), faintWall));
 
   it("is imported after the theme", () => {
     const lines = stripComments(globals)
@@ -299,45 +306,80 @@ describe("the lantern's light (app/lantern.css)", () => {
     expect(lines.slice(0, 3)).toEqual(['@import "tailwindcss";', '@import "./theme.css";', '@import "./lantern.css";']);
   });
 
-  it("tints the light with the lamp colour, faintly", () => {
-    expect(tokens.get("lamp")).toBe("#F6B948");
-    expect(tintAlphas.length).toBeGreaterThan(0);
-    expect(Math.max(...tintAlphas)).toBeLessThanOrEqual(0.15);
+  it("draws the light as wide as the prototype: its stops on a 360vmax square", () => {
+    const dark = body(".lantern-dark");
+    expect(dark).toContain(`background: ${LIGHT_STOPS};`);
+    expect(dark).toContain("width: 360vmax");
+    expect(dark).toContain("height: 360vmax");
+    expect(dark).toContain("left: -180vmax");
+    expect(dark).toContain("top: -180vmax");
   });
 
-  it("keeps the lamp focus ring at 3:1 against the brightest lit wall", () => {
-    expect(contrast(tokens.get("lamp") ?? "", brightestWall)).toBeGreaterThanOrEqual(3);
+  it("flickers with a faint warm tint", () => {
+    expect(warm(body(".lantern-tint")).length).toBeGreaterThan(0);
+    expect(Math.max(...warm(body(".lantern-tint")))).toBeLessThanOrEqual(0.08);
   });
 
-  it("would leave muted and verdict text under 4.5:1 on the lit wall, so text needs a solid plate", () => {
-    for (const name of ["muted", "vampire", "unknown"]) expect(contrast(tokens.get(name) ?? "", brightestWall), name).toBeLessThan(4.5);
-    // The plate is the ground itself, fully opaque: every ratio of the token table holds on it.
-    const plate = blockAt(lantern, lantern.indexOf(".plate {")).body;
+  it("sets the wall bright and large, like the prototype", () => {
+    expect(wall).toBe("#D9A75F");
+    const w = body(".wall");
+    expect(w).toContain("color: var(--color-wall)");
+    expect(w).toContain("font-family: var(--font-fell)");
+    expect(w).toContain("white-space: nowrap");
+    expect(w).toContain("line-height: 1;");
+    expect(body(".wall-line")).toContain("position: absolute");
+    expect(body(".wall s")).toContain("text-decoration-thickness: 2px");
+  });
+
+  it("makes the wall faint under the first screen's text with a mask: 28% to 45% of the width, full at 72%", () => {
+    expect(body('.wall[data-mode="landing"]')).toContain(
+      "mask-image: linear-gradient(to right, rgb(0 0 0 / 0.28) 0, rgb(0 0 0 / 0.28) 45%, rgb(0 0 0) 72%)",
+    );
+    const narrow = lantern.indexOf("@media (max-width: 1023.98px)");
+    expect(narrow).toBeGreaterThan(-1);
+    const media = blockAt(lantern, narrow).body;
+    const rule = blockAt(media, media.indexOf('.wall[data-mode="landing"]')).body;
+    expect(rule).toContain("mask-image: none");
+    expect(rule).toContain("opacity: 0.28");
+  });
+
+  it("keeps text readable against the brightest lit wall at 28%", () => {
+    expect(contrast(tokens.get("ink") ?? "", brightestUnderText)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(tokens.get("lamp") ?? "", brightestUnderText)).toBeGreaterThanOrEqual(3);
+    // At full strength the lit wall is too bright for text: that is why the mask is there.
+    expect(contrast(tokens.get("ink") ?? "", over("#FFB040", 0.2, wall))).toBeLessThan(4.5);
+  });
+
+  it("keeps the faint wall darker than any text token", () => {
+    expect(contrast(faintWall, ground)).toBeGreaterThan(1.5);
+    for (const name of ["ink", "muted", "then", "gone"]) expect(luminance(faintWall)).toBeLessThan(luminance(tokens.get(name) ?? ""));
+  });
+
+  it("gives every plate the ground and soft edges of the ground, so no rectangle is cut out of the wall", () => {
+    const plate = body(".plate");
     expect(plate).toContain("background-color: var(--color-ground)");
+    const shadow = /box-shadow: 0 0 (\d+)px (\d+)px var\(--color-ground\);/.exec(plate);
+    expect(shadow).not.toBeNull();
+    expect(Number(shadow?.[1])).toBeGreaterThanOrEqual(40);
+    expect(Number(shadow?.[2])).toBeGreaterThanOrEqual(24);
   });
 
-  it("keeps the wall faint: its lines show, but darker than any text token", () => {
-    const wall = tokens.get("wall") ?? "";
-    expect(contrast(wall, tokens.get("ground") ?? "")).toBeGreaterThan(2);
-    for (const name of ["ink", "muted", "then", "gone"]) expect(luminance(wall)).toBeLessThan(luminance(tokens.get(name) ?? ""));
-  });
-
-  it("draws gradients only in the dark layer and its tint", () => {
+  it("draws gradients only in the dark layer, its tint and the wall's mask", () => {
     const rules = [...lantern.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-    for (const [, selector, body] of rules) {
-      if (!/gradient/.test(body)) continue;
-      expect(selector.trim(), selector).toMatch(/^\.lantern-(?:dark|tint)\b/);
+    for (const [, selector, b] of rules) {
+      if (!/gradient/.test(b)) continue;
+      expect(selector.trim(), selector).toMatch(/^\.(?:lantern-(?:dark|tint)|wall)\b/);
     }
     expect(lantern).toMatch(/radial-gradient/);
   });
 
   it("moves the light by transform only and darkens the scan page more", () => {
-    const dark = blockAt(lantern, lantern.indexOf(".lantern-dark {")).body;
+    const dark = body(".lantern-dark");
     expect(dark).toContain("transform: translate3d(var(--light-x), var(--light-y), 0)");
     expect(dark).toContain("pointer-events: none");
     expect(dark).toContain("position: fixed");
-    const alphas = (body: string) => [...body.matchAll(/rgb\(16 11 9 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
-    const reading = blockAt(lantern, lantern.indexOf('.lantern-dark[data-mode="reading"] {')).body;
+    const alphas = (b: string) => [...b.matchAll(/rgb\(16 11 9 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+    const reading = body('.lantern-dark[data-mode="reading"]');
     expect(Math.max(...alphas(reading))).toBeGreaterThan(Math.max(...alphas(dark)));
   });
 
@@ -351,17 +393,27 @@ describe("the lantern's light (app/lantern.css)", () => {
     const frames = blockAt(lantern, lantern.indexOf("@keyframes lantern-flicker")).body;
     const properties = [...frames.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
     expect(new Set(properties)).toEqual(new Set(["opacity"]));
-    expect(lantern).not.toMatch(/transition|shadow|blur|filter:/);
+    // The plate's soft edge is the one shadow, in the ground colour; nothing blurs or moves.
+    const plateAt = lantern.indexOf(".plate {");
+    const rest = lantern.slice(0, plateAt) + lantern.slice(blockAt(lantern, plateAt).end);
+    expect(rest).not.toMatch(/transition|shadow|blur|filter:/);
   });
 
   it("keeps the wall and the figure out of the pointer's way and out of selection", () => {
-    const wall = blockAt(lantern, lantern.indexOf(".wall {")).body;
-    expect(wall).toContain("pointer-events: none");
-    expect(wall).toContain("user-select: none");
-    expect(wall).toContain("color: var(--color-wall)");
-    const figure = blockAt(lantern, lantern.indexOf(".lantern-figure {")).body;
+    const w = body(".wall");
+    expect(w).toContain("pointer-events: none");
+    expect(w).toContain("user-select: none");
+    const figure = body(".lantern-figure");
     expect(figure).toContain("pointer-events: none");
-    // The figure is the ground itself: it shows only where the wall's words are missing.
-    expect(blockAt(lantern, lantern.indexOf(".figure-pos {")).body).toContain("fill: var(--color-ground)");
+    expect(figure).toContain("position: absolute");
+    expect(figure).toContain("z-index: -2");
+  });
+
+  it("draws the figure of the prototype: near black, with two eyes in the lamp colour", () => {
+    expect(body(".figure-body")).toContain("fill: #050302");
+    expect(body(".figure-eye")).toContain("fill: var(--color-lamp)");
+    expect(body(".figure-pos")).toContain("opacity: 0");
+    expect(body(".figure-pos[data-current]")).toContain("opacity: 1");
   });
 });
+

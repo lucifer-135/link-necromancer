@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FIGURE_POSITIONS, figureAfter, follow, type FigureState } from "../../lib/lantern/motion";
-import { WALL_SEED, wallEntries } from "../../lib/lantern/wall";
+import { WALL_HEIGHT, WALL_REACH, WALL_SEED, wallRows, type WallRow } from "../../lib/lantern/wall";
 import { WALL_LINES } from "../../lib/lantern/wall-lines";
 import { inscriptionFor } from "../../lib/ui/inscription";
 import type { MomentGroup } from "../../lib/compare/timeline";
@@ -29,24 +29,56 @@ describe("the wall's lines", () => {
   });
 });
 
-describe("wallEntries", () => {
+describe("wallRows", () => {
+  const rows = wallRows(WALL_SEED);
+  const words = (r: WallRow) => r.parts.map((p) => p.text).join("");
+
   it("is the same for the same seed, so server and browser draw the same wall", () => {
-    expect(wallEntries(WALL_SEED, 300)).toEqual(wallEntries(WALL_SEED, 300));
+    expect(wallRows(WALL_SEED)).toEqual(rows);
   });
 
-  it("repeats and mixes the lines: every line appears, not in file order", () => {
-    const entries = wallEntries(WALL_SEED, WALL_LINES.length * 3);
-    expect(entries).toHaveLength(WALL_LINES.length * 3);
-    expect(new Set(entries.map((e) => e.text))).toEqual(new Set(WALL_LINES));
-    expect(entries.slice(0, WALL_LINES.length).map((e) => e.text)).not.toEqual([...WALL_LINES]);
+  it("fills the height with rows from 19 to 53 px, each just under the one before", () => {
+    expect(rows[0].top).toBe(0);
+    for (let i = 1; i < rows.length; i++) expect(rows[i].top).toBeCloseTo(rows[i - 1].top + rows[i - 1].size * 1.16, 5);
+    const last = rows[rows.length - 1];
+    expect(last.top + last.size * 1.16).toBeGreaterThanOrEqual(WALL_HEIGHT);
+    for (const r of rows) {
+      expect(Number.isInteger(r.size)).toBe(true);
+      expect(r.size).toBeGreaterThanOrEqual(19);
+      expect(r.size).toBeLessThanOrEqual(53);
+    }
+    expect(new Set(rows.map((r) => r.size)).size).toBeGreaterThan(8);
   });
 
-  it("never puts the same line twice in a row and sizes each line with a known step", () => {
+  it("turns each row slightly, shifts it left a little and varies its strength", () => {
+    for (const r of rows) {
+      expect(Math.abs(r.turn)).toBeLessThanOrEqual(0.45);
+      expect(r.shift).toBeLessThanOrEqual(0);
+      expect(r.shift).toBeGreaterThan(-90);
+      expect(r.opacity).toBeGreaterThanOrEqual(0.55);
+      expect(r.opacity).toBeLessThanOrEqual(1);
+    }
+    expect(new Set(rows.map((r) => r.turn)).size).toBeGreaterThan(5);
+  });
+
+  it("writes our own lines across the whole width, with some words struck through", () => {
+    for (const r of rows) expect(words(r).length).toBeGreaterThanOrEqual(WALL_REACH / r.size);
+    const text = rows.map(words).join(" ");
+    for (const line of WALL_LINES) expect(text, line).toContain(line.split(" ")[0]);
+    const struck = rows.flatMap((r) => r.parts.filter((p) => p.struck));
+    expect(struck.length).toBeGreaterThan(5);
+    for (const s of struck) expect(s.text.trim()).not.toContain(" ");
+    // Every word comes from a line of the file.
+    const known = new Set(WALL_LINES.flatMap((l) => l.split(" ")));
+    for (const w of text.split(/\s+/).filter(Boolean)) expect(known.has(w), w).toBe(true);
+  });
+
+  it("never puts the same line twice in a row", () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 2 ** 31 - 1 }), (seed) => {
-        const entries = wallEntries(seed, 200);
-        for (let i = 1; i < entries.length; i++) expect(entries[i].text).not.toBe(entries[i - 1].text);
-        for (const e of entries) expect([0, 1, 2]).toContain(e.size);
+        const order = wallRows(seed, 400).flatMap((r) => r.lines);
+        for (let i = 1; i < order.length; i++) expect(order[i]).not.toBe(order[i - 1]);
+        for (const r of wallRows(seed, 400)) for (const p of r.parts) expect(p.text).not.toBe("");
       }),
       { numRuns: 30 },
     );

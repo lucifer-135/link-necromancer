@@ -1,6 +1,8 @@
 /**
- * Landing page (Requirement 1). The pitch as the headline and the line after
- * it, the repository form, then the one object: the featured link's page
+ * Landing page (Requirement 1). The first screen is the approved picture:
+ * the pitch as the headline and the line after it, the repository form and
+ * one row of the six verdict icons, in front of the wall with the figure at
+ * its right. Then the one object: the featured link's page
  * then beside the same address now, dragged through time (TimeWipe). After
  * it, the four verdicts, the repair, where to use it, and the census totals
  * when a published census is present. Rendered on the server, so every text
@@ -15,6 +17,7 @@ import { join } from "node:path";
 import { redirect } from "next/navigation";
 import { STANDALONE_LINK } from "../components/buttons";
 import { LanternMark } from "../components/icons/LanternMark";
+import { VERDICT_WORDS, VerdictIcon } from "../components/icons/VerdictIcon";
 import { Figure } from "../components/lantern/Figure";
 import { LanternScene } from "../components/lantern/LanternScene";
 import { Wall } from "../components/lantern/Wall";
@@ -35,8 +38,7 @@ import { loadServerConfig } from "../lib/server-config";
 
 export const dynamic = "force-dynamic";
 
-/** The pitch, word for word: the headline, then the rest of it. */
-const HEADLINE = "Links die quietly.";
+/** The pitch, word for word: the headline "Links die quietly." (set on two lines in the markup), then the rest of it. */
 const PITCH_REST =
   "Link Necromancer shows what the page said when you linked it, and brings it back.";
 
@@ -48,8 +50,11 @@ const DEMO_HREF = `/scan/${encodeURIComponent(savedScan.plan.repo.owner)}/${enco
 /** The repository offered under the field as "Try it on". */
 const TRY_REPO = "kirodotdev/Kiro";
 
-const NAV_LINK = `${STANDALONE_LINK} text-base text-link-night underline decoration-link-night underline-offset-4 hover:decoration-2`;
+const NAV_LINK = `${STANDALONE_LINK} text-lg font-normal text-ink underline decoration-rule underline-offset-4 hover:decoration-ink`;
 const FOOT_LINK = `${STANDALONE_LINK} text-link-night underline decoration-link-night underline-offset-2 hover:decoration-2`;
+
+/** The verdicts in the row that ends the first screen, in the prototype's order. */
+const VERDICT_ROW = ["vampire", "ghost", "zombie", "wanderer", "alive", "unknown"] as const;
 
 /** The scan page for a submitted value, or undefined when it is not a repository URL. */
 function scanPathFor(value: string): string | undefined {
@@ -79,18 +84,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
 
   return (
     <>
-      <Wall />
+      <Wall mode="landing" />
       <LanternScene mode="landing" />
-      <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 md:px-8">
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5">
-          <p className="plate -mx-2 flex items-center gap-3 px-2 font-display text-px24 text-ink">
+      {/* The page box spans the screen, so the figure's places are shares of the screen's width, measured from the page's top. */}
+      <div className="relative flex min-h-dvh w-full flex-col px-[clamp(20px,7vw,110px)]">
+        <Figure />
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-10 short:pt-6">
+          <p className="flex items-center gap-3 font-display text-px24 text-ink">
             <LanternMark size={48} />
             Link Necromancer
           </p>
-          <nav
-            aria-label="Site"
-            className="plate -mx-2 flex flex-wrap items-center gap-x-6 gap-y-2 px-2"
-          >
+          <nav aria-label="Site" className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href={DEMO_HREF} className={NAV_LINK}>
               Open the demo scan
             </a>
@@ -106,44 +110,48 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           </nav>
         </header>
 
-        <main className="flex flex-1 flex-col gap-24 pt-4 pb-24 md:pt-6">
-          <div className="flex flex-col gap-6">
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-              <div className="flex min-w-0 flex-col gap-6">
-                <div className="plate -mx-4 flex w-fit max-w-[calc(100%+2rem)] flex-col gap-5 px-4 py-4">
-                  <h1
-                    className="font-display text-px72 leading-none text-balance text-ink underline decoration-lamp decoration-[5px] underline-offset-[10px] max-md:text-px48 max-md:decoration-[3px] max-md:underline-offset-[7px]"
-                    data-lantern-rest=""
-                  >
-                    {HEADLINE}
-                  </h1>
-                  <p className="max-w-quote text-lg font-normal text-ink">{PITCH_REST}</p>
-                </div>
-                <div className="plate -mx-4 max-w-[calc(42rem+2rem)] px-4 py-4">
-                  <RepoForm
-                    scansEnabled={config.ok}
-                    tryRepo={TRY_REPO}
-                    demoHref={DEMO_HREF}
-                    {...(config.ok ? {} : { message: config.message })}
-                    {...(prefill !== undefined ? { defaultValue: prefill } : {})}
-                  />
-                </div>
-              </div>
-              {/* The free wall beside the headline, where the figure stands. */}
-              <div className="relative hidden min-h-[20rem] lg:block" aria-hidden="true">
-                <Figure />
-              </div>
+        <main className="flex flex-1 flex-col pb-24">
+          {/*
+           * The first screen, as in the picture: no plates, the wall's mask makes it faint under the text.
+           * With the 88 px header it is at least 100svh minus 72 px high, so the next section shows its first line.
+           */}
+          <div className="flex min-h-[calc(100svh-160px)] flex-col pb-10 short:pb-6" data-first-screen="">
+            <h1 className="mt-[60px] font-display text-px72 leading-[0.95] text-ink underline decoration-lamp decoration-[3px] underline-offset-[6px] [text-decoration-skip-ink:auto] short:mt-6 md:text-px120 md:decoration-[5px] md:underline-offset-[10px] hero:text-px168 hero:decoration-[7px] hero:underline-offset-[14px]">
+              Links die<br />quietly.
+            </h1>
+            <p className="mt-11 max-w-[32em] text-xl leading-[1.4] font-normal text-ink short:mt-6">{PITCH_REST}</p>
+            <div className="mt-[30px] short:mt-5">
+              <RepoForm
+                scansEnabled={config.ok}
+                tryRepo={TRY_REPO}
+                demoHref={DEMO_HREF}
+                {...(config.ok ? {} : { message: config.message })}
+                {...(prefill !== undefined ? { defaultValue: prefill } : {})}
+              />
             </div>
-            <TimeWipe story={STORY} />
+            <ul
+              aria-label="Verdicts"
+              className="mt-20 flex flex-wrap gap-x-[clamp(16px,2vw,44px)] gap-y-4 short:mt-8"
+            >
+              {VERDICT_ROW.map((v) => (
+                <li key={v} className="flex items-center gap-3 text-lg font-bold text-ink">
+                  <VerdictIcon verdict={v} size={72} />
+                  {VERDICT_WORDS[v]}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <VerdictGuide />
-          {REPAIR !== undefined ? <RepairDiff repair={REPAIR} /> : null}
-          <Surfaces sourceRepo={sourceRepo} />
-          {census !== undefined ? <CensusTotals census={census} /> : null}
+          <div className="flex flex-col gap-24">
+            <TimeWipe story={STORY} />
+            <VerdictGuide />
+            {REPAIR !== undefined ? <RepairDiff repair={REPAIR} /> : null}
+            <Surfaces sourceRepo={sourceRepo} />
+            {census !== undefined ? <CensusTotals census={census} /> : null}
+          </div>
         </main>
 
-        <footer className="plate -mx-4 border-t border-rule px-4 py-4 text-sm text-muted">
+        <footer className="plate border-t border-rule py-4 text-sm text-muted">
           Link Necromancer is open source under the Apache-2.0 licence.
           {sourceRepo !== undefined ? (
             <>

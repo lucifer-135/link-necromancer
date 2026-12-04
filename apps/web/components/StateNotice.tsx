@@ -165,7 +165,43 @@ function Actions({ actions, h }: { actions: NoticeAction[]; h: NoticeHandlers })
   );
 }
 
+type SlimNotice = Extract<Notice, { kind: "saved" | "scans-off" }>;
+
+/** The notices that are one slim line of text, not a box. */
+export function isSlim(notice: Notice): notice is SlimNotice {
+  return notice.kind === "saved" || notice.kind === "scans-off";
+}
+
+function slimText(notice: SlimNotice): string {
+  if (notice.kind === "scans-off") return notice.message;
+  const saved = `Saved result from ${formatLongDate(new Date(notice.savedAt))}, commit ${notice.commitSha.slice(0, 7)}. Live data was slow or unavailable.`;
+  return notice.live ? `${saved} ${liveText(notice.live)}` : saved;
+}
+
+/**
+ * The scans-off message and the saved banner as one slim line of text, in
+ * the order given, with the saved banner's one button at its end.
+ */
+export function NoticeLine({ notices, ...h }: { notices: SlimNotice[] } & NoticeHandlers) {
+  const saved = notices.find((x): x is Extract<Notice, { kind: "saved" }> => x.kind === "saved");
+  return (
+    <div className="notice-line flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
+      {notices.map((x) => (
+        <span key={x.kind} className="tabular-nums">
+          {slimText(x)}
+        </span>
+      ))}
+      {saved === undefined ? null : saved.action === "scan-another" ? (
+        <Button label="Scan another repository" onClick={h.onScanAnother} />
+      ) : (
+        <Button label="Try live again" onClick={h.onTryLive} />
+      )}
+    </div>
+  );
+}
+
 export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandlers) {
+  if (isSlim(notice)) return <NoticeLine notices={[notice]} {...h} />;
   switch (notice.kind) {
     case "steps":
       return (
@@ -230,21 +266,6 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
           <p className="text-sm text-muted">Decided links and comparisons are kept. Exports are marked partial.</p>
         </Frame>
       );
-    case "saved":
-      return (
-        <Frame
-          title={`Saved result from ${formatLongDate(new Date(notice.savedAt))}, commit ${notice.commitSha.slice(0, 7)}. Live data was slow or unavailable.`}
-          actions={
-            notice.action === "scan-another" ? (
-              <Button label="Scan another repository" onClick={h.onScanAnother} />
-            ) : (
-              <Button label="Try live again" onClick={h.onTryLive} />
-            )
-          }
-        >
-          {notice.live ? <p className="text-sm text-muted tabular-nums">{liveText(notice.live)}</p> : null}
-        </Frame>
-      );
     case "offer-saved":
       return (
         <Frame title="The live scan is slow to answer." actions={<Button label="Show saved result" onClick={h.onShowSaved} />}>
@@ -262,10 +283,6 @@ export function StateNotice({ notice, ...h }: { notice: Notice } & NoticeHandler
         <Frame title="You are offline">
           <p className="text-sm text-muted">Resume when you are back online.</p>
         </Frame>
-      );
-    case "scans-off":
-      return (
-        <Frame title={notice.message} />
       );
   }
 }

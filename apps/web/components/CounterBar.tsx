@@ -1,82 +1,79 @@
 /**
- * Header counters: one toggle per verdict plus unchecked and pending
- * (Requirement 4.5). Each toggles a ledger filter; `aria-pressed` and a
- * border carry the state, not colour alone. Counters are not live regions.
- * The dead verdicts (vampire, ghost, zombie) show a large number; the others
- * a small one. Below 640 px the chips scroll sideways with snap points.
+ * Header counters (Requirement 4.5): six equal counters in one row, one per
+ * verdict, each a 48 px icon, the number in Jacquard 24 at 48 px in the
+ * verdict colour and the name under it. Each toggles a ledger filter;
+ * `aria-pressed` and a border carry the state, not colour alone. Unchecked
+ * follows as a small toggle while it has links or its filter is on; pending
+ * is plain small text at the end of the row, only while a scan runs.
+ * Counters are not live regions. Below 640 px the row scrolls sideways with
+ * snap points.
  */
 
 import type { CounterKey } from "../lib/scan/selectors";
-import { COUNTER_KEYS } from "../lib/scan/selectors";
+import { LEDGER_ORDER } from "../lib/scan/selectors";
 import { VERDICT_TEXT } from "./LedgerRow";
 import { VERDICT_WORDS, VerdictIcon } from "./icons/VerdictIcon";
 
-const WORDS: Readonly<Record<CounterKey, string>> = { ...VERDICT_WORDS, unchecked: "Unchecked", pending: "Pending" };
-
-/** The verdicts that need action get a large number. */
-const LARGE: ReadonlySet<CounterKey> = new Set<CounterKey>(["vampire", "ghost", "zombie"]);
-
-function Mark({ k }: { k: CounterKey }) {
-  if (k === "pending") return <span className="text-muted">{WORDS[k]}</span>;
-  const verdict = k === "unchecked" ? "unknown" : k;
-  return (
-    <span className={`inline-flex items-center gap-1.5 ${VERDICT_TEXT[verdict]}`}>
-      <VerdictIcon verdict={verdict} />
-      {WORDS[k]}
-    </span>
-  );
+function n(count: number): string {
+  return count.toLocaleString("en-US");
 }
 
-function Count({ k, n }: { k: CounterKey; n: number }) {
-  const verdict = k === "unchecked" ? "unknown" : k === "pending" ? undefined : k;
-  const tone = verdict === undefined ? "text-ink" : LARGE.has(k) ? VERDICT_TEXT[verdict] : "text-ink";
-  return (
-    <span className={`${LARGE.has(k) ? "font-display text-px48" : "text-sm"} tabular-nums ${tone}`}>{n.toLocaleString("en-US")}</span>
-  );
-}
+const STATE = (pressed: boolean) => (pressed ? "border-ink bg-raised" : "border-rule hover:bg-raised");
+
 export interface CounterBarProps {
   counts: Record<CounterKey, number>;
   active: CounterKey[];
   onToggle?: (key: CounterKey) => void;
   label?: string;
+  /** A scan is running: the pending count shows at the end of the row. */
+  running?: boolean;
 }
 
-export function CounterBar({ counts, active, onToggle, label = "Show only" }: CounterBarProps) {
+export function CounterBar({ counts, active, onToggle, label = "Show only", running = false }: CounterBarProps) {
+  const toggle = (k: CounterKey) => (onToggle ? () => onToggle(k) : undefined);
   // Unchecked only appears once a target is unchecked (or while its filter is on), so the row fits at 1280 px.
-  const keys = COUNTER_KEYS.filter((k) => k !== "unchecked" || counts.unchecked > 0 || active.includes(k));
+  const unchecked = counts.unchecked > 0 || active.includes("unchecked");
   // Below 640 px the chips run to the screen's left edge but stop at the right edge of their own box, so the Filters button beside them never covers one.
   return (
     <div
       role="group"
       aria-label={label}
-      className="-ml-4 flex snap-x snap-mandatory scroll-pl-4 items-center gap-2 overflow-x-auto scrollbar-none pl-4 sm:ml-0 sm:flex-wrap sm:overflow-visible sm:pl-0"
+      className="-ml-4 flex snap-x snap-mandatory scroll-pl-4 items-center gap-2 overflow-x-auto scrollbar-none pl-4 sm:ml-0 sm:overflow-visible sm:pl-0"
     >
-      {keys.map((k) => {
-        const pressed = active.includes(k);
+      {LEDGER_ORDER.map((v) => {
+        const pressed = active.includes(v);
         return (
           <button
-            key={k}
+            key={v}
             type="button"
             aria-pressed={pressed}
-            onClick={onToggle ? () => onToggle(k) : undefined}
-            className={`inline-flex min-h-11 shrink-0 snap-start rounded-control border px-2.5 text-sm ${
-              LARGE.has(k) ? "flex-col items-start justify-center gap-0.5 py-1.5" : "items-center gap-1.5"
-            } ${pressed ? "border-ink bg-raised font-semibold" : "border-rule hover:bg-raised"}`}
+            onClick={toggle(v)}
+            className={`flex min-h-11 min-w-28 flex-1 basis-0 snap-start flex-col items-start gap-1 rounded-control border px-3 py-2 text-sm ${STATE(pressed)}`}
           >
-            {LARGE.has(k) ? (
-              <>
-                <Count k={k} n={counts[k]} />
-                <Mark k={k} />
-              </>
-            ) : (
-              <>
-                <Mark k={k} />
-                <Count k={k} n={counts[k]} />
-              </>
-            )}
+            <span className="flex items-center gap-3">
+              <VerdictIcon verdict={v} size={48} />
+              <span className={`font-display text-px48 tabular-nums ${VERDICT_TEXT[v]}`}>{n(counts[v])}</span>
+            </span>
+            <span className={`${pressed ? "font-semibold" : ""} ${VERDICT_TEXT[v]}`}>{VERDICT_WORDS[v]}</span>
           </button>
         );
       })}
+      {unchecked ? (
+        <button
+          type="button"
+          aria-pressed={active.includes("unchecked")}
+          onClick={toggle("unchecked")}
+          className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-control border px-2.5 text-sm ${STATE(active.includes("unchecked"))}`}
+        >
+          <span className={VERDICT_TEXT.unknown}>Unchecked</span>
+          <span className="tabular-nums text-ink">{n(counts.unchecked)}</span>
+        </button>
+      ) : null}
+      {running ? (
+        <span className="shrink-0 px-1 text-sm text-muted">
+          Pending <span className="tabular-nums">{n(counts.pending)}</span>
+        </span>
+      ) : null}
     </div>
   );
 }

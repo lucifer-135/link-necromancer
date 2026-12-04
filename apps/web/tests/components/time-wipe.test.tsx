@@ -84,6 +84,21 @@ describe("TimeWipe", () => {
     expect(html.match(/data-decor/g)?.length).toBeGreaterThanOrEqual(3);
   });
 
+  it("grows up to 1400 px wide, and its text grows with it", () => {
+    const section = /<section[^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(section.split(" ")).toEqual(expect.arrayContaining(["plate", "w-full", "max-w-[1400px]"]));
+    const classOf = (needle: string) => {
+      const i = html.indexOf(needle);
+      const open = html.lastIndexOf("<", i);
+      return /class="([^"]*)"/.exec(html.slice(open, i))?.[1]?.split(" ") ?? [];
+    };
+    expect(classOf("What is the most frequently asked question")).toEqual(expect.arrayContaining(["md:text-quote", "2xl:text-xl", "2xl:font-normal"]));
+    expect(classOf("A guide to &lt;interviews&gt;")).toEqual(expect.arrayContaining(["md:text-title", "2xl:text-2xl"]));
+    expect(classOf(STORY.now.headline)).toEqual(expect.arrayContaining(["md:text-base", "2xl:text-xl", "2xl:font-normal"]));
+    expect(classOf("“Best odds online”")).toEqual(expect.arrayContaining(["md:text-2xl", "2xl:text-display-sm"]));
+    expect(html).toContain("2xl:h-[34rem]");
+  });
+
   it("works without a title or a quote", () => {
     const bare = renderToStaticMarkup(
       <TimeWipe story={{ ...STORY, then: { text: "Words.", archivedOn: "1 May 2018" }, now: { headline: "Gone.", checkedOn: "2 May 2026" } }} />,

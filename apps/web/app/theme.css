@@ -28,8 +28,8 @@
   --color-lamp: #F6B948;
   /* Links on the dark ground */
   --color-link-night: #B3BEFF;
-  /* The wall's lines: decoration behind the page, never text to read */
-  --color-wall: #6A5640;
+  /* The wall's lines: decoration behind the page, never text to read; faint under text through the wall's mask */
+  --color-wall: #D9A75F;
 
   /* The white page: an archived page as it was, with the browser's own link blue */
   --color-paper: #FFFFFF;
@@ -82,6 +82,11 @@
   --text-px72--line-height: 1;
   --text-px96: 6rem;
   --text-px96--line-height: 1;
+  /* Landing only: the headline, 120 px from 768 px wide, 168 px from 1280 × 780 */
+  --text-px120: 7.5rem;
+  --text-px120--line-height: 0.95;
+  --text-px168: 10.5rem;
+  --text-px168--line-height: 0.95;
 
   /* Quoted page text: at most 68 characters per line (max-w-quote) */
   --container-quote: 68ch;

@@ -119,9 +119,10 @@ describe("Jacquard 24 is set only at multiples of 24 px and never bold", () => {
     expect(displayClasses.length).toBeGreaterThan(4);
   });
 
-  it.each(["text-px24", "text-px48", "text-px72", "text-px96"])("%s is a multiple of 24 px", (step) => {
+  it.each(["text-px24", "text-px48", "text-px72", "text-px96", "text-px120", "text-px168"])("%s is a multiple of 24 px", (step) => {
     const theme = readFileSync(join(appDir, "theme.css"), "utf8");
     const px = Number(step.slice(7));
+    expect(px % 24).toBe(0);
     expect(theme).toContain(`--text-px${px}: ${px / 16}rem;`);
   });
 
@@ -129,7 +130,7 @@ describe("Jacquard 24 is set only at multiples of 24 px and never bold", () => {
     for (const { file, classes } of displayClasses) {
       const sizes = classes.split(/\s+/).filter((c) => /(?:^|:)text-(?:xs|sm|base|quote|lg|xl|title|2xl|display|display-sm|px\d+)$/.test(c));
       expect(sizes.length, `${file}: ${classes}`).toBeGreaterThan(0);
-      for (const s of sizes) expect(s, `${file}: ${classes}`).toMatch(/text-px(?:24|48|72|96)$/);
+      for (const s of sizes) expect(s, `${file}: ${classes}`).toMatch(/text-px(?:24|48|72|96|120|168)$/);
       expect(classes, file).not.toMatch(/font-(?:semibold|bold|medium)|tracking-/);
     }
   });

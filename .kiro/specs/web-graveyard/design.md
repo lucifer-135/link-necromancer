@@ -501,8 +501,8 @@ The visitor stands in the dark in front of a wall. The wall is covered with the 
 |---|---|
 | The wall (`components/lantern/Wall.tsx`) | Decoration: what dead pages said; hidden from assistive technology |
 | The dark layer with one hole of warm light (`app/lantern.css`) | The visitor's lantern; on the scan page, a still, soft light |
-| The figure (landing, `components/lantern/Figure.tsx`) | Something comes closer while you look elsewhere; seen only as missing words |
-| Solid `ground` plates behind text | Text stays readable wherever the light falls |
+| The figure (landing, `components/lantern/Figure.tsx`) | Something comes closer while you look elsewhere; a near-black shape with two lamp-coloured eyes, seen where the light falls and as missing words |
+| `ground` plates with soft edges behind text after the landing's first screen | Text stays readable wherever the light falls, and no rectangle is cut out of the wall |
 | White paper side (`paper`, serif, `on-paper`) | The page as it was when it was linked (comparison) |
 | Dark side (`ground`, sans) | What is there now (comparison) |
 | Fading text (`then` → `gone` on the dark ground, `paper-ink` → `paper-muted` on paper; dashed underline) | Text that is no longer on the page |
@@ -511,7 +511,7 @@ The visitor stands in the dark in front of a wall. The wall is covered with the 
 | Date line | Proven moments in the link's life |
 | Verdict icon + word, in the verdict colour | Verdict |
 | Skull beside "Runs code" | The link runs code |
-| Large numbers on the vampire, ghost and zombie counters | The verdicts that need action |
+| Six equal counters with large numbers | How many links have each verdict |
 | The one filled `lamp` button (Scan on the landing page, Export on the scan page) | The one thing to do on this screen; every other button is an outline |
 | Lantern mark in the header, flame flickering while a scan runs | The product; a scan is running |
 | Thin progress bar in the header | Share of targets decided |
@@ -525,7 +525,7 @@ The visitor stands in the dark in front of a wall. The wall is covered with the 
 
 Bundled with `next/font/local` (part of Next.js) from woff2 files in `app/fonts/`, Latin subset, `display: 'swap'`, with the SIL Open Font License texts committed beside them:
 
-- **Jacquard 24** (OFL 1.1), 400: the logo name, the headline, section headings, the big numbers and verdict names at 24 px and above. Only at `text-px24`, `text-px48`, `text-px72` or `text-px96`, never bold, never letter-spaced (`tests/fonts.test.ts` checks every `font-display` class list).
+- **Jacquard 24** (OFL 1.1), 400: the logo name, the headline, section headings, the big numbers and verdict names at 24 px and above. Only at `text-px24`, `text-px48`, `text-px72` or `text-px96`, and for the landing headline `text-px120` and `text-px168`, all multiples of 24 px, never bold, never letter-spaced (`tests/fonts.test.ts` checks every `font-display` class list).
 - **Atkinson Hyperlegible** (OFL 1.1), 400, 700: all other text of the tool, including the comparison sentence.
 - **IM Fell Double Pica** (OFL 1.1), 400: only the wall and the inscription (`font-fell`).
 - The archived page (the then side and the landing's white layer) uses `font-serif`, the browser's default `"Times New Roman", Times, serif`, like a page without a style sheet.
@@ -552,7 +552,7 @@ WCAG 2.x contrast ratios computed for this spec; `tests/theme.test.ts` recompute
 | `rule` | `#7F6A4C` | Borders, date line, underlines (non-text, ≥ 3:1) | 3.79 | 3.55 | 3.14 | 3.12 | 3.17 |
 | `lamp` | `#F6B948` | The filled button, the headline underline, the wipe handle, the flame, 2 px focus outline with a 2 px offset | 11.13 | 10.43 | 9.22 | 9.17 | 9.31 |
 | `link-night` | `#B3BEFF` | Links on the dark ground | 10.92 | 10.23 | 9.05 | 9.00 | 9.13 |
-| `wall` | `#6A5640` | The wall's lines (decoration, not text to read) | — | — | — | — | — |
+| `wall` | `#D9A75F` | The wall's lines (decoration, not text to read), faint under text through the mask | — | — | — | — | — |
 | `vampire` | `#FF6B4E` | Vampire icon and word | 6.95 | 6.51 | 5.76 | 5.73 | 5.81 |
 | `ghost` | `#EDE3D0` | Ghost | 15.36 | 14.40 | 12.73 | 12.67 | 12.85 |
 | `zombie` | `#A8CC5A` | Zombie | 10.66 | 9.99 | 8.84 | 8.79 | 8.92 |
@@ -560,7 +560,7 @@ WCAG 2.x contrast ratios computed for this spec; `tests/theme.test.ts` recompute
 | `alive` | `#F2C14E` | Alive | 11.65 | 10.92 | 9.66 | 9.61 | 9.75 |
 | `unknown` | `#A89880` | Unknown and unchecked | 6.95 | 6.52 | 5.76 | 5.73 | 5.82 |
 
-The brightest part of the wall is a `wall` line under the centre of the light, where the warm tint (`lamp` at 12%) lies over it: `#7B6241`. Text never stands on it: every text block sits on a solid plate. The `lamp` focus ring, which can fall on the wall beside its element, keeps 3.26:1 against it. `tests/theme.test.ts` recomputes this from `theme.css` and `lantern.css`.
+The wall is bright, as in the approved prototype. Under the landing's first screen it stands at 28% (the mask); its brightest spot there is a `wall` line at 28% over `ground` under the centre of the light, where the light's warm stop (`rgb(255 176 64 / 0.2)`) and the flicker tint (`/ 0.06`) lie over it. `ink` keeps at least 4.5:1 and the `lamp` focus ring at least 3:1 against it. Elsewhere text sits on a plate. `tests/theme.test.ts` recomputes this from `theme.css` and `lantern.css`.
 
 The white page (the landing wipe and the then side of every comparison) has its own tokens, measured on `paper`:
 
@@ -580,10 +580,10 @@ Every foreground token passes 4.5:1 on every surface it is used on, and both end
 
 ### The wall, the light and the figure
 
-- **Wall** (`components/lantern/Wall.tsx`, lines in `lib/lantern/wall-lines.ts`, order from `wallEntries(seed, count)` in `lib/lantern/wall.ts`): about 70 lines in plain words, repeated and shuffled with a seeded generator (`WALL_SEED`), so the server and the browser render the same markup. Each entry has a face (serif, sans or mono) and a size step. It is a `fixed inset-0` layer in `wall` on `ground`, `aria-hidden`, `inert`, `select-none` and `pointer-events-none`, behind the page in its own stacking context.
-- **Light** (`components/lantern/LanternScene.tsx`, styles in `app/lantern.css`, the only file allowed a gradient): one `fixed` dark layer, `400vmax` square and centred on the light point, with a radial gradient that is clear in the middle and `ground` at 93% (landing) or 97% (scan page) outside. A child carries the warm tint and the flicker (an `opacity` keyframe). The point is set only through `transform: translate3d(x, y, 0)`. Its rest point is beside the headline (CSS default, then measured once from the headline on load). On the landing page a mouse or pen pointer moves the target; each animation frame moves the light a share of the way (`follow` in `lib/lantern/motion.ts`) and stops when it is there; a touch tap moves the target to the tap. With reduced motion the light rests and the flicker does not run. On the scan page (`mode="reading"`) the light is still, wider and softer, and has no flicker.
-- **Figure** (`components/lantern/Figure.tsx`, from 1024 px, landing only): four silhouettes filled with `ground`, in the wall's layer, standing in the free wall to the right of the headline and above the time wipe, each larger than the last. Only the current one is visible (`opacity`); the others are transparent. `figureAfter(state, distance, radius)` in `lib/lantern/motion.ts` marks it seen once the light's centre comes within the radius and advances it to the next position once the light has moved beyond 1.6 radii; the last position stays. Positions are measured on load and on resize, never on pointer move. It never catches the pointer. A form submit on the landing page hides it.
-- **Plates**: every block of text on the landing page and every panel with text on the scan page has a solid `ground` (or `panel`, `raised`, `paper`) background.
+- **Wall** (`components/lantern/Wall.tsx`, lines in `lib/lantern/wall-lines.ts`, rows from `wallRows(seed)` in `lib/lantern/wall.ts`): about 70 lines in plain words, repeated and shuffled with a seeded generator (`WALL_SEED`), so the server and the browser render the same markup. As in the prototype, each row is IM Fell Double Pica at 19 to 53 px (`19 + r·r·34`), set 1.16 sizes below the last, shifted 0 to 89 px left, turned at most 0.45°, at 55 to 100% strength, with about 3.5% of its words struck through, and long enough to cross a 2560 px screen. It is a `fixed` layer in `wall` on `ground`, `aria-hidden`, `inert`, not selectable and not hit by the pointer, behind the page. On the landing page (`data-mode="landing"`) a mask makes it faint under the first screen's text: `linear-gradient(to right, 28% 0, 28% 45%, 100% 72%)`; below 1024 px the whole wall is at 28% opacity.
+- **Light** (`components/lantern/LanternScene.tsx`, styles in `app/lantern.css`, the only file allowed a gradient): one `fixed` dark layer, `360vmax` square and centred on the light point, with the prototype's stops: `radial-gradient(circle closest-side, rgb(255 176 64 / 0.2) 0, rgb(150 84 24 / 0.16) 4.2%, rgb(40 22 12 / 0.6) 9.5%, rgb(16 11 9 / 0.93) 15%, rgb(16 11 9 / 0.965) 22%, rgb(16 11 9 / 0.97) 100%)` (landing), or a still `ground` at 72% to 98.5% (scan page). A child carries a faint warm tint and the flicker (an `opacity` keyframe). The point is set only through `transform: translate3d(x, y, 0)`. Its rest point is the prototype's, right of the headline at 72% of the width and 42% of the height. On the landing page a mouse or pen pointer moves the target; each animation frame moves the light a share of the way (`follow` in `lib/lantern/motion.ts`) and stops when it is there; a touch tap moves the target to the tap. With reduced motion the light rests and the flicker does not run. On the scan page (`mode="reading"`) the light is still, wider and softer, and has no flicker.
+- **Figure** (`components/lantern/Figure.tsx`, from 1024 px, landing only): the prototype's hooded shape (360 × 900 viewBox) filled `#050302` with two `lamp` eyes, between the wall and the dark layer, in the page's own box so it scrolls away with the first screen. Its four places are the prototype's: centre at 80%, 74%, 83% and 70% of the width at scale 0.30, 0.46, 0.70 and 1.05, feet 40 px below the first view (`top: calc(100svh + 40px - height)`). It may stand behind the row of verdict icons. Only the current one is visible (`opacity`); the others are transparent. `figureAfter(state, distance, radius)` in `lib/lantern/motion.ts` marks it seen once the light's centre comes within the radius (330 px) and advances it to the next position once the light has moved beyond 1.6 radii; the last position stays. Positions are measured on load and on resize, never on pointer move. It never catches the pointer. A form submit on the landing page hides it.
+- **Plates**: the landing's first screen has none. Every later block of text on the landing page and every panel with text on the scan page has a solid `ground` (or `panel`, `raised`, `paper`) background; `.plate` adds soft edges, `box-shadow: 0 0 64px 40px var(--color-ground)`, the one shadow in the app, in `lantern.css`.
 - **Scan page**: the wall stands behind the gutters between the header, the ledger and the comparison (from 1024 px). The header lantern's flame flickers while the scan runs (`lantern-flicker`, inside `prefers-reduced-motion: no-preference`).
 
 ### Inscription (`components/Inscription.tsx`, `inscriptionFor` in `lib/ui/inscription.ts`)
@@ -601,7 +601,7 @@ For a `vampire`, `ghost` or `zombie` comparison the header shows the years in IM
 | `text-base` | 16 px / 1.5 | sans | Tool text |
 | `text-quote` | 18 px / 1.65 | serif | Then page text (browser serif), max 68 characters per line |
 | `text-lg` | 20 px / 1.4 | sans 700 | Comparison sentence |
-| `text-px24` to `text-px96` | 24, 48, 72, 96 px / 1.1 or 1 | Jacquard 24 | Logo name, headline (72, 48 below 768 px), section headings (48), big numbers (48), verdict names (24), large dates (48) |
+| `text-px24` to `text-px96` | 24, 48, 72, 96 px / 1.1 or 1 | Jacquard 24 | Logo name, section headings (48), big numbers (48), verdict names (24), large dates (48, 72 from 1536 px) |
 | `text-xl` | 25 px / 1.3 | sans 600 | Scan page title, landing section headings |
 | `text-title` | 26 px / 1.25 | browser serif 600 | Landing: the archived page's title |
 | `text-2xl` | 32 px / 1.2 | sans 600 | Landing: the hijacker's quote, census totals |
@@ -613,9 +613,10 @@ Spacing uses Tailwind steps `1 2 3 4 6 8 12 16`. Radius 4 px on controls, 0 on p
 ### Scan screen (≥ 1024 px)
 
 ```
-Link Necromancer  owner/repo @ abc1234                          [Cancel scan] [Export]
- 2        5        3                                    [Files]
-Vampire  Ghost    Zombie   Wanderer 4  Unknown 1  Alive 40  Pending 12
+[lantern] Link Necromancer  owner/repo @ abc1234   (one baseline)  [Cancel scan] [Export]
+[icon] 2 | [icon] 5 | [icon] 3 | [icon] 4 | [icon] 1 | [icon] 40   Pending 12   [Files]
+Vampire  | Ghost    | Zombie   | Wanderer | Unknown  | Alive
+Scans are off on this server. ... Saved result from ..., commit abc1234. ... [Try live again]
 ┌ Ledger 360 px ───────────────┐┌ Comparison ─────────────────────────────────────────────┐
 │▌[icon] Vampire       90%     ││ [icon] Vampire  domain changed hands  90%  Runs code     │
 │ old-docs.example.io/guide    ││ README.md line 14 linked this page on 12 March 2019      │
@@ -633,10 +634,10 @@ Vampire  Ghost    Zombie   Wanderer 4  Unknown 1  Alive 40  Pending 12
 - DOM and Tab order: skip link, header, counters, filters, ledger, comparison.
 - "Cancel scan" appears once, in the header. While a scan starts, a steps notice (below) takes its place; it has no button. The GitHub Action instructions appear once the scan has a result.
 - **Steps while a scan starts** (`components/ScanSteps.tsx`, `scanSteps(state)`): the notice "Scanning owner/repo" lists "Read the repository", "Find the links" and "Check the links", each with a state word (`Waiting`, `Working`, `Done`) and a detail, and the seconds since the scan began. It shows while the phase is `planning` or `checking` and shows only state the code has. The plan is one request that reads the files and finds the links, so while it is open the first two steps both say `Working` and the third says `Waiting`; the note says so. When the plan arrives the first two say `Done` with the file count and link count from the plan, and the third says `Working` with "decided of total" until the check pass ends (`Done` in the `recalling` and `done` phases). There is no spinner and no motion.
-- **Counters**: the vampire, ghost and zombie counters set their number large (`text-2xl`, in the verdict colour) above the icon and word; wanderer, unknown, alive, unchecked and pending set a small number (`text-sm`) beside the word. All are `<button aria-pressed>` filters with 44 px height, reached by Tab and toggled with Enter or Space.
+- **Counters**: six equal counters in one row (`flex-1 basis-0`), one per verdict: the 48 px icon and the number in Jacquard 24 at 48 px in the verdict colour, the verdict word under them. Unchecked follows as a small toggle while it has links or its filter is on. Pending is plain small text at the end of the row, only while a scan runs. The counters are `<button aria-pressed>` filters at least 44 px high, reached by Tab and toggled with Enter or Space.
 - **One filled button**: the Export button is the only filled button on the scan page (`PRIMARY_BUTTON` in `components/buttons.ts`). Cancel scan, Back to all links, every notice button, Copy and Try again are outlines (`QUIET_BUTTON`). The text of no button carries an arrow.
-- The File select has a fixed maximum width (`max-w-52`) so long file names never squeeze the verdict filters onto more rows. Counter chips are compact (`px-2.5`, `gap-1.5`), and the Unchecked chip is left out while its count is 0 and its filter is off, so at 1280 px the counters and the File select fit on one row (the large chips are 76 px tall).
-- With saved data on screen, one notice box carries the saved banner, the reason the live scan stopped (error message, or limit and countdown) and one quiet action: "Try live again", or "Scan another repository" for `repo-not-found` and `invalid-repo-url`.
+- The File select has a fixed maximum width (`max-w-52`) so long file names never squeeze the verdict filters onto more rows. The Unchecked chip is left out while its count is 0 and its filter is off, so at 1280 px the counters and the File select fit on one row.
+- With saved data on screen, the saved banner, the reason the live scan stopped (error message, or limit and countdown) and one quiet action ("Try live again", or "Scan another repository" for `repo-not-found` and `invalid-repo-url`) are one slim line of text with the button at its end (`NoticeLine`). The scans-off message joins the same line; other notices stay boxes.
 - Now-statement headlines and evidence values wrap long addresses (`overflow-wrap: anywhere`).
 - **Ledger rows** are `<li><button aria-current>` with `py-5` and no border between rows, so the air between rows separates them. The first line holds the verdict icon and word in the verdict colour (`text-base`), "Runs code" with its kind as plain text, and the confidence at the right. The address is below it in monospace at `text-base` in `ink`; the `file:line` below that is monospace `text-sm` in `muted`. The proposed fix or its state follows under a "Proposed fix" label; an `unlink` fix reads "Remove the link, keep its text". The selected row uses `raised` and a 3 px left bar in the verdict colour. Nothing inside a row has a border, radius or fill of its own. Vampire old URLs are text only.
 - **Comparison pair**: the then side sets `bg-paper text-paper-ink on-paper` with the serif for the archived words and `text-link` for its links; the now side sets `bg-ground text-ink` with the sans for everything. Both sides use the landing wipe's padding (`px-5 py-5`, `md:px-10 md:py-9`) and sit in one bordered grid. From 768 px the grid has `md:grid-rows-[minmax(0,1fr)]` and `md:max-h-[70vh]`, so both sides are as high as the taller one and a side with more text scrolls inside that height; each side keeps a tab stop for keyboard scrolling. The side headings are plain `Then` and `Now` with the date in a line under them.
@@ -652,7 +653,7 @@ Vampire  Ghost    Zombie   Wanderer 4  Unknown 1  Alive 40  Pending 12
 
 ```
 [lantern] Link Necromancer                         Open the demo scan   Source on GitHub
-Links die quietly.                      (72 px sans 600, underlined in lamp)
+Links die                               (Jacquard 24, 168 / 120 / 72 px, 7 px lamp underline)
 Link Necromancer shows what the page said when you linked it, and brings it back.
 [ https://github.com/owner/repo            ] [Scan]          (Scan is the one filled button)
 Try it on [kirodotdev/Kiro] or the demo scan      (scans off: "Try it on the demo scan" only)
@@ -686,7 +687,7 @@ The repair (`components/landing/RepairDiff.tsx`) comes from `featuredRepair`: th
 
 ### Icons (`lib/ui/pixel-icons.ts`, `components/icons/`)
 
-Eight pixel drawings on a 24 × 24 grid: vampire, ghost, zombie, wanderer, alive, unknown, skull (links that run code) and lantern (logo, header mark, favicon). Each is a letter map (`MAPS`), one letter per pixel, with base tones per letter (`TONES`). The shading rule (`shade`): a filled pixel whose upper or left neighbour is outside the shape (empty, a hole or the wick) takes the base tone moved 35% towards white; one whose lower or right neighbour is outside takes it 35% towards black; both or neither keep the base tone. `toPaths` merges each row's runs into rectangles and groups them into one path per colour; `ICON_PATHS` is computed once when the module loads. `PixelIcon` renders inline SVG with `shape-rendering="crispEdges"`, only at 24, 48, 72 or 96 px. Icons keep their own colours; the word beside them carries the verdict colour token. Beside a word an icon is `aria-hidden="true"`; standalone it is `role="img"` with `<title>`. `app/icon.svg` is `lanternSvg()`: the lantern on a `ground` square. While a scan runs, the lantern's flame colours on the scan page carry `lantern-flicker`.
+Eight approved pixel drawings on a 24 × 24 grid, read from `lib/ui/pixel-icons.json`: vampire, ghost, zombie, wanderer, alive, unknown, skull (links that run code) and lantern (logo, header mark, favicon). The file has `tones` (one letter per material, four colours from dark to light) and `icons` (24 rows of 24 letters; `.` is empty); `MAPS` and `TONES` are its two parts. The shading rule (`shade`) for a pixel with the letter c: `run(dx, dy)` counts the steps in that direction until the letter is not c or the grid ends, from 1 up to 5; lit is the smaller of `run(-1, 0)` and `run(0, -1)`, shade the smaller of `run(1, 0)` and `run(0, 1)`. The tone is 2; it is 3 when lit is 1 and shade is more than 1; otherwise, when shade is 1, it is 0 if lit is more than 2 and else 1; otherwise, when shade is 2 and lit is more than 2, it is 1. The colour is `tones[c][tone]`. `toPaths` merges each row's runs into rectangles and groups them into one path per colour; `ICON_PATHS` is computed once when the module loads. `PixelIcon` renders inline SVG with `shape-rendering="crispEdges"`, only at 24, 48, 72 or 96 px. Icons keep their own colours; the word beside them carries the verdict colour token. Beside a word an icon is `aria-hidden="true"`; standalone it is `role="img"` with `<title>`. `app/icon.svg` is `lanternSvg()`: the lantern on a `ground` square. While a scan runs, the lantern's flame colours on the scan page carry `lantern-flicker`.
 
 | Icon | Shape | Silhouette cue |
 |---|---|---|

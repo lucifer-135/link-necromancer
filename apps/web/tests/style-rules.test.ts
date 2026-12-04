@@ -52,8 +52,12 @@ describe("the page stays flat and plain", () => {
     expect(hits).toEqual([]);
   });
 
-  it("uses no shadows or blur anywhere, the light included", () => {
-    expect(offenders(/shadow|backdrop-blur|\bblur(?:-|\b)/gi)).toEqual([]);
+  it("uses no shadows or blur anywhere, except the soft edge of the plates in the file that draws the light", () => {
+    expect(offenders(/shadow|backdrop-blur|\bblur(?:-|\b)/gi).filter((o) => !o.startsWith(`${relative(webDir, LIGHT_FILE)}:`))).toEqual([]);
+    const light = code(LIGHT_FILE);
+    const shadows = [...light.matchAll(/([^{}]+)\{[^{}]*shadow[^{}]*\}/g)].map((m) => m[1].trim());
+    expect(shadows).toEqual([".plate"]);
+    expect(light).not.toMatch(/backdrop-blur|\bblur\(|text-shadow|drop-shadow/);
   });
 
   it("sets no label in capitals, no italic and no letter spacing", () => {

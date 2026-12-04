@@ -71,7 +71,13 @@ The defaults are the featured link; `--repo owner/repo --file path --line N --ur
 
 ## Fonts
 
-Source Serif 4 (quoted page text) and IBM Plex Sans (the tool's own text) are bundled as Latin-subset woff2 files in `app/fonts/` under the SIL Open Font License 1.1. The licence texts are beside them: `SourceSerif4-OFL.txt` and `IBMPlexSans-OFL.txt`. URLs, `file:line` and commit ids use the system monospace stack.
+Three faces are bundled as Latin-subset woff2 files in `app/fonts/` under the SIL Open Font License 1.1, with their licence texts beside them:
+
+- Jacquard 24 (`Jacquard24-OFL.txt`): the logo name, the headline, section headings, big numbers and verdict names, always at a multiple of 24 px and never bold.
+- Atkinson Hyperlegible, regular and bold (`AtkinsonHyperlegible-OFL.txt`): all other text of the tool.
+- IM Fell Double Pica (`IMFellDoublePica-OFL.txt`): only the wall and the inscription of years.
+
+The archived page uses the browser's own default serif, like a page without a style sheet. URLs, `file:line` and commit ids use the system monospace stack.
 
 ## Checks by hand
 

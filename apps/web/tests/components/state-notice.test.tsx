@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { StateNotice, countdown, type Notice } from "../../components/StateNotice";
+import { NoticeLine, StateNotice, countdown, isSlim, type Notice } from "../../components/StateNotice";
 
 const render = (n: Notice) => renderToStaticMarkup(<StateNotice notice={n} />);
 
@@ -140,6 +140,32 @@ describe("StateNotice", () => {
     expect(html).toContain(msg);
     expect(html.match(/Scans are off/g)).toHaveLength(1);
     expect(html).not.toMatch(/NECRO_SERVER_SECRET|GITHUB_TOKEN/);
+  });
+
+  it("sets scans off and the saved banner as one slim line of text with the button at its end", () => {
+    const html = renderToStaticMarkup(
+      <NoticeLine
+        notices={[
+          { kind: "scans-off", message: "Scans are off on this server. You can still open the demo scan." },
+          { kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "7d41c9e02b6f", action: "try-live" },
+        ]}
+      />,
+    );
+    // One line: no boxes, no border, no heading weight; both texts, then the one button.
+    expect(html.match(/<div/g)).toHaveLength(1);
+    expect(/<div class="([^"]*)"/.exec(html)?.[1]).not.toMatch(/border|bg-panel|py-4/);
+    expect(html).not.toContain("font-semibold");
+    const scansOff = html.indexOf("Scans are off on this server.");
+    const saved = html.indexOf("Saved result from 10 January 2026, commit 7d41c9e.");
+    const button = html.indexOf("<button");
+    expect(scansOff).toBeGreaterThan(-1);
+    expect(scansOff).toBeLessThan(saved);
+    expect(saved).toBeLessThan(button);
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html.trimEnd().endsWith("Try live again</button></div>")).toBe(true);
+    expect(isSlim({ kind: "saved", savedAt: "x", commitSha: "y", action: "try-live" })).toBe(true);
+    expect(isSlim({ kind: "scans-off", message: "m" })).toBe(true);
+    expect(isSlim({ kind: "offline" })).toBe(false);
   });
 
   it("is not a live region; announcements go through the page's one live region", () => {

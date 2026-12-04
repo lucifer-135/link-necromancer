@@ -110,6 +110,16 @@ describe("ScanScreenView", () => {
     expect(html).toContain('href="/"');
   });
 
+  it("sets the header on one baseline: the lantern and the name as on the landing page, the repository, the commit", () => {
+    const html = render(props(withGhost()));
+    const line = /<div class="([^"]*)"><a href="\/" class="([^"]*)">([\s\S]*?)<\/a>/.exec(html);
+    expect(line).not.toBeNull();
+    expect(line?.[1].split(" ")).toEqual(expect.arrayContaining(["items-baseline", "sm:flex-nowrap"]));
+    expect(line?.[2].split(" ")).toEqual(expect.arrayContaining(["items-baseline", "font-display", "text-px24"]));
+    expect(line?.[3]).toMatch(/<svg[^>]*width="48"[^>]*height="48"[^>]*class="self-center"/);
+    expect(line?.[3]).toContain('data-icon="lantern"');
+  });
+
   it("lists every planned target as pending before any verdict", () => {
     const html = render(props(planned()));
     expect(html.match(/Waiting to be checked/g)?.length).toBe(2);
@@ -142,13 +152,13 @@ describe("ScanScreenView", () => {
     expect(render(props(s))).toMatch(/<select id="file-filter"[^>]*class="[^"]*\bw-full max-w-52\b/);
   });
 
-  it("keeps the counters on one row at 1280 px: no Unchecked counter while it is 0, compact chips", () => {
+  it("keeps the counters on one row at 1280 px: six equal verdict counters, no Unchecked counter while it is 0, Pending as text", () => {
     const html = render(props(withGhost()));
     const bar = /role="group" aria-label="Show only"[\s\S]*?<\/div>/.exec(html)?.[0] ?? "";
     expect(bar).not.toContain("Unchecked");
-    expect([...bar.matchAll(/<button/g)].length).toBe(7);
-    expect(bar).toMatch(/<button[^>]*class="[^"]*\bpx-2\.5\b/);
-    expect(bar).toMatch(/<button[^>]*class="[^"]*\bgap-1\.5\b/);
+    expect([...bar.matchAll(/<button/g)].length).toBe(6);
+    for (const b of bar.match(/<button[^>]*>/g) ?? []) expect(b).toMatch(/class="[^"]*\bflex-1\b[^"]*\bbasis-0\b/);
+    expect(bar).toMatch(/>Pending <span class="tabular-nums">/);
   });
 
   it("hides the scrollbar under the verdict filters on a phone, and keeps them scrollable", () => {
@@ -216,6 +226,18 @@ describe("ScanScreenView", () => {
     const html = render(props(withGhost()));
     expect(html).toContain("Keep checking with the GitHub Action");
     expect(html).toContain("&lt;owner&gt;/&lt;repo&gt;");
+  });
+
+  it("joins the scans-off message and the saved banner into one slim line", () => {
+    const notices: Notice[] = [
+      { kind: "scans-off", message: "Scans are off on this server. You can still open the demo scan." },
+      { kind: "saved", savedAt: "2026-01-10T08:00:00.000Z", commitSha: "abc1234def", action: "try-live" },
+    ];
+    const html = render(props(withGhost(), { notices }));
+    const line = /<div class="[^"]*\bnotice-line\b[^"]*">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+    expect(line).toContain("Scans are off on this server.");
+    expect(line).toContain("Saved result from 10 January 2026");
+    expect(line).toMatch(/Try live again<\/button>$/);
   });
 
   it("uses no motion classes, gradients or shadows", () => {

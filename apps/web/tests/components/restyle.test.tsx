@@ -161,24 +161,42 @@ describe("ledger row", () => {
 
 describe("counters", () => {
   const counts: Record<CounterKey, number> = { vampire: 2, ghost: 12, zombie: 4, wanderer: 3, unknown: 1, alive: 300, unchecked: 5, pending: 673 };
-  const html = renderToStaticMarkup(<CounterBar counts={counts} active={["ghost"]} />);
+  const html = renderToStaticMarkup(<CounterBar counts={counts} active={["ghost"]} running />);
   const numberClass = (n: number) => tokens(new RegExp(`<span class="([^"]*)">${n}</span>`).exec(html)?.[1] ?? "");
+  const buttons = [...html.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)];
 
-  it("sets the dead verdicts in large numbers", () => {
-    for (const n of [2, 12, 4]) expect(numberClass(n), String(n)).toContain("text-px48");
-  });
-
-  it("sets alive, wanderer, unknown, unchecked and pending small", () => {
-    for (const n of [300, 3, 1, 5, 673]) {
-      expect(numberClass(n), String(n)).toContain("text-sm");
-      expect(numberClass(n), String(n)).not.toContain("text-px48");
+  it("sets every verdict number in Jacquard 24 at 48 px, in the verdict colour", () => {
+    for (const [n, tone] of [[2, "text-vampire"], [12, "text-ghost"], [4, "text-zombie"], [3, "text-wanderer"], [1, "text-unknown"], [300, "text-alive"]] as const) {
+      expect(numberClass(n), String(n)).toEqual(expect.arrayContaining(["font-display", "text-px48", tone]));
     }
   });
 
+  it("makes six equal counters: a 48 px icon, the number, the name under it", () => {
+    const verdicts = buttons.slice(0, 6);
+    expect(verdicts.map((b) => /<span class="[^"]*">([A-Z][a-z]+)<\/span>/.exec(b[1])?.[1])).toEqual(["Vampire", "Ghost", "Zombie", "Wanderer", "Unknown", "Alive"]);
+    for (const [open, inner] of verdicts.map((b) => [b[0], b[1]] as const)) {
+      expect(tokens(/class="([^"]*)"/.exec(open)?.[1] ?? "")).toEqual(expect.arrayContaining(["flex-1", "basis-0"]));
+      expect(inner).toMatch(/<svg[^>]*width="48"[^>]*height="48"/);
+      const icon = inner.indexOf("<svg");
+      const number = inner.indexOf("text-px48");
+      const name = inner.search(/>[A-Z][a-z]+<\/span>/);
+      expect(icon).toBeLessThan(number);
+      expect(number).toBeLessThan(name);
+    }
+  });
+
+  it("sets unchecked and pending small", () => {
+    for (const n of [5, 673]) {
+      expect(numberClass(n), String(n)).toContain("tabular-nums");
+      expect(numberClass(n), String(n)).not.toContain("text-px48");
+    }
+    expect(html).toMatch(/class="[^"]*\btext-sm\b[^"]*">Pending /);
+  });
+
   it("stays a row of toggle buttons that Tab and Space reach", () => {
-    const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
-    expect(buttons).toHaveLength(8);
-    for (const b of buttons) {
+    const opens = buttons.map((m) => m[0]);
+    expect(opens).toHaveLength(7);
+    for (const b of opens) {
       expect(b).toContain('type="button"');
       expect(b).toMatch(/aria-pressed="(true|false)"/);
       expect(b).not.toContain('tabindex="-1"');

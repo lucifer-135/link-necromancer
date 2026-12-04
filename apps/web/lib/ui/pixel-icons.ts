@@ -1,12 +1,20 @@
 /**
- * Pixel icons (design, Icons): letter maps on a 24 × 24 grid, shaded with
- * light from the upper left, and turned once into one SVG path per colour.
+ * Pixel icons (design, Icons): the approved drawings in `pixel-icons.json`,
+ * letter maps on a 24 × 24 grid, shaded with light from the upper left and
+ * turned once into one SVG path per colour.
  *
- * Shading rule: a filled pixel whose upper or left neighbour is outside the
- * shape (empty, a hole or an outline) is lit; one whose lower or right
- * neighbour is outside is in shade; a pixel that is both, or neither, keeps
- * its base tone. Holes and outlines keep their tone.
+ * The file has `tones` (one letter per material, four colours from dark to
+ * light) and `icons` (24 rows of 24 letters each; `.` is empty).
+ *
+ * Shading rule for a pixel with the letter c: `run(dx, dy)` counts the steps
+ * in that direction until the letter is not c or the grid ends, from 1 up to
+ * 5. lit is the smaller of the runs to the left and up, shade the smaller of
+ * the runs to the right and down. The tone is 2; it is 3 when lit is 1 and
+ * shade more than 1; otherwise, when shade is 1, it is 0 if lit is more than
+ * 2 and else 1; otherwise, when shade is 2 and lit more than 2, it is 1.
  */
+
+import drawings from "./pixel-icons.json";
 
 export const GRID = 24;
 
@@ -16,271 +24,66 @@ export type IconSize = (typeof ICON_SIZES)[number];
 
 export type IconName = "vampire" | "ghost" | "zombie" | "wanderer" | "alive" | "unknown" | "skull" | "lantern";
 
-/** Base tones by letter. `.` is empty. */
-export const TONES: Readonly<Record<string, string>> = Object.freeze({
-  w: "#EDE3D0", // bone, sheet, wax
-  r: "#D9452F", // lip, blood
-  g: "#8FB548", // rotting skin
-  n: "#8A6A44", // wood, cloth
-  s: "#4E3B28", // soil
-  b: "#6F98C9", // painted board
-  m: "#A89880", // iron
-  a: "#B8904F", // brass
-  y: "#F6B948", // flame, lit glass
-  f: "#FFF1C4", // the flame's heart
-  e: "#100B09", // a hole: eyes, keyhole
-  o: "#3A2A1E", // wick
-});
+const NAMES: readonly IconName[] = ["vampire", "ghost", "zombie", "wanderer", "alive", "unknown", "skull", "lantern"];
 
-/** Letters that stay flat and count as outside the shape for their neighbours. */
-const OUTSIDE = new Set([".", "e", "o"]);
+/** The longest run counted. */
+const MAX_RUN = 5;
 
-/** Tones of the flame are listed in FLAME_TONES, at the end of this module. */
-
-export const MAPS: Readonly<Record<IconName, readonly string[]>> = {
-  vampire: [
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "....rrrrr......rrrrr....",
-    "...rrrrrrrr..rrrrrrrr...",
-    "..rrrrrrrrrrrrrrrrrrrr..",
-    ".rrrrrrrrrrrrrrrrrrrrrr.",
-    ".rrrrrrrrrrrrrrrrrrrrrr.",
-    "..rrrrrrrrrrrrrrrrrrrr..",
-    "....wwwwwwwwwwwwwwww....",
-    ".....wwwwwwwwwwwwwww....",
-    ".....ww..........ww.....",
-    ".....ww..........ww.....",
-    ".....ww..........ww.....",
-    "......w..........w......",
-    "......w..........w......",
-    "......r.................",
-    "......r.................",
-    "........................",
-    "........................",
-    "........................",
-  ],
-  ghost: [
-    "........................",
-    "........................",
-    ".........wwwwww.........",
-    ".......wwwwwwwwww.......",
-    "......wwwwwwwwwwww......",
-    ".....wwwwwwwwwwwwww.....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwweewwwwwweewww....",
-    "....wwweewwwwwweewww....",
-    "....wwweewwwwwweewww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwweewwwwwww....",
-    "....wwwwwweeeewwwwww....",
-    "....wwwwwweeeewwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....www..ww..ww..www....",
-    "....ww...w....w...ww....",
-    "........................",
-  ],
-  zombie: [
-    "........................",
-    "........................",
-    "..........gg............",
-    ".......gg.gg.gg.........",
-    ".......gg.gg.gg.........",
-    ".......gg.gg.gg.gg......",
-    ".......gg.gg.gg.gg......",
-    ".......gg.gg.gg.gg......",
-    ".......ggggggggggg......",
-    "...gg..ggggggggggg......",
-    "...ggg.ggggggggggg......",
-    "....gggggggggggggg......",
-    ".....ggggggggggggg......",
-    "......gggggggggggg......",
-    ".......gggggggggg.......",
-    ".......gggggggggg.......",
-    ".......nnnnnnnnnn.......",
-    ".......nnnnnnnnnn.......",
-    "...ssssssssssssssssss...",
-    "..ssssssssssssssssssss..",
-    ".ssssssssssssssssssssss.",
-    "........................",
-    "........................",
-    "........................",
-  ],
-  wanderer: [
-    "........................",
-    "........................",
-    "...........nn...........",
-    "....bbbbbbbbbbbbb.......",
-    "....bbbbbbbbbbbbbb......",
-    "....bbbbbbbbbbbbbbb.....",
-    "....bbbbbbbbbbbbbbbb....",
-    "....bbbbbbbbbbbbbbb.....",
-    "....bbbbbbbbbbbbbb......",
-    "....bbbbbbbbbbbbb.......",
-    "...........nn...........",
-    "...........nn...........",
-    "...........nn...........",
-    "...........nn...........",
-    "...........nn...........",
-    "...........nn...........",
-    "...........nn...........",
-    "...........nn...........",
-    "...........nn...........",
-    "...........nn...........",
-    ".........ssssss.........",
-    "........ssssssss........",
-    "........................",
-    "........................",
-  ],
-  alive: [
-    "........................",
-    "........................",
-    "...........yy...........",
-    "..........yyyy..........",
-    ".........yyyyyy.........",
-    ".........yyffyy.........",
-    ".........yyffyy.........",
-    "..........yyyy..........",
-    "...........oo...........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".........wwwwww.........",
-    ".......aaaaaaaaaa.......",
-    "......aaaaaaaaaaaa......",
-    "........................",
-    "........................",
-  ],
-  unknown: [
-    "........................",
-    "........................",
-    "........mmmmmmmm........",
-    "......mmmmmmmmmmmm......",
-    ".....mmmmmmmmmmmmmm.....",
-    "....mmmmmmmmmmmmmmmm....",
-    "...mmmmmmmmmmmmmmmmmm...",
-    "...mmmmmmmmeemmmmmmmm...",
-    "..mmmmmmmmeeeemmmmmmmm..",
-    "..mmmmmmmmeeeemmmmmmmm..",
-    "..mmmmmmmmeeeemmmmmmmm..",
-    "..mmmmmmmmmeemmmmmmmmm..",
-    "..mmmmmmmmmeemmmmmmmmm..",
-    "..mmmmmmmmmeemmmmmmmmm..",
-    "..mmmmmmmmeeeemmmmmmmm..",
-    "..mmmmmmmmeeeemmmmmmmm..",
-    "...mmmmmmmmmmmmmmmmmm...",
-    "...mmmmmmmmmmmmmmmmmm...",
-    "....mmmmmmmmmmmmmmmm....",
-    ".....mmmmmmmmmmmmmm.....",
-    "......mmmmmmmmmmmm......",
-    "........mmmmmmmm........",
-    "........................",
-    "........................",
-  ],
-  skull: [
-    "........................",
-    "........................",
-    "........wwwwwwww........",
-    "......wwwwwwwwwwww......",
-    ".....wwwwwwwwwwwwww.....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wwwwwwwwwwwwwwww....",
-    "....wweeeewwwweeeeww....",
-    "....wweeeewwwweeeeww....",
-    "....wweeeewwwweeeeww....",
-    "....wwweewwwwwweewww....",
-    "....wwwwwwweewwwwwww....",
-    ".....wwwwweeeewwwww.....",
-    "......wwwwwwwwwwww......",
-    ".......wwwwwwwwww.......",
-    ".......wwwewwewww.......",
-    ".......wwwewwewww.......",
-    "........wwwwwwww........",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-  ],
-  lantern: [
-    "........................",
-    "..........aaaa..........",
-    ".........aa..aa.........",
-    ".........aa..aa.........",
-    "........aaaaaaaa........",
-    ".......aaaaaaaaaa.......",
-    "......aaaaaaaaaaaa......",
-    "......aayyyyyyyyaa......",
-    "......aayyyyyyyyaa......",
-    "......aayyyffyyyaa......",
-    "......aayyffffyyaa......",
-    "......aayyffffyyaa......",
-    "......aayffffffyaa......",
-    "......aayffffffyaa......",
-    "......aayyffffyyaa......",
-    "......aayyyyyyyyaa......",
-    "......aayyyyyyyyaa......",
-    "......aaaaaaaaaaaa......",
-    ".......aaaaaaaaaa.......",
-    "......aaaaaaaaaaaa......",
-    ".....aaaaaaaaaaaaaa.....",
-    "........................",
-    "........................",
-    "........................",
-  ],
-};
-
-function channels(hex: string): number[] {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+function readTones(raw: Record<string, readonly string[]>): Readonly<Record<string, readonly string[]>> {
+  const out: Record<string, readonly string[]> = {};
+  for (const [letter, tones] of Object.entries(raw)) {
+    if (tones.length !== 4 || !tones.every((t) => /^#[0-9A-F]{6}$/.test(t))) throw new Error(`tones of ${letter} must be four colours`);
+    out[letter] = Object.freeze([...tones]);
+  }
+  return Object.freeze(out);
 }
 
-/** `hex` moved a share `t` of the way towards `to`. */
-export function mix(hex: string, to: string, t: number): string {
-  const a = channels(hex);
-  const b = channels(to);
-  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+/** Four colours per material letter, dark to light. */
+export const TONES = readTones(drawings.tones);
+
+function readMaps(raw: Record<string, readonly string[]>): Readonly<Record<IconName, readonly string[]>> {
+  const out = {} as Record<IconName, readonly string[]>;
+  for (const name of NAMES) {
+    const map = raw[name];
+    if (map === undefined || map.length !== GRID) throw new Error(`${name} must have ${GRID} rows`);
+    for (const row of map) {
+      if (row.length !== GRID) throw new Error(`${name} rows must have ${GRID} letters`);
+      for (const letter of row) if (letter !== "." && TONES[letter] === undefined) throw new Error(`${name} uses unknown letter ${letter}`);
+    }
+    out[name] = Object.freeze([...map]);
+  }
+  return Object.freeze(out);
 }
 
-export const LIGHT = (hex: string) => mix(hex, "#FFFFFF", 0.35);
-export const SHADE = (hex: string) => mix(hex, "#000000", 0.35);
+/** The approved drawings. */
+export const MAPS = readMaps(drawings.icons);
 
-function tonesOf(hex: string | undefined): string[] {
-  return hex === undefined ? [] : [hex, LIGHT(hex), SHADE(hex)];
+/** Steps from (x, y) in direction (dx, dy) while the letter stays the same: from 1 up to 5. */
+export function run(map: readonly string[], x: number, y: number, dx: number, dy: number): number {
+  const c = map[y]?.[x];
+  let n = 1;
+  while (n < MAX_RUN && map[y + dy * n]?.[x + dx * n] === c) n += 1;
+  return n;
+}
+
+/** The tone (0 dark to 3 light) of the pixel at (x, y). */
+function toneAt(map: readonly string[], x: number, y: number): number {
+  const lit = Math.min(run(map, x, y, -1, 0), run(map, x, y, 0, -1));
+  const shadow = Math.min(run(map, x, y, 1, 0), run(map, x, y, 0, 1));
+  if (lit === 1 && shadow > 1) return 3;
+  if (shadow === 1) return lit > 2 ? 0 : 1;
+  if (shadow === 2 && lit > 2) return 1;
+  return 2;
 }
 
 /** The colour of every pixel after shading: rows of hex values, `undefined` where empty. */
 export function shade(map: readonly string[]): (string | undefined)[][] {
-  const at = (x: number, y: number) => map[y]?.[x] ?? ".";
   return map.map((row, y) =>
     [...row].map((letter, x) => {
       if (letter === ".") return undefined;
-      const base = TONES[letter];
-      if (base === undefined) throw new Error(`unknown letter ${letter}`);
-      if (OUTSIDE.has(letter)) return base;
-      const lit = OUTSIDE.has(at(x, y - 1)) || OUTSIDE.has(at(x - 1, y));
-      const dark = OUTSIDE.has(at(x, y + 1)) || OUTSIDE.has(at(x + 1, y));
-      if (lit && !dark) return LIGHT(base);
-      if (dark && !lit) return SHADE(base);
-      return base;
+      const tones = TONES[letter];
+      if (tones === undefined) throw new Error(`unknown letter ${letter}`);
+      return tones[toneAt(map, x, y)];
     }),
   );
 }
@@ -312,11 +115,13 @@ export function toPaths(pixels: (string | undefined)[][]): ColourPath[] {
 
 /** Every icon's paths, computed once when the module loads. */
 export const ICON_PATHS: Readonly<Record<IconName, readonly ColourPath[]>> = Object.freeze(
-  Object.fromEntries((Object.keys(MAPS) as IconName[]).map((name) => [name, Object.freeze(toPaths(shade(MAPS[name])))])) as Record<
-    IconName,
-    readonly ColourPath[]
-  >,
+  Object.fromEntries(NAMES.map((name) => [name, Object.freeze(toPaths(shade(MAPS[name])))])) as Record<IconName, readonly ColourPath[]>,
 );
 
-/** Tones of the flame and lit glass: the lantern's flame flickers while a scan runs. */
-export const FLAME_TONES: ReadonlySet<string> = new Set(["y", "f"].flatMap((l) => tonesOf(TONES[l])));
+/** Letters of the lantern's flame: everything in it that is not its brass or wood. */
+const FRAME = new Set([".", "m", "a"]);
+
+/** Colours of the lantern's flame and lit glass: they flicker while a scan runs. */
+export const FLAME_TONES: ReadonlySet<string> = new Set(
+  [...new Set(MAPS.lantern.join(""))].filter((l) => !FRAME.has(l)).flatMap((l) => TONES[l] ?? []),
+);

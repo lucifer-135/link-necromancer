@@ -8,22 +8,30 @@ import type { CounterKey } from "../../lib/scan/selectors";
 const counts: Record<CounterKey, number> = { vampire: 2, ghost: 12, zombie: 4, wanderer: 3, unknown: 1, alive: 300, unchecked: 5, pending: 673 };
 
 describe("CounterBar", () => {
-  it("shows a toggle per verdict plus unchecked and pending, with aria-pressed", () => {
-    const html = renderToStaticMarkup(<CounterBar counts={counts} active={["ghost"]} />);
+  it("shows a toggle per verdict plus unchecked, with aria-pressed, and pending as plain text while a scan runs", () => {
+    const html = renderToStaticMarkup(<CounterBar counts={counts} active={["ghost"]} running />);
     const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
-    expect(buttons.length).toBe(8);
+    expect(buttons.length).toBe(7);
     expect(buttons.filter((b) => b.includes('aria-pressed="true"')).length).toBe(1);
-    expect(buttons.filter((b) => b.includes('aria-pressed="false"')).length).toBe(7);
+    expect(buttons.filter((b) => b.includes('aria-pressed="false"')).length).toBe(6);
     for (const word of ["Vampire", "Ghost", "Zombie", "Wanderer", "Unknown", "Alive", "Unchecked", "Pending"]) expect(html).toContain(word);
-    expect(html).toContain(">673<");
+    expect(html).toMatch(/<span class="[^"]*">Pending <span class="tabular-nums">673<\/span><\/span>/);
+    // Pending is the last thing in the row and is not a button.
+    expect(html.lastIndexOf("<button")).toBeLessThan(html.indexOf("Pending"));
     expect(html).not.toContain("aria-live");
+  });
+
+  it("leaves out Pending once no scan runs", () => {
+    const html = renderToStaticMarkup(<CounterBar counts={counts} active={[]} />);
+    expect(html).not.toContain("Pending");
+    expect(html).not.toContain(">673<");
   });
 
   it("leaves out Unchecked while its count is 0, unless its filter is on", () => {
     const none = { ...counts, unchecked: 0 };
     const html = renderToStaticMarkup(<CounterBar counts={none} active={[]} />);
     expect(html).not.toContain("Unchecked");
-    expect([...html.matchAll(/<button/g)].length).toBe(7);
+    expect([...html.matchAll(/<button/g)].length).toBe(6);
     expect(renderToStaticMarkup(<CounterBar counts={none} active={["unchecked"]} />)).toContain("Unchecked");
   });
 
