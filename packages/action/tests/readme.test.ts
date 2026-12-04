@@ -28,6 +28,38 @@ function runBlocks(yaml: string): string[] {
   return out;
 }
 
+function indentOf(line: string): number {
+  return line.length - line.trimStart().length;
+}
+
+/**
+ * Lines whose plain scalar value would stop YAML from parsing: a `key: value`
+ * or `- key: value` line whose value does not start with a quote, `|`, `>`,
+ * `[` or `{`, and that contains `: ` or ` #`. Lines inside a block scalar
+ * (`key: |` or `key: >`) are not checked.
+ */
+function plainScalarViolations(yaml: string): string[] {
+  const out: string[] = [];
+  let blockColumn: number | undefined;
+  for (const line of yaml.split(/\r?\n/)) {
+    if (blockColumn !== undefined) {
+      if (line.trim() === "" || indentOf(line) > blockColumn) continue;
+      blockColumn = undefined;
+    }
+    const m = /^(\s*)(- )?([A-Za-z0-9_.-]+):(?:[ \t]+(.*))?$/.exec(line);
+    if (!m) continue;
+    const value = (m[4] ?? "").trimEnd();
+    if (value === "") continue;
+    if (/^[|>]/.test(value)) {
+      blockColumn = m[1]!.length + (m[2]?.length ?? 0);
+      continue;
+    }
+    if (/^["'[{]/.test(value)) continue;
+    if (value.includes(": ") || value.includes(" #")) out.push(line.trim());
+  }
+  return out;
+}
+
 /** Names declared directly under a top-level `inputs:` or `outputs:` key. */
 function declared(section: "inputs" | "outputs"): string[] {
   const lines = actionYml.split(/\r?\n/);
@@ -55,6 +87,16 @@ describe("packages/action/README.md", () => {
 
   it("never triggers an example workflow on pull_request_target", () => {
     for (const b of blocks) expect(b).not.toContain("pull_request_target");
+  });
+
+  it("the plain scalar check flags an unquoted colon and skips block scalars and quoted values", () => {
+    const sample = ["- name: Report", '  run: echo "a: b"', "  other: |", '    echo "x: y"', '  ok: "a: b"'].join("\n");
+    expect(plainScalarViolations(sample)).toEqual(['run: echo "a: b"']);
+  });
+
+  it("keeps every plain scalar value free of ': ' and ' #', so GitHub can parse each example", () => {
+    expect(blocks.length).toBeGreaterThan(0);
+    expect(blocks.flatMap(plainScalarViolations)).toEqual([]);
   });
 
   it("has a pull_request example with fetch-depth 2 and a schedule/workflow_dispatch example with fetch-depth 0, both uploading SARIF", () => {

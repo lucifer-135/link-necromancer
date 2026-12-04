@@ -57,7 +57,8 @@ jobs:
         env:
           FINDINGS: ${{ steps.necro.outputs.findings }}
           FAILED: ${{ steps.necro.outputs.failed }}
-        run: echo "Link problems found: $FINDINGS (threshold met: $FAILED)"
+        run: |
+          echo "Link problems found: $FINDINGS (threshold met: $FAILED)"
 ```
 
 ### Scheduled patrol
@@ -95,7 +96,8 @@ jobs:
         if: always()
         env:
           RESURRECTION_PR: ${{ steps.necro.outputs.resurrection-pr }}
-        run: echo "Resurrection pull request: ${RESURRECTION_PR:-none}"
+        run: |
+          echo "Resurrection pull request: ${RESURRECTION_PR:-none}"
 ```
 
 Pass event values and step outputs to a `run:` step through `env:`, as these examples do, and never write `${{ }}` inside `run:`. A value such as a branch name or a pull request title can contain shell syntax, and `${{ }}` pastes it into the script before the shell runs. Use the `pull_request` event, not `pull_request_target`: `pull_request_target` runs with a write token and secrets on code from the fork.
