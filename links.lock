@@ -57,7 +57,7 @@
         "shingleSize": 5,
         "sketch": "ACxk6wAXf4YACwCPAA9ukQAMzTcAWs64ABa7SQBBR2cAXgIBAHnq7AAIvjAADfmYAAx3MQAkF0UAdEzvAEW7TgARuREAKpl3ABHPCQBNg+IADpBcAAfujwBp42sAWjYuAENyPAAR51wAMM3GAIQ8MAAuKuQAWv4GAGJdlgBV1B0ACLofAFG2OADsEdQABgf4ABB38wAhxh4AQkHQACUkngBRX9AAbGa8AFhjWwAHv6AAR+99AB9ulwAPvVwAmdFeAAvDRQAQZIgAJhfgABcfaAAp+wkAC6w6ADJfFABSN/oAH8mbAAiYcwA6HG8ABn/gABd4wAA18+8AI6gLAAyeVAAs/e8ALItbAB0XSQA2SbEAGnBaAApvrgCVaUAAC/yXAAgpMAB0ja0AAyggADlQyAAqv0wAVdBWAB6XogAYtqcAEA43AIHy+wBHce4AVmiEAAJ3DAA9k64AXaD0AAhOFACjFXsAIjMjACMvrAAo9WoA99bHAAh9hwANEQQAK0EDAH6OcQAgVgAAB9IJACHbRAAoQXUAZd6/AOkBXQAOlWIAapILAANKnQAG0NUAOdJ0ADiNvQAFdygAdjA5AACrOgAYzKIALL0HAAa1ZQAPLuwAMovRAW3jVwBXPdcAMC7rAI7uxgBMzXcAtlyYADnlRgALNpUACXiFADif+ABrPtU="
       },
-      "linkedAt": null,
+      "linkedAt": "2026-12-04T08:25:54.000Z",
       "recordedAt": "2026-12-04",
       "snapshot": null,
       "title": "Add a contributing guide by lucifer-135 · Pull Request #1 · lucifer-135/haunted-docs · GitHub"
@@ -75,6 +75,34 @@
       "recordedAt": "2026-12-04",
       "snapshot": null,
       "title": "GitHub - lucifer-135/link-necromancer: Links die quietly. Link Necromancer shows what the page said when you linked it, and brings it back. · GitHub"
+    },
+    "https://link-necromancer-iota.vercel.app/": {
+      "finalUrl": "https://link-necromancer-iota.vercel.app/",
+      "fingerprint": {
+        "algorithm": "minhash-v1",
+        "hashes": 128,
+        "shingleCount": 263,
+        "shingleSize": 5,
+        "sketch": "AQuJywP1t0YAFJVfAMCZwgENSj4A49OaBOioFwIYkhIB7WfBASIxYQHvVs8AQnSQAC6BgAGqsGgAYn+tAOgVNAF+MAIAoeMqABVCowAGqVMBFvStAPqy9AAQH8UAKZYEAYHPPwJfi28BVe8JAjCIQwB4pH8A325lADgAeAKUesoBUuJYAPSRHQAgJTQAHkKvAEQYcgCMSFcAm9hcAXviJwBGqi4AaaWAAB2x6gBwrmEAGdzpADqAzgBBiNUBez5SAdkBpwBnP6MApD8bARMmxgEfp64AEH52AgUyUgHC2koBfWXaAL5adwE8YIwAsRN9AJUYGwFGbPQBMqbeAaYtTQBUjJgAXx+fAzt+xQKiXcwBBBjMAlvmwAC+SOIAOElsAZ/XXAFIEuYBZGjVAbgbugBmaAEBDSEdAIOc0gDSSeQEJHi/ADFR5ACq0Q4AVcGwAQrzYgH1YkwAOY6XAHr7KgTCELsBx1MvABuunwB/pRQELTc1Ad15hAE5SHkAaj62AEm0bAEVvAEAdEDLANR/CgFJG5sD4ZbkAEI0gwKPZO8AifvoAlwBFwAoXFUAkaK0ADcdeAEh8q0A9+anAL7EGQEdsY8BzHHKARWIYwDVjcYAEUvCADVkrAJT39AADGmFAAEWlQA2lCcAKj+dAL1bQgCq320AOCfjAZbIoQCA9QA="
+      },
+      "linkedAt": null,
+      "recordedAt": "2026-12-04",
+      "snapshot": null,
+      "title": "Link Necromancer"
+    },
+    "https://link-necromancer-iota.vercel.app/scan/lucifer-135/haunted-docs": {
+      "finalUrl": "https://link-necromancer-iota.vercel.app/scan/lucifer-135/haunted-docs",
+      "fingerprint": {
+        "algorithm": "minhash-v1",
+        "hashes": 128,
+        "shingleCount": 1888,
+        "shingleSize": 5,
+        "sketch": "ADXR+wAwkzUALMt0AA96HAAKmasANSQ8AGSt8gAMgUUAAcglAAZZXQA1kwoAAl5IAB0u9wAFXToABP8NABm+fgBF8BIAF2p5ABfT9gALricAHIouAAGrnQABYJYACgJVAA2wlgCeUwsAEU6iAC3DogBnoacAC7UyAAsrUwAmfN4ADgQ5AAHfxgAbb/YABbAuACWwxgAVSPYAC+zrACLp/wAC0QgAZbI3AAYJIQApnJUAJPeeABRR2wAB8mUAJigVADZgDgBE9OcAFw7GAAzGwwAFPEoADEH8AAfJxQAPH4UAGpJhAA/srwAUkNIAB8NsAEmfMgAC9rMAF7LIAA5siwAju6oAAEUAADs/egAjhyEAJm7NABtc6ABWR3oASmOoAFYV6gAYrxQANqfWABIVBAAJ5RQAHjrEAATeEgAjukcAM/nAAAnE4AAdQfkAJr4kAERfrgAXqf0AJLw+AHXvfACS0SUAWsIhAB8ylQAxx5oALDeMABmJQwAbZRoAF++WADHbtgAfWRIACE81ABDrvQAPU1oAQiskAB+2gwAKRQMAEmckAHM8awAn9msAOHX5AAwuHwAK+N8AEOnSAAEoUAAAsM8ADlMtABoADAAPhUIAdcLaAD/ApwCAuk4ACM7ZABC49AAM+jAAAZ3KAAXFLAACN3gAADJjAEv/UgACOBk="
+      },
+      "linkedAt": null,
+      "recordedAt": "2026-12-04",
+      "snapshot": null,
+      "title": "lucifer-135/haunted-docs · Link Necromancer"
     }
   },
   "lockfileVersion": 1

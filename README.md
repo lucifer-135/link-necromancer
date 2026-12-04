@@ -20,7 +20,9 @@ To check every link in a folder of your own, run the same command there with `sc
 
 ## Web app
 
-The web app has no public address yet. You can run it from a clone with `pnpm --filter @link-necromancer/web dev` and open http://localhost:3000. Paste a public GitHub repository URL, and the app lists every link it finds; the selected link shows what the page said then beside what is there now. Scans need two server secrets, described in [apps/web/README.md](apps/web/README.md). Without them the app shows only its saved comparison.
+Open https://link-necromancer-iota.vercel.app and paste a public GitHub repository URL. The app lists every link it finds; the selected link shows what the page said then beside what is there now. The [demo scan](https://link-necromancer-iota.vercel.app/scan/lucifer-135/haunted-docs) needs no typing.
+
+To run it from a clone, use `pnpm --filter @link-necromancer/web dev` and open http://localhost:3000. Scans need two server secrets, described in [apps/web/README.md](apps/web/README.md). Without them the app shows only its saved comparison.
 
 ## Surfaces
 
